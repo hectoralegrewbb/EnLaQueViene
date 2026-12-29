@@ -10,7 +10,8 @@ export class RoutePath {
     this.centerX = tuning.world.width / 2;
     this.radius = tuning.corners.radius;
     this.startStreet = route.startStreet;
-    const headings = buildHeadings(route);
+    // Avenida derecha: mismo recorrido y nombres de calles, sin doblar.
+    const headings = buildHeadings(route).map((h) => (tuning.world.straightAvenue ? 0 : h));
     this.corners = placeCorners(route, stopS, gaps, headings, this.radius);
     this.pieces = buildPieces(this.corners, headings[0], this.radius, stopS[stopS.length - 1] + 4000);
   }

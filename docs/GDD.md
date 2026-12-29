@@ -1,8 +1,8 @@
-# En La Que Viene · Documento de diseño (v0.4)
+# En La Que Viene · Documento de diseño (v0.5)
 
 Juego de manejo, gestión y algo de RPG. Sos chofer de colectivo en Buenos Aires y sacás el colectivo de la base y completás el recorrido de ida y vuelta sin perder la paciencia: frenar en todas las paradas, cobrar bien, no olvidarte de nadie, esquivar a los que manejan mal y bancarte a los pasajeros difíciles.
 
-Estado: prototipo jugable del primer recorrido (Línea 60, Constitución ↔ Puente Saavedra) en la rama `prototipo-recorrido-1`, publicado para pruebas desde `gh-pages`. v0.2 (29/12/2026) incorpora las decisiones de Hector: paradas opcionales contra reloj, cobro con SUBE, recorrido y precio reales, 520 de Pilar. v0.3 (29/12/2026, después de probarlo): giros reales en las esquinas con la cámara girando en 2.5D, tránsito alrededor todo el tiempo y estrés que baja solo si no pasa nada. v0.4 (29/12/2026): manejo más fluido, autos que no se enciman, salida desde la base sin pasajeros, sin paciencia no se pierde (te peleás) y estacionar mal se cobra. Lo marcado con **[validar]** sigue abierto.
+Estado: prototipo jugable del primer recorrido (Línea 60, Constitución ↔ Puente Saavedra) en la rama `prototipo-recorrido-1`, publicado para pruebas desde `gh-pages`. v0.2 (29/12/2026) incorpora las decisiones de Hector: paradas opcionales contra reloj, cobro con SUBE, recorrido y precio reales, 520 de Pilar. v0.3 (29/12/2026, después de probarlo): giros reales en las esquinas con la cámara girando en 2.5D, tránsito alrededor todo el tiempo y estrés que baja solo si no pasa nada. v0.4 (29/12/2026): manejo más fluido, autos que no se enciman, salida desde la base sin pasajeros, sin paciencia no se pierde (te peleás) y estacionar mal se cobra. v0.5 (29/12/2026, pedido de Hector: "volvamos atrás, con el colectivo yendo hacia delante, mejoremos los controles y el gameplay" y "saca el doblar"): avenida derecha sin esquinas, volante táctil analógico, asistencia de carril, guía de frenado, paradas perfectas con racha y seguir de largo sin castigo si la parada está vacía. Se dejó de lado el mapa estilo Google Maps. Lo marcado con **[validar]** sigue abierto.
 
 ---
 
@@ -36,10 +36,11 @@ Una **vuelta completa** = ida + vuelta. Al final: estrellas, XP y progreso del c
 ## 4. Manejo
 
 - **Manejo:** el acelerador entra de a poco (motor diésel), el volante gira y vuelve al centro con inercia y el colectivo apunta hacia donde va. La cámara sigue suave y en las rectas queda clavada al rumbo para que el pixel art no tiemble.
-- Vista cenital 2.5D: tu colectivo siempre apunta hacia arriba y la ciudad gira con él. Los edificios tienen altura falsa (la terraza se corre hacia afuera del centro de la pantalla, como en los GTA viejos). Tres carriles; el de la derecha tiene borde amarillo (carril de colectivos) y las dársenas de las paradas.
-- **Esquinas reales.** El recorrido sigue el trazado real de la 60 y dobla en cada esquina donde dobla el colectivo de verdad (ida: Av. de Mayo, Callao, Tucumán, Ayacucho, Las Heras, Luis M. Campos, Juramento, Cabildo; vuelta: Juramento, Virrey Vértiz, Santa Fe, Junín, Juncal, Corrientes, Rodríguez Peña, Rivadavia, Solís, Hipólito Yrigoyen, Santiago del Estero, Brasil). Las calles que cruzan siguen de largo, así cada esquina se ve como un cruce.
-- **Cómo se dobla.** Antes de cada esquina aparece "Doblá a la derecha en Av. Callao" y el colectivo pone el giro. En la curva el colectivo se va hacia afuera según la velocidad: a menos de ~30 km/h casi no se mueve, más rápido hay que corregir con el volante o terminás rozando el cordón. Doblar a más de ~40 km/h golpea a los que van parados (+6 de estrés y quejas). Cada esquina suma 3 s al horario.
-- Las coordenadas de las esquinas son aproximadas y el largo de cada tramo está comprimido para que entre entre parada y parada; el rumbo de cada calle y el lado al que dobla son los reales.
+- Vista cenital: el colectivo maneja siempre hacia adelante (hacia arriba) por una **avenida derecha**. Los edificios tienen altura falsa (la terraza se corre hacia afuera del centro de la pantalla, como en los GTA viejos). Tres carriles; el de la derecha tiene borde amarillo (carril de colectivos) y las dársenas de las paradas.
+- **Sin esquinas (v0.5, decisión de Hector).** El recorrido real se recorre en línea recta: las paradas, los lugares y los nombres de las calles son los reales, y cada esquina donde dobla la 60 de verdad es un cruce con el cartel de la calle nueva ("AV. CALLAO"). Al pasarlo aparece "Seguís por Av. Callao" y arriba cambia el nombre de la calle. El sistema de esquinas (v0.3) quedó en el código detrás de `tuning.world.straightAvenue`, por si se vuelve a usar.
+- **Volante táctil (v0.5).** En el celular, a la izquierda hay un volante: apoyás el dedo y la posición horizontal gira el volante en proporción (centro = derecho, bordes = todo el giro, con una zona muerta al medio). Al soltar vuelve solo. Se ve girar y se ilumina mientras lo tocás; vibra corto al llegar al tope.
+- **Asistencia de carril (v0.5).** Con el volante suelto, el colectivo se acomoda solo al carril más cercano hacia donde iba. Si en ese carril hay un auto al lado, se queda en el suyo. Así se corrige menos y el manejo se siente menos tosco.
+- **Guía de frenado (v0.5).** A menos de ~560 px de la parada aparece en la calle una silueta del colectivo: es donde quedarías parado si frenás ahora (tiene en cuenta que el freno se endurece). Verde = parada perfecta, amarillo = bien, celeste = te quedás corto, rojo = te pasás. En el carril derecho se marca en verde la zona de parada perfecta, y abajo dice "Si frenás ahora, queda justo".
 - **Acelerar / frenar / doblar.** El freno entra suave y se endurece si lo mantenés: frenar con tiempo no molesta a nadie; un **frenazo** (freno a fondo arriba de ~35 km/h con gente arriba) tira a los que van parados y enoja al agresivo.
 - **Rozar el cordón** suma estrés.
 - Con estrés alto (+70 %) la dirección se pone nerviosa: el colectivo culebrea un poco.
@@ -65,7 +66,7 @@ Es la paciencia del chofer. **Llegar a 100 % no termina el juego** (decisión de
 | Multa en inspección | +8 por evasor | | |
 | Bocina en zona de hospital / bocina repetida | +7 / +4 | | |
 | Atraso de más de 25 s respecto del ritmo (no corta la calma) | +1 cada 4 s | | |
-| Doblar una esquina muy rápido | +6 | | |
+| Parada perfecta (racha) | | | −3, y −1 más por cada parada seguida (hasta −7) |
 | Estacionar mal en la parada (lejos del cordón o corrido) | +4 (+6 si las dos) | | |
 | Borracho o agresivo sin atender | +3 a +4 cada tanto | | |
 
@@ -78,16 +79,17 @@ Decisión de Hector: **se debería parar en todas, pero el jugador elige**, porq
 - **Arranque:** cada tramo empieza en el playón de la línea (ida: "Base Línea 60"; vuelta: "Playón Puente Saavedra"), con el colectivo vacío entre otros colectivos guardados. Hay que avanzar y doblar a la izquierda por el portón para salir a la calle. El reloj del recorrido arranca recién cuando el colectivo está en la calle.
 - **Dónde frenar:** se abren las puertas si frenás hasta ~120 px antes o después del cartel (antes era muy justo). Lo que importa es no pasarse de largo. **Estacionar mal** se cobra: lejos del cordón la gente sube por la calle, muy corrido tienen que caminar (+4 de estrés y aviso).
 
-- Cada tramo tiene un **horario de llegada a la terminal** (15 s por parada + 20 s de margen: 2:50 la ida, 3:05 la vuelta). Arriba a la derecha se ve la cuenta regresiva ("llegada en 1:32"); se pone amarilla con menos de 30 s y roja si ya vas tarde.
+- Cada tramo tiene un **horario de llegada a la terminal** (18 s por parada + 20 s de margen: 3:20 la ida, 3:38 la vuelta; sin esquinas desde v0.5). Arriba a la derecha se ve la cuenta regresiva ("llegada en 1:32"); se pone amarilla con menos de 30 s y roja si ya vas tarde.
 - **Llegar tarde:** la empresa descuenta $500 cada 10 s y se pierde una estrella.
 - **Frenar** en una parada cuesta tiempo (abrir, bajar, cobrar). **Pasarla** ahorra tiempo pero:
-  - si no había nadie esperando ni nadie para bajar: +2 de estrés, nada más;
+  - si no había nadie esperando ni nadie para bajar: **no pasa nada** (v0.5): aparece "Nadie en Congreso: seguiste de largo". Al acercarte, abajo dice "Nadie espera ni baja: podés seguir";
   - cada persona que quedó esperando suma estrés y cuenta como "dejado en la parada" (pierde estrella);
   - los que tenían que bajar quedan **olvidados** (+12 de estrés, se bajan enojados en la próxima).
 - El jugador ve la gente en la vereda y los timbres (♫) para decidir.
+- **Parada perfecta (v0.5):** frenar con el centro del colectivo a menos de 18 px del cartel, pegado al cordón y sin frenazo en los últimos 2,5 s. Sale el cartel "¡PARADA PERFECTA!", suena una moneda, vibra y baja el estrés. Seguidas forman racha ("x3"); cualquier parada que no sea perfecta la corta (pasar de largo una vacía no la corta). En el resumen: paradas perfectas y mejor racha.
 - Para que cuente como parada: estar en la dársena, pegado al cordón y casi detenido. Las puertas se abren solas. Primero bajan, después suben. Si arrancás antes de "¡Listo! Arrancá", los que no subieron se quedan.
 
-Prueba del piloto automático (para en todas y cobra al instante): ida en 2:31, vuelta en 2:53. Una persona real, cobrando a mano, tiene que elegir dónde no parar.
+Prueba del piloto automático (para en todas, con paradas perfectas, y cobra al instante; v0.5): ida en ~2:55, vuelta en ~3:14. Una persona real, cobrando a mano, tiene que elegir dónde no parar.
 
 ## 7. Cobro con la SUBE
 
@@ -229,7 +231,7 @@ Propuesta para después **[validar]**:
 | Acción | Celular | PC |
 |---|---|---|
 | Acelerar / frenar | Pedales a la derecha | ↑ / ↓ o W / S |
-| Doblar | Flechas a la izquierda | ← / → o A / D |
+| Doblar | Volante a la izquierda (arrastrar) | ← / → o A / D |
 | Marcar sección | Botones de sección (0-3 km … 12-27 km) | Teclas 1-4 |
 | Hablar con un pasajero | Tocar su cara | Clic en su cara |
 | Bocina / Mate | Botones del medio | Espacio / M |
@@ -268,7 +270,7 @@ Tomadas por Hector (29/12/2026):
 
 Abiertas:
 
-- **Esquinas:** ¿exigir el carril de la derecha para doblar a la derecha, con multa si no? ¿Peatones cruzando?
+- **Esquinas:** decidido en v0.5: se sacan, avenida derecha.
 - **Tarifa social y boleto estudiantil** como tipos de pasajero.
 - **Tono de los pasajeros difíciles:** humor con cariño; el depresivo como personaje para ayudar, no para reírse.
 

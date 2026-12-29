@@ -21,6 +21,9 @@ export class AutoPilot {
     let targetX = tuning.world.laneCenters[2] - 4;
     const blocker = this.carAhead(bus.x, 150);
     if (blocker && (stopY === null || bus.y - stopY > 260)) targetX = tuning.world.laneCenters[1];
+    // no cambia de carril si hay un auto al lado en el carril de destino: se queda en el suyo
+    const hereLane = sc.nearestLane(bus.x);
+    if (Math.abs(sc.nearestLane(targetX) - hereLane) > 1 && this.laneBusy(sc.nearestLane(targetX))) targetX = hereLane;
     const predicted = bus.x + bus.lateral * 0.35;
     if (Math.abs(targetX - predicted) > 3) {
       out.left = targetX < predicted;
@@ -34,8 +37,8 @@ export class AutoPilot {
     let wantStop = false;
     if (stopY !== null) {
       const dist = bus.y - stopY;
-      const brakeDist = (bus.speed * bus.speed) / (2 * tuning.bus.brake * 0.55) + 14;
-      wantStop = dist > -20 && dist < brakeDist + 6;
+      // usa la misma cuenta que la guía de frenado: frena cuando la silueta llega al cartel
+      wantStop = dist > -20 && (bus.braking || dist < 400) && bus.stoppingDistance() >= dist - 3;
     }
     const near = this.carAhead(bus.x, 70);
     out.brake = wantStop || (near && near.speed < bus.speed + 10) || this.slowForCorner(bus);
@@ -62,6 +65,11 @@ export class AutoPilot {
     if (!next || bus.speed <= safe) return false;
     const dist = next.sStart - sNow;
     return dist < (bus.speed * bus.speed - safe * safe) / (2 * tuning.bus.brake * 0.5) + 30;
+  }
+
+  laneBusy(laneX) {
+    const bus = this.scene.bus;
+    return this.scene.traffic.cars.some((c) => Math.abs(c.x - laneX) < 16 && c.y - bus.y < bus.halfL * 2 + 60 && bus.y - c.y < bus.halfL * 2 + 30);
   }
 
   carAhead(x, range) {

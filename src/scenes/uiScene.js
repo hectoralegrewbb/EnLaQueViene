@@ -86,6 +86,7 @@ export class UiScene extends Phaser.Scene {
         ? this.showBanner('INSPECCIÓN LIMPIA', `Todos pagaron. Premio ${formatMoney(r.bonus)}`, 0x2f7f4f, 2.4)
         : this.showBanner(`MULTA: ${r.count} SIN PAGAR`, `-${formatMoney(r.fine)}. Se bajan en la próxima.`, 0x8f3d3d, 2.8),
       mate: () => this.toast('Un mate y a seguir', 'good'),
+      perfectStop: ({ streak }) => this.showBanner(streak > 1 ? `¡PARADA PERFECTA x${streak}!` : '¡PARADA PERFECTA!', streak > 2 ? 'Los pasajeros te aplauden' : 'Justo en el cartel', 0x2f7f4f, 1.6),
       noPatience: () => this.showBanner('SIN PACIENCIA', 'Ahora saltás por cualquier cosa.', 0x8f3d3d, 3)
     };
     Object.entries(this.handlers).forEach(([e, fn]) => gameBus.on(e, fn));
@@ -95,7 +96,7 @@ export class UiScene extends Phaser.Scene {
     const dt = delta / 1000;
     this.hud.update(this.state, dt);
     this.interior.update(this.state);
-    this.controls.update(this.state);
+    this.controls.update(this.state, dt);
     this.nextCard.update(this.state, !!this.state.fareRequest);
     this.routeMap.update(this.state, !!this.state.fareRequest && !this.layout.portrait);
     this.updateToasts(dt);

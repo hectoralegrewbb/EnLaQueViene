@@ -18,6 +18,7 @@ import { StopSystem } from '../systems/stopSystem.js';
 import { AutoPilot } from '../systems/autoPilot.js';
 import { WorldView } from '../systems/worldView.js';
 import { TemperSystem } from '../systems/temperSystem.js';
+import { BrakeGuide } from '../systems/brakeGuide.js';
 import { computeLayout } from '../ui/layout.js';
 
 // Escena principal: maneja el colectivo por un tramo (ida o vuelta).
@@ -57,6 +58,7 @@ export class DriveScene extends Phaser.Scene {
     this.stops = new StopSystem(this, this.state, this.world, this.passengers, this.stress, this.inspection);
     this.traffic = new TrafficSystem(this, this.rng, this.world);
     this.temper = new TemperSystem(this.state, this.rng);
+    this.brakeGuide = new BrakeGuide(this);
     this.autoPilot = params.has('auto') ? new AutoPilot(this) : null;
     // ?speed=4 acelera la simulación (solo para pruebas).
     this.timeScale = Math.max(1, Math.min(8, Number(params.get('speed')) || 1));
@@ -208,7 +210,8 @@ export class DriveScene extends Phaser.Scene {
       gas: !frozen && (k.UP.isDown || k.W.isDown || inputState.touchGas),
       brake: frozen || k.DOWN.isDown || k.S.isDown || inputState.touchBrake,
       left: !frozen && (k.LEFT.isDown || k.A.isDown || inputState.touchLeft),
-      right: !frozen && (k.RIGHT.isDown || k.D.isDown || inputState.touchRight)
+      right: !frozen && (k.RIGHT.isDown || k.D.isDown || inputState.touchRight),
+      steer: frozen ? 0 : inputState.touchSteer || 0
     };
     if (this.autoPilot && !frozen) return this.autoPilot.input(input);
     return input;
@@ -232,6 +235,7 @@ export class DriveScene extends Phaser.Scene {
     const input = this.readInput();
     this.lastInput = input;
     const sNow = this.world.path.sAt(this.bus.y);
+    this.bus.assistX = s.phase === 'route' ? this.assistLane() : null;
     const busEvents = this.bus.update(dt, input, this.stress.ratio, this.world.path.curvatureAt(sNow));
     this.updateCorners(busEvents, sNow);
     if (busEvents.hardBrake && s.onboard.length > 0 && !this.hardBrakeCooldown) {
@@ -264,11 +268,39 @@ export class DriveScene extends Phaser.Scene {
     this.stress.update(dt, { problemAboard: this.passengers.hasProblemAboard() });
     this.temper.update(dt);
 
+    const stopY = s.nextStopIndex < this.world.stopYs.length ? this.world.stopYs[s.nextStopIndex] : null;
+    s.brakeGuide = this.brakeGuide.update(dt, this.bus, s, stopY, !!this.stops.visit);
+    this.announceStreet(s);
+
     s.speedKmh = Math.round(this.bus.speed * tuning.bus.kmhPerUnit);
     s.street = this.world.streetAt(this.bus.y);
     s.quiet = this.world.isQuiet(this.bus.y);
     s.progress = progress;
     s.linePos = this.linePosAt(this.world.path.sAt(this.bus.y));
+  }
+
+  nearestLane(x) {
+    const lanes = tuning.world.laneCenters;
+    return lanes.reduce((best, lane) => (Math.abs(lane - x) < Math.abs(best - x) ? lane : best), lanes[0]);
+  }
+
+  // Carril al que se acomoda solo: el más cercano hacia donde va, salvo que haya un auto al lado ahí.
+  assistLane() {
+    const bus = this.bus;
+    const wanted = this.nearestLane(bus.x + bus.lateral * 0.25);
+    const here = this.nearestLane(bus.x);
+    if (wanted === here) return wanted;
+    const beside = this.traffic.cars.some((c) => Math.abs(c.x - wanted) < 16 && Math.abs(c.y - bus.y) < bus.halfL * 2 + 24);
+    return beside ? here : wanted;
+  }
+
+  // En la avenida derecha la calle cambia de nombre en cada esquina del recorrido real: se avisa.
+  announceStreet(s) {
+    const street = this.world.streetAt(this.bus.y);
+    if (this.lastStreet && street !== this.lastStreet && s.phase === 'route') {
+      gameBus.emit('toast', { text: `Seguís por ${street}`, tone: 'info' });
+    }
+    this.lastStreet = street;
   }
 
   // En el playón: se puede salir solo por el portón y hay una pared al fondo.

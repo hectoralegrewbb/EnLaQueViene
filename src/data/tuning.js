@@ -9,7 +9,9 @@ export const tuning = {
     stopSpacing: 1500,
     introLength: 640,
     outroLength: 420,
-    blockLength: 300
+    blockLength: 300,
+    // Avenida derecha: el recorrido real se recorre en línea recta y las calles cambian de nombre en cada cruce.
+    straightAvenue: true
   },
   bus: {
     width: 26,
@@ -27,7 +29,14 @@ export const tuning = {
     dockSpeed: 10,
     dockRange: 46,
     // ventana para abrir las puertas: más allá de dockRange se cobra como mal estacionado
-    dockWindow: 120
+    dockWindow: 120,
+    // parada perfecta: el centro del colectivo a menos de esto del cartel, pegado al cordón y sin frenazo
+    perfectRange: 18,
+    // asistencia de carril: al soltar el volante el colectivo se acomoda solo al carril más cercano
+    assistGain: 2.6,
+    assistMax: 60,
+    // volante analógico (táctil): zona muerta al centro
+    steerDeadZone: 0.12
   },
   boarding: {
     alightTime: 0.45,
@@ -71,6 +80,8 @@ export const tuning = {
     mateRelief: 18,
     mateCooldown: 40,
     stopServed: 2,
+    perfectStop: 3,
+    perfectStreakBonus: 1,
     cleanInspection: 15,
     finePerInfraction: 8,
     overcharge: 3,
@@ -124,7 +135,7 @@ export const tuning = {
     secondsPerStop: 26,
     secondsPerBoarding: 2.2,
     // Horario de llegada a la terminal: segundos por parada más un margen.
-    deadlinePerStop: 15,
+    deadlinePerStop: 18,
     deadlineBase: 20,
     lateFinePer10s: 500
   }

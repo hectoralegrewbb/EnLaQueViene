@@ -157,6 +157,10 @@ export class RoadWorld {
   }
 
   drawCorner(c) {
+    if (tuning.world.straightAvenue) {
+      this.drawStreetChange(c);
+      return;
+    }
     const g = this.scene.add.graphics().setDepth(-4.4);
     g.__fixed = true;
     // las esquinas son gráficos vectoriales: solo se dibujan cuando están cerca
@@ -206,6 +210,17 @@ export class RoadWorld {
         g.lineBetween(c.cx + Math.cos(t0) * r, c.cy + Math.sin(t0) * r, c.cx + Math.cos(t1) * r, c.cy + Math.sin(t1) * r);
       }
     });
+  }
+
+  // En la avenida derecha cada esquina del recorrido real es un cruce donde la calle cambia de nombre.
+  drawStreetChange(c) {
+    const s = this.scene;
+    const w = tuning.world;
+    const y = this.startY - c.s;
+    this.place(s.add.rectangle(w.width / 2, y, w.width + 140, 26, 0x3a3a46).setDepth(-3));
+    this.place(s.add.image(w.roadLeft + 48, y + 19, 'zebra').setDepth(-2));
+    this.place(s.add.image(w.roadLeft + 48, y - 19, 'zebra').setDepth(-2));
+    this.place(this.addLabel(w.roadLeft + 48, y, c.street.toUpperCase(), '#f4f1e8', '#1f6b3a', 11), 0.5);
   }
 
   // Pedazo de calle recta que sigue más allá de la esquina (la calle que cruza).

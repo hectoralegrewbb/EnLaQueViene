@@ -197,6 +197,8 @@ export class Hud {
     let text = '';
     let color = ui.white;
     if (state.quiet) { text = 'Zona de hospital: sin bocina'; color = ui.warnText; }
+    if (state.nearStop && !state.doorsOpen && state.nextStopNeeded === false) { text = 'Nadie espera ni baja: podés seguir'; color = ui.goodText; }
+    if (state.nearStop && !state.doorsOpen && state.brakeGuide === 'perfect') { text = 'Si frenás ahora, queda justo'; color = ui.goodText; }
     if (state.stopHint === 'frena') { text = 'Frená en la parada'; color = ui.amberText; }
     if (state.stopHint === 'arrimate') { text = 'Arrimate al cordón →'; color = ui.amberText; }
     if (state.doorsOpen && !state.boardingDone) { text = 'Puertas abiertas'; color = ui.warnText; }

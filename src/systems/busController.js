@@ -26,7 +26,7 @@ export class BusController {
     this.blinkTimer = 0;
   }
 
-  // input: {gas, brake, left, right}.
+  // input: {gas, brake, left, right, steer}. steer: volante analógico de -1 a 1 (táctil).
   // curvature: curvatura de la calle (con signo, positiva doblando a la derecha).
   update(dt, input, stressRatio, curvature = 0) {
     const cfg = tuning.bus;
@@ -47,12 +47,20 @@ export class BusController {
       if (this.speed > top) this.speed = Math.max(top, this.speed - cfg.brake * 0.5 * dt);
     }
     if (input.brake && before > 140 && brakePower >= 1) events.hardBrake = true;
+    this.sinceHardBrake = events.hardBrake ? 0 : (this.sinceHardBrake ?? 99) + dt;
 
-    // Volante: gira y vuelve al centro de a poco; el desplazamiento lateral sigue al volante con inercia.
-    const steerInput = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-    this.wheel = approach(this.wheel || 0, steerInput, dt * (steerInput !== 0 ? 3.4 : 5));
+    // Volante: analógico (táctil) o con flechas. Gira y vuelve al centro de a poco.
+    const digital = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    const analog = input.steer || 0;
+    const steerInput = analog !== 0 ? Phaser.Math.Clamp(analog, -1, 1) : digital;
+    const steerSpeed = steerInput === 0 ? 5 : analog !== 0 ? 9 : 3.4;
+    this.wheel = approach(this.wheel || 0, steerInput, dt * steerSpeed);
     const grip = Math.min(1, 0.12 + this.speed / 140);
-    const target = this.wheel * cfg.steerRate * grip;
+    let target = this.wheel * cfg.steerRate * grip;
+    // Asistencia de carril: con el volante suelto, el colectivo se acomoda solo al carril más cercano.
+    if (this.assistX != null && Math.abs(this.wheel) < 0.08 && this.speed > 12) {
+      target = Phaser.Math.Clamp((this.assistX - this.x) * cfg.assistGain, -cfg.assistMax, cfg.assistMax) * grip;
+    }
     this.lateral += (target - this.lateral) * Math.min(1, dt * (4.5 - stressRatio * 1.5));
     this.wobble += dt * 7;
     const jitter = stressRatio > 0.7 && this.speed > 40 ? Math.sin(this.wobble) * (stressRatio - 0.7) * 22 : 0;
@@ -83,8 +91,24 @@ export class BusController {
     this.tilt = Phaser.Math.Linear(this.tilt, heading, Math.min(1, dt * 7));
     this.bump = Math.max(0, this.bump - dt * 3);
     this.blinkTimer += dt;
+    this.steerShown = steerInput;
     this.render(steerInput);
     return events;
+  }
+
+  // Distancia que recorre hasta quedar parado si frena ahora (con el freno que se endurece de a poco).
+  stoppingDistance() {
+    const cfg = tuning.bus;
+    const step = 1 / 60;
+    let v = this.speed;
+    let held = this.braking ? this.brakeHeld || 0 : 0;
+    let d = 0;
+    for (let i = 0; i < 600 && v > 0; i++) {
+      v = Math.max(0, v - cfg.brake * Math.min(1, 0.4 + held * 1.1) * step);
+      d += v * step;
+      held += step;
+    }
+    return d;
   }
 
   render(steerInput) {
@@ -101,8 +125,8 @@ export class BusController {
     at(this.brakeGlow, 0, this.halfL - 2).setVisible(this.braking && this.speed > 1);
     const blinkOn = Math.floor(this.blinkTimer * 3) % 2 === 0;
     const signal = this.turnSignal || 0;
-    at(this.blinkerL, -this.halfW + 1, -this.halfL + 3).setVisible((steerInput < 0 || signal < 0) && blinkOn);
-    at(this.blinkerR, this.halfW - 1, -this.halfL + 3).setVisible((steerInput > 0 || signal > 0 || this.hazard) && blinkOn);
+    at(this.blinkerL, -this.halfW + 1, -this.halfL + 3).setVisible((steerInput < -0.3 || signal < 0) && blinkOn);
+    at(this.blinkerR, this.halfW - 1, -this.halfL + 3).setVisible((steerInput > 0.3 || signal > 0 || this.hazard) && blinkOn);
   }
 
   setDoorsOpen(open) {

@@ -8,10 +8,12 @@ export const inputState = {
   touchBrake: false,
   touchLeft: false,
   touchRight: false,
+  touchSteer: 0,
   usingTouch: false,
   reset() {
     this.gas = this.brake = this.left = this.right = false;
     this.touchGas = this.touchBrake = this.touchLeft = this.touchRight = false;
+    this.touchSteer = 0;
   }
 };
 

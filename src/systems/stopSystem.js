@@ -66,6 +66,7 @@ export class StopSystem {
     s.docked = inRange && bus.speed < cfg.dockSpeed;
     s.nearStop = Math.abs(dy) < 260 && dy > -cfg.dockWindow;
     s.stopHint = inRange && !s.docked ? (bus.x < cfg.dockMinX ? 'arrimate' : 'frena') : null;
+    s.nextStopNeeded = this.needsStop(index);
     if (s.docked) {
       this.dockTimer += dt;
       if (this.dockTimer >= tuning.boarding.doorOpenDelay) this.beginVisit(index, bus);
@@ -73,6 +74,12 @@ export class StopSystem {
       this.dockTimer = 0;
     }
     if (dy < -cfg.dockWindow - 10 && !this.served[index]) this.skip(index);
+  }
+
+  // ¿Alguien espera o baja en esta parada? Si no, se puede seguir de largo sin castigo.
+  needsStop(index) {
+    const waiting = (this.queues[index] || []).some((p) => p.type !== 'inspector');
+    return waiting || this.state.onboard.some((p) => p.destIndex === index && p.type !== 'inspector') || index === this.stops.length - 1;
   }
 
   beginVisit(index, bus) {
@@ -107,13 +114,34 @@ export class StopSystem {
     if (this.parkingJudged[index]) return;
     this.parkingJudged[index] = true;
     const cfg = tuning.bus;
+    const s = this.state;
     const farFromCurb = bus.x < cfg.dockMinX;
-    const offMark = Math.abs(bus.y - this.world.stopYs[index]) > cfg.dockRange;
-    if (!farFromCurb && !offMark) return;
-    addStat(this.state, 'badParking');
+    const offBy = Math.abs(bus.y - this.world.stopYs[index]);
+    const offMark = offBy > cfg.dockRange;
+    if (!farFromCurb && !offMark) {
+      if (offBy <= cfg.perfectRange && bus.sinceHardBrake > 2.5) this.perfectStop();
+      else s.perfectStreak = 0;
+      return;
+    }
+    s.perfectStreak = 0;
+    addStat(s, 'badParking');
     const text = farFromCurb ? 'Paraste lejos del cordón: suben por la calle' : 'Paraste corrido: tuvieron que caminar hasta la puerta';
     this.stress.add(tuning.stress.badParking * (farFromCurb && offMark ? 1.5 : 1), farFromCurb ? 'Lejos del cordón' : 'Lejos de la parada');
     gameBus.emit('toast', { text, tone: 'warn' });
+  }
+
+  // Parada perfecta: justo en el cartel, pegado al cordón y sin frenazo. Seguidas forman racha.
+  perfectStop() {
+    const s = this.state;
+    const cfg = tuning.stress;
+    s.perfectStreak = (s.perfectStreak || 0) + 1;
+    addStat(s, 'perfectStops');
+    s.stats.bestStreak = Math.max(s.stats.bestStreak || 0, s.perfectStreak);
+    const bonus = cfg.perfectStop + Math.min(4, s.perfectStreak - 1) * cfg.perfectStreakBonus;
+    this.stress.relieve(bonus, s.perfectStreak > 1 ? `Parada perfecta x${s.perfectStreak}` : 'Parada perfecta');
+    sfx.coin();
+    haptics.pattern([12, 30, 18]);
+    gameBus.emit('perfectStop', { streak: s.perfectStreak });
   }
 
   requestAlight(p) {
@@ -324,9 +352,16 @@ export class StopSystem {
   skip(index) {
     const s = this.state;
     const waiting = (this.queues[index] || []).filter((p) => p.type !== 'inspector');
-    addStat(s, 'skippedStops');
-    this.stress.add(tuning.stress.skippedStop, `Te pasaste ${this.stops[index].name}`);
-    haptics.pattern([40, 40, 40]);
+    // Seguir de largo está bien si nadie espera ni baja: el jugador elige para cumplir el horario.
+    const getsOff = s.onboard.some((p) => p.destIndex === index && p.type !== 'inspector');
+    const empty = !waiting.length && !getsOff;
+    if (empty) {
+      gameBus.emit('toast', { text: `Nadie en ${this.stops[index].name}: seguiste de largo`, tone: 'good' });
+    } else {
+      addStat(s, 'skippedStops');
+      this.stress.add(tuning.stress.skippedStop, `Te pasaste ${this.stops[index].name}`);
+      haptics.pattern([40, 40, 40]);
+    }
     if (waiting.length) {
       addStat(s, 'leftWaiting', waiting.length);
       this.stress.add(waiting.length * tuning.stress.leftPeopleWaiting, `Dejaste ${waiting.length} esperando`);
@@ -339,7 +374,8 @@ export class StopSystem {
     s.nextStopIndex = index + 1;
     this.passengers.ringForNext(index + 1);
     this.prepareQueue(index + 2);
-    gameBus.emit('stopSkipped', { index });
+    if (!empty) gameBus.emit('stopSkipped', { index });
+    else gameBus.emit('stopLeft', { index });
   }
 
   walkOn(p, bus) {
