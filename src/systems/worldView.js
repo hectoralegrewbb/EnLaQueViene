@@ -68,12 +68,22 @@ export class WorldView {
     let diff = target - this.angle;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
-    this.angle += diff * Math.min(1, this.dt * 4.2);
+    // en las rectas la cámara queda clavada al rumbo exacto: con un giro mínimo el pixel art tiembla
+    if (Math.abs(diff) < 0.003) this.angle = target;
+    else this.angle += diff * Math.min(1, this.dt * 4.2);
+    const settled = this.angle === target;
     const fx = Math.sin(this.angle);
     const fy = -Math.cos(this.angle);
+    const tx = here.x + fx * this.lookAhead;
+    const ty = here.y + fy * this.lookAhead;
+    if (!this.smooth) this.smooth = { x: tx, y: ty };
+    const k = Math.min(1, this.dt * 12);
+    this.smooth.x += (tx - this.smooth.x) * k;
+    this.smooth.y += (ty - this.smooth.y) * k;
     const jx = (Math.random() - 0.5) * this.shake;
-    this.center.x = here.x + fx * this.lookAhead + jx;
-    this.center.y = here.y + fy * this.lookAhead;
+    this.center.x = this.smooth.x + jx;
+    this.center.y = this.smooth.y;
+    cam.roundPixels = settled;
     cam.setRotation(-this.angle);
     cam.centerOn(this.center.x, this.center.y);
   }

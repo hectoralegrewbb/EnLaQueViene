@@ -1,8 +1,8 @@
-# En La Que Viene · Documento de diseño (v0.3)
+# En La Que Viene · Documento de diseño (v0.4)
 
-Juego de manejo, gestión y algo de RPG. Sos chofer de colectivo en Buenos Aires y tenés que completar el recorrido de ida y vuelta sin quemarte: frenar en todas las paradas, cobrar bien, no olvidarte de nadie, esquivar a los que manejan mal y bancarte a los pasajeros difíciles.
+Juego de manejo, gestión y algo de RPG. Sos chofer de colectivo en Buenos Aires y sacás el colectivo de la base y completás el recorrido de ida y vuelta sin perder la paciencia: frenar en todas las paradas, cobrar bien, no olvidarte de nadie, esquivar a los que manejan mal y bancarte a los pasajeros difíciles.
 
-Estado: prototipo jugable del primer recorrido (Línea 60, Constitución ↔ Puente Saavedra) en la rama `prototipo-recorrido-1`, publicado para pruebas desde `gh-pages`. v0.2 (29/12/2026) incorpora las decisiones de Hector: paradas opcionales contra reloj, cobro con SUBE, recorrido y precio reales, 520 de Pilar. v0.3 (29/12/2026, después de probarlo): giros reales en las esquinas con la cámara girando en 2.5D, tránsito alrededor todo el tiempo y estrés que baja solo si no pasa nada. Lo marcado con **[validar]** sigue abierto.
+Estado: prototipo jugable del primer recorrido (Línea 60, Constitución ↔ Puente Saavedra) en la rama `prototipo-recorrido-1`, publicado para pruebas desde `gh-pages`. v0.2 (29/12/2026) incorpora las decisiones de Hector: paradas opcionales contra reloj, cobro con SUBE, recorrido y precio reales, 520 de Pilar. v0.3 (29/12/2026, después de probarlo): giros reales en las esquinas con la cámara girando en 2.5D, tránsito alrededor todo el tiempo y estrés que baja solo si no pasa nada. v0.4 (29/12/2026): manejo más fluido, autos que no se enciman, salida desde la base sin pasajeros, sin paciencia no se pierde (te peleás) y estacionar mal se cobra. Lo marcado con **[validar]** sigue abierto.
 
 ---
 
@@ -35,6 +35,7 @@ Una **vuelta completa** = ida + vuelta. Al final: estrellas, XP y progreso del c
 
 ## 4. Manejo
 
+- **Manejo:** el acelerador entra de a poco (motor diésel), el volante gira y vuelve al centro con inercia y el colectivo apunta hacia donde va. La cámara sigue suave y en las rectas queda clavada al rumbo para que el pixel art no tiemble.
 - Vista cenital 2.5D: tu colectivo siempre apunta hacia arriba y la ciudad gira con él. Los edificios tienen altura falsa (la terraza se corre hacia afuera del centro de la pantalla, como en los GTA viejos). Tres carriles; el de la derecha tiene borde amarillo (carril de colectivos) y las dársenas de las paradas.
 - **Esquinas reales.** El recorrido sigue el trazado real de la 60 y dobla en cada esquina donde dobla el colectivo de verdad (ida: Av. de Mayo, Callao, Tucumán, Ayacucho, Las Heras, Luis M. Campos, Juramento, Cabildo; vuelta: Juramento, Virrey Vértiz, Santa Fe, Junín, Juncal, Corrientes, Rodríguez Peña, Rivadavia, Solís, Hipólito Yrigoyen, Santiago del Estero, Brasil). Las calles que cruzan siguen de largo, así cada esquina se ve como un cruce.
 - **Cómo se dobla.** Antes de cada esquina aparece "Doblá a la derecha en Av. Callao" y el colectivo pone el giro. En la curva el colectivo se va hacia afuera según la velocidad: a menos de ~30 km/h casi no se mueve, más rápido hay que corregir con el volante o terminás rozando el cordón. Doblar a más de ~40 km/h golpea a los que van parados (+6 de estrés y quejas). Cada esquina suma 3 s al horario.
@@ -45,7 +46,11 @@ Una **vuelta completa** = ida + vuelta. Al final: estrellas, XP y progreso del c
 
 ## 5. Medidor de estrés
 
-Es la vida del juego. Si llega a 100 % **te quemaste**: el chofer deja el colectivo en la parada y sale a tomar aire (fin de partida).
+Es la paciencia del chofer. **Llegar a 100 % no termina el juego** (decisión de Hector): aparece "SIN PACIENCIA" y desde ahí saltás por cualquier cosa.
+
+- Desde 65 % de estrés, cada queja de un pasajero puede terminar en **pelea** (la chance crece con el estrés, hasta 80 %).
+- Con la paciencia en cero, además, cada 14 s te peleás con alguien aunque nadie diga nada.
+- Cada pelea es una **queja a la empresa: −$1.000**, el pasajero queda enojado, y más de una pelea en el tramo resta una estrella.
 
 | Sube | Puntos | Baja | Puntos |
 |---|---|---|---|
@@ -61,6 +66,7 @@ Es la vida del juego. Si llega a 100 % **te quemaste**: el chofer deja el colect
 | Bocina en zona de hospital / bocina repetida | +7 / +4 | | |
 | Atraso de más de 25 s respecto del ritmo (no corta la calma) | +1 cada 4 s | | |
 | Doblar una esquina muy rápido | +6 | | |
+| Estacionar mal en la parada (lejos del cordón o corrido) | +4 (+6 si las dos) | | |
 | Borracho o agresivo sin atender | +3 a +4 cada tanto | | |
 
 Señales: barra con cara del chofer, viñeta roja que late arriba de 70 %, latido y vibración arriba de 85 %.
@@ -68,6 +74,9 @@ Señales: barra con cara del chofer, viñeta roja que late arriba de 70 %, latid
 ## 6. Paradas y reloj
 
 Decisión de Hector: **se debería parar en todas, pero el jugador elige**, porque tiene que cumplir el recorrido en un horario.
+
+- **Arranque:** cada tramo empieza en el playón de la línea (ida: "Base Línea 60"; vuelta: "Playón Puente Saavedra"), con el colectivo vacío entre otros colectivos guardados. Hay que avanzar y doblar a la izquierda por el portón para salir a la calle. El reloj del recorrido arranca recién cuando el colectivo está en la calle.
+- **Dónde frenar:** se abren las puertas si frenás hasta ~120 px antes o después del cartel (antes era muy justo). Lo que importa es no pasarse de largo. **Estacionar mal** se cobra: lejos del cordón la gente sube por la calle, muy corrido tienen que caminar (+4 de estrés y aviso).
 
 - Cada tramo tiene un **horario de llegada a la terminal** (15 s por parada + 20 s de margen: 2:50 la ida, 3:05 la vuelta). Arriba a la derecha se ve la cuenta regresiva ("llegada en 1:32"); se pone amarilla con menos de 30 s y roja si ya vas tarde.
 - **Llegar tarde:** la empresa descuenta $500 cada 10 s y se pierde una estrella.
@@ -128,7 +137,7 @@ Pendientes para el diseño (no están en el prototipo):
 
 ## 10. Tránsito
 
-- Autos, taxis negros y amarillos, camionetas y motos. Siempre hay unos 8 alrededor: aparecen fuera de pantalla adelante y también vienen de atrás y te pasan cuando vas parado o despacio. Si quedan atrás tuyo en la parada, cambian de carril. En las esquinas también frenan.
+- Autos, taxis negros y amarillos, camionetas y motos. Siempre hay unos 8 alrededor: aparecen fuera de pantalla adelante y también vienen de atrás y te pasan cuando vas parado o despacio. Si quedan atrás tuyo en la parada, cambian de carril. En las esquinas también frenan. Cada auto respeta la distancia con el de adelante (nunca se enciman), cambia de carril suave y solo si hay lugar.
 - **Malos conductores** (28 %):
   - **Se te mete:** cambia de carril encima tuyo sin giro.
   - **Taxi que clava los frenos** para levantar a alguien.

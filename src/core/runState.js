@@ -6,7 +6,7 @@ export function createRunState(route, carry) {
     route,
     leg: route.leg,
     stopIndex: 0,
-    nextStopIndex: 1,
+    nextStopIndex: 0,
     stress: carry ? Math.max(tuning.stress.start, carry.stress * 0.5) : tuning.stress.start,
     maxStress: 0,
     money: carry ? carry.money : 0,

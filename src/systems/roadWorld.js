@@ -75,6 +75,7 @@ export class RoadWorld {
     this.drawGround();
     const reserved = { left: [], right: [], farLeft: [], farRight: [] };
     this.reserveCorners(reserved);
+    this.placeBase(reserved);
     this.placeStops(reserved);
     const crossings = this.placeCrossings(reserved);
     this.fillBuildings(reserved.left, 20);
@@ -158,6 +159,8 @@ export class RoadWorld {
   drawCorner(c) {
     const g = this.scene.add.graphics().setDepth(-4.4);
     g.__fixed = true;
+    // las esquinas son gráficos vectoriales: solo se dibujan cuando están cerca
+    this.decor.push({ obj: g.setVisible(false), s: c.s, h: 0, layers: null });
     const R = this.path.radius;
     const off = c.sgn > 0 ? Math.PI : 0;
     const a0 = c.h0 + off;
@@ -176,6 +179,7 @@ export class RoadWorld {
       const reach = c.reach;
       const ext = this.scene.add.graphics().setDepth(-4.6);
       ext.__fixed = true;
+      this.decor.push({ obj: ext.setVisible(false), s: c.s, h: 0, layers: null });
       this.drawStreetStub(ext, c.x0, c.y0, c.h0, reach);
       this.drawStreetStub(ext, c.x1, c.y1, c.h1 + Math.PI, reach);
     }
@@ -223,6 +227,41 @@ export class RoadWorld {
         g.lineBetween(x + rx * d + fx * t, y + ry * d + fy * t, x + rx * d + fx * (t + 16), y + ry * d + fy * (t + 16));
       }
     });
+  }
+
+  // Playón de la línea: de acá sale el colectivo vacío y entra a la calle por el portón.
+  placeBase(reserved) {
+    const s = this.scene;
+    const b = tuning.base;
+    const w = tuning.world;
+    const yOf = (sv) => this.startY - sv;
+    const midY = yOf((b.sFrom + b.sTo) / 2);
+    const len = b.sTo - b.sFrom;
+    const cx = (b.x0 + b.x1) / 2;
+    const width = b.x1 - b.x0;
+    this.place(s.add.rectangle(cx, midY, width, len, 0x4e4b58).setDepth(-3.5));
+    // portón: el cordón y la vereda se cortan
+    const gateLen = b.gateTo - b.gateFrom;
+    this.place(s.add.rectangle(w.roadRight + 13, yOf(b.gateFrom + gateLen / 2), 28, gateLen, palette.asphalt).setDepth(-2.95));
+    // líneas de los lugares de estacionamiento
+    this.place(s.add.rectangle(b.parkedX - 26, midY, 2, len - 40, palette.laneWhite, 0.45).setDepth(-3.4));
+    // paredes con altura
+    const wall = (x, y, ww, hh) => this.place(s.add.rectangle(x, y, ww, hh, 0x8a7f72).setDepth(1), 0.5);
+    wall(b.x1 - 2, midY, 4, len);
+    wall(cx, yOf(b.sTo) + 2, width, 4);
+    wall(cx, yOf(b.sFrom) - 2, width, 4);
+    const sideLen = b.gateFrom - b.sFrom;
+    wall(b.x0 + 2, yOf(b.sFrom + sideLen / 2), 4, sideLen);
+    // colectivos de la línea guardados
+    [b.busS + 40, b.busS + 160].forEach((sv) => this.place(s.add.image(b.parkedX, yOf(sv), 'bus').setDepth(4), 0.15));
+    const name = this.route.leg === 'vuelta' ? 'PLAYÓN PUENTE SAAVEDRA' : 'BASE LÍNEA 60';
+    this.place(this.addLabel(cx, yOf(b.sTo) + 14, name, '#14121f', '#f2c14e', 12), 0.5);
+    this.place(this.addLabel(b.x0 + 10, yOf(b.gateFrom + gateLen / 2), '← SALIDA', '#f4f1e8', '#d9482b', 11), 0.3);
+    const from = yOf(b.sFrom - 20);
+    const to = yOf(b.sTo + 20);
+    reserved.right.push({ from, to });
+    reserved.farRight.push({ from, to });
+    this.baseZone = { from: b.sFrom - 30, to: b.sTo + 30 };
   }
 
   // Alrededor de cada esquina no van edificios, árboles ni cruces.
@@ -282,7 +321,9 @@ export class RoadWorld {
     for (let y = this.startY - 120; y > this.endY + 80; y -= w.blockLength) {
       const nearStop = this.stopYs.some((sy) => Math.abs(sy - y) < 120);
       const blocked = [...reserved.left, ...reserved.right].some((r) => y + 20 > r.to && y - 20 < r.from);
-      if (nearStop || blocked || this.path.nearCorner(this.startY - y, this.path.radius + 140)) continue;
+      const sy = this.startY - y;
+      const inBase = sy > this.baseZone.from && sy < this.baseZone.to;
+      if (nearStop || blocked || inBase || this.path.nearCorner(sy, this.path.radius + 140)) continue;
       crossings.push(y);
       this.place(s.add.rectangle(w.width / 2, y, w.width + 140, 26, 0x3a3a46).setDepth(-3));
       this.place(s.add.image(w.roadLeft + 48, y + 19, 'zebra').setDepth(-2));
@@ -323,7 +364,9 @@ export class RoadWorld {
       const nearCross = crossings.some((cy) => Math.abs(cy - y) < 24);
       if (nearCross || this.path.nearCorner(this.startY - y)) continue;
       if (this.rng.chance(0.75)) this.place(s.add.image(w.roadLeft - 12, y, 'tree').setDepth(11).setAlpha(0.95), 0.5, false, true);
-      if (!nearStop && this.rng.chance(0.6)) this.place(s.add.image(w.roadRight + 13, y, 'tree').setDepth(11).setAlpha(0.95), 0.5, false, true);
+      const sy = this.startY - y;
+      const atGate = sy > tuning.base.gateFrom - 20 && sy < tuning.base.gateTo + 20;
+      if (!nearStop && !atGate && this.rng.chance(0.6)) this.place(s.add.image(w.roadRight + 13, y, 'tree').setDepth(11).setAlpha(0.95), 0.5, false, true);
     }
   }
 

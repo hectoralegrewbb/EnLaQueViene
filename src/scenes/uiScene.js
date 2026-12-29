@@ -86,7 +86,7 @@ export class UiScene extends Phaser.Scene {
         ? this.showBanner('INSPECCIÓN LIMPIA', `Todos pagaron. Premio ${formatMoney(r.bonus)}`, 0x2f7f4f, 2.4)
         : this.showBanner(`MULTA: ${r.count} SIN PAGAR`, `-${formatMoney(r.fine)}. Se bajan en la próxima.`, 0x8f3d3d, 2.8),
       mate: () => this.toast('Un mate y a seguir', 'good'),
-      burnout: () => this.showBanner('TE QUEMASTE', 'El estrés pudo más.', 0x8f3d3d, 3)
+      noPatience: () => this.showBanner('SIN PACIENCIA', 'Ahora saltás por cualquier cosa.', 0x8f3d3d, 3)
     };
     Object.entries(this.handlers).forEach(([e, fn]) => gameBus.on(e, fn));
   }

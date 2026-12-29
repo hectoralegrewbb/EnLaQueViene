@@ -8,10 +8,10 @@ import { ui, textStyle, titleStyle, drawPanel, TouchButton } from '../ui/widgets
 
 const howTo = [
   'Tenés horario: parar o seguir de largo lo decidís vos.',
-  'Para frenar en una parada, pegate al cordón.',
+  'Sacá el colectivo de la base por el portón. En las paradas frená pegado al cordón.',
   'Marcá la sección según los km hasta su parada y que apoye la SUBE.',
   'Tocá a los pasajeros para calmarlos, despertarlos o cobrarles.',
-  'Si el estrés llega al tope, te quemaste.'
+  'Sin paciencia no perdés, pero te peleás con todos.'
 ];
 
 // Pantalla de título: cartel de destino, elección de línea y arranque.

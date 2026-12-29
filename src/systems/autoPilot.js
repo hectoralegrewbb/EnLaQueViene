@@ -15,14 +15,16 @@ export class AutoPilot {
     const bus = sc.bus;
     const out = { gas: false, brake: false, left: false, right: false };
     this.handlePeople();
+    if (s.phase === 'base') return this.leaveBase(bus, out);
     const nextIndex = s.nextStopIndex;
     const stopY = nextIndex < sc.world.stopYs.length ? sc.world.stopYs[nextIndex] : null;
     let targetX = tuning.world.laneCenters[2] - 4;
     const blocker = this.carAhead(bus.x, 150);
     if (blocker && (stopY === null || bus.y - stopY > 260)) targetX = tuning.world.laneCenters[1];
-    if (Math.abs(targetX - bus.x) > 3) {
-      out.left = targetX < bus.x;
-      out.right = targetX > bus.x;
+    const predicted = bus.x + bus.lateral * 0.35;
+    if (Math.abs(targetX - predicted) > 3) {
+      out.left = targetX < predicted;
+      out.right = targetX > predicted;
     }
     if (sc.stops.visit) {
       out.brake = !s.boardingDone || s.fareRequest !== null;
@@ -38,6 +40,15 @@ export class AutoPilot {
     const near = this.carAhead(bus.x, 70);
     out.brake = wantStop || (near && near.speed < bus.speed + 10) || this.slowForCorner(bus);
     out.gas = !out.brake && bus.speed < tuning.bus.maxSpeed * 0.8;
+    return out;
+  }
+
+  // Sale del playón: avanza despacio y dobla por el portón hacia el carril derecho.
+  leaveBase(bus, out) {
+    const b = tuning.base;
+    const sNow = this.scene.world.path.sAt(bus.y);
+    out.gas = bus.speed < 50;
+    if (sNow - bus.halfL > b.gateFrom - 10) out.left = bus.x > tuning.world.laneCenters[2];
     return out;
   }
 

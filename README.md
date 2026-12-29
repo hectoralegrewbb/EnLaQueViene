@@ -1,6 +1,6 @@
 # En La Que Viene
 
-Juego de manejo, gestión y algo de RPG: sos chofer de colectivo en Buenos Aires y tenés que completar el recorrido de ida y vuelta sin quemarte. Frenar en todas las paradas, cobrar el tramo justo, no olvidarte de nadie, esquivar a los que manejan mal y bancarte a los pasajeros difíciles, mientras pasa una inspección sorpresa.
+Juego de manejo, gestión y algo de RPG: sos chofer de colectivo en Buenos Aires y sacás el colectivo de la base y completás el recorrido real de ida y vuelta sin perder la paciencia. Frenar en todas las paradas, cobrar el tramo justo, no olvidarte de nadie, esquivar a los que manejan mal y bancarte a los pasajeros difíciles, mientras pasa una inspección sorpresa.
 
 Primer recorrido jugable: **Línea 60, Constitución ↔ Puente Saavedra**, con el recorrido real de ida y de vuelta, sus lugares (Estación Constitución, Congreso, Callao y Corrientes, Hospital Rivadavia, Plaza Italia, Pacífico, Hospital Militar, Barrancas de Belgrano y su Barrio Chino, Cabildo y Congreso, Recoleta, Güerrín, Puente Saavedra) y la tarifa real de la SUBE.
 

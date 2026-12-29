@@ -19,10 +19,12 @@ export class StressSystem {
     const delta = Math.round((s.stress - before) * 10) / 10;
     if (Math.abs(delta) >= 1 && reason) gameBus.emit('stress', { delta, reason });
     if (s.stressLog && delta !== 0) s.stressLog.push(`${s.elapsed.toFixed(0)}s ${delta > 0 ? '+' : ''}${delta} ${reason || 'atraso'}`);
-    if (s.stress >= tuning.stress.max && !s.gameOver) {
-      s.gameOver = true;
-      gameBus.emit('burnout');
+    // Sin paciencia no se pierde: se avisa una vez y desde ahí te peleás con cualquiera.
+    if (s.stress >= tuning.stress.max && !this.empty) {
+      this.empty = true;
+      gameBus.emit('noPatience');
     }
+    if (s.stress < tuning.stress.max * 0.8) this.empty = false;
   }
 
   relieve(amount, reason) {

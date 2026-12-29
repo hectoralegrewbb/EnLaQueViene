@@ -76,16 +76,23 @@ export class TrafficSystem {
     if (car.stunned <= 0) car.sprite.clearTint();
     const ahead = this.leader(car);
     let desired = car.cruise;
-    if (ahead && ahead.y > car.y - 70 && ahead.y < car.y) desired = Math.min(desired, ahead.speed - 10);
+    // Distancia al de adelante (paragolpe a paragolpe): se acomoda a su velocidad y nunca se le encima.
+    const gapAhead = ahead ? (car.y - car.h / 2) - (ahead.y + ahead.h / 2) : Infinity;
+    if (ahead) {
+      const stopDist = (car.speed * car.speed) / (2 * 260) + 12;
+      if (gapAhead < 8) desired = 0;
+      else if (gapAhead < stopDist + 24) desired = Math.min(desired, ahead.speed * (gapAhead < stopDist ? 0.85 : 1));
+    }
     // en las esquinas también frenan
     const path = this.world.path;
     const sCar = path.sAt(car.y);
     if (path.curvatureAt(sCar) !== 0 || path.curvatureAt(sCar + 90) !== 0) desired = Math.min(desired, tuning.corners.safeSpeed - 10);
     // Mal conductor: se mete adelante del colectivo.
     const dyBus = bus.y - car.y;
-    if (car.behavior === 'cutIn' && !car.used && dyBus > 70 && dyBus < 120 && Math.abs(car.x - bus.x) > 18) {
-      car.targetX = bus.x > car.x ? car.x + 32 : car.x - 32;
-      car.targetX = Phaser.Math.Clamp(car.targetX, lanes[0], lanes[2]);
+    const cutTo = Phaser.Math.Clamp(bus.x > car.x ? car.x + 32 : car.x - 32, lanes[0], lanes[2]);
+    if (car.behavior === 'cutIn' && !car.used && dyBus > 70 && dyBus < 120 && Math.abs(car.x - bus.x) > 18
+      && !this.cars.some((c) => c !== car && Math.abs(c.x - cutTo) < 18 && Math.abs(c.y - car.y) < 60)) {
+      car.targetX = cutTo;
       car.used = true;
       car.cruise *= 0.75;
       this.scene.events.emit('trafficEvent', { type: 'cutIn', car });
@@ -116,7 +123,7 @@ export class TrafficSystem {
       if (gapToBus < 14) desired = 0;
       else if (gapToBus < stopDist + 20) desired = Math.min(desired, bus.speed * 0.9);
     }
-    const blocked = stuckBehindBus || (ahead && ahead.y > car.y - 70 && ahead.speed < car.cruise * 0.6);
+    const blocked = stuckBehindBus || (gapAhead < 60 && ahead.speed < car.cruise * 0.6);
     car.blockedFor = blocked && car.behavior !== 'zigzag' ? (car.blockedFor || 0) + dt : 0;
     if (car.blockedFor > 0.8 && Math.abs(car.targetX - car.x) < 2) {
       const free = lanes.filter((lx) => Math.abs(lx - car.x) > 20 && Math.abs(lx - car.x) < 40)
@@ -128,21 +135,26 @@ export class TrafficSystem {
     const accel = desired > car.speed ? 90 : 260;
     car.speed += Phaser.Math.Clamp(desired - car.speed, -accel * dt, accel * dt);
     car.speed = Math.max(0, car.speed);
-    car.x += Phaser.Math.Clamp(car.targetX - car.x, -60 * dt, 60 * dt);
+    // cambio de carril suave: velocidad lateral con inercia y la trompa apuntando hacia donde va
+    const wantVx = Phaser.Math.Clamp((car.targetX - car.x) * 2.4, -55, 55);
+    car.vx = (car.vx || 0) + (wantVx - (car.vx || 0)) * Math.min(1, dt * 5);
+    car.x += car.vx * dt;
     car.y -= car.speed * dt;
+    if (ahead && (car.y - car.h / 2) - (ahead.y + ahead.h / 2) < 2) car.y = ahead.y + ahead.h / 2 + car.h / 2 + 2;
     car.sprite.setPosition(car.x, car.y);
-    car.sprite.setRotation((car.targetX - car.x) * 0.01);
+    car.sprite.setRotation(Math.atan2(car.vx, Math.max(50, car.speed)) * 0.9);
   }
 
   laneFree(lx, car, bus) {
     if (Math.abs(bus.x - lx) < 24 && Math.abs(bus.y - car.y) < 90) return false;
-    return !this.cars.some((c) => c !== car && Math.abs(c.x - lx) < 14 && Math.abs(c.y - car.y) < 60);
+    return !this.cars.some((c) => c !== car && Math.abs(c.x - lx) < 18 && Math.abs(c.y - car.y) < 70);
   }
 
   leader(car) {
     let best = null;
     for (const other of this.cars) {
-      if (other === car || Math.abs(other.x - car.x) > 14 || other.y >= car.y) continue;
+      const reach = (other.w + car.w) / 2 - 2;
+      if (other === car || Math.abs(other.x - car.x) > reach || other.y >= car.y) continue;
       if (!best || other.y > best.y) best = other;
     }
     return best;

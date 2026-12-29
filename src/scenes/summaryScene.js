@@ -42,6 +42,8 @@ export class SummaryScene extends Phaser.Scene {
       ['Llegada a la terminal', s.lateSeconds > 0 ? `${s.lateSeconds} s tarde (-${formatMoney(st.lateFines)})` : 'en horario'],
       ['Choques', st.collisions],
       ['Esquinas muy rápido', st.fastTurns || 0],
+      ['Mal estacionado', st.badParking || 0],
+      ['Peleas con pasajeros', st.fights || 0],
       ['Inspecciones limpias', `${st.cleanInspections}/${st.inspections}`],
       ['Estrés máximo', `${Math.round(s.maxStress)}%`],
       ['Tiempo', formatTime(s.elapsed)]
@@ -72,6 +74,7 @@ export class SummaryScene extends Phaser.Scene {
     if (st.forgotten + st.leftWaiting > 0) score--;
     if (s.lateSeconds > 0) score--;
     if (st.collisions > 1) score--;
+    if ((st.fights || 0) > 1) score--;
     if (st.evasions > 2 || st.fines > 0) score--;
     if (s.maxStress > 85) score--;
     return Math.max(1, score);

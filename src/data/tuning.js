@@ -7,7 +7,7 @@ export const tuning = {
     roadRight: 160,
     laneCenters: [80, 112, 144],
     stopSpacing: 1500,
-    introLength: 260,
+    introLength: 640,
     outroLength: 420,
     blockLength: 300
   },
@@ -25,7 +25,9 @@ export const tuning = {
     seats: 18,
     dockMinX: 132,
     dockSpeed: 10,
-    dockRange: 46
+    dockRange: 46,
+    // ventana para abrir las puertas: más allá de dockRange se cobra como mal estacionado
+    dockWindow: 120
   },
   boarding: {
     alightTime: 0.45,
@@ -53,6 +55,7 @@ export const tuning = {
     calmDecayPerSec: 0.45,
     calmAfterSec: 5,
     cornerFast: 6,
+    badParking: 4,
     collision: 14,
     curbScrape: 4,
     hardBrake: 3,
@@ -74,6 +77,28 @@ export const tuning = {
     insistAggressive: 8,
     kickOut: 6,
     highThreshold: 70
+  },
+  // Playón de la línea al costado de la calle, antes de la primera parada (en distancia desde el inicio).
+  base: {
+    sFrom: 250,
+    sTo: 650,
+    gateFrom: 470,
+    gateTo: 650,
+    x0: 186,
+    x1: 300,
+    busX: 212,
+    busS: 320,
+    parkedX: 264,
+    speedCap: 80
+  },
+  temper: {
+    // desde este estrés, cada queja de un pasajero puede terminar en pelea
+    from: 65,
+    span: 45,
+    maxChance: 0.8,
+    cooldown: 7,
+    snapEverySec: 14,
+    complaintFine: 1000
   },
   corners: {
     radius: 110,

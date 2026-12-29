@@ -61,9 +61,10 @@ export class StopSystem {
     const stopY = this.world.stopYs[index];
     const dy = bus.y - stopY;
     const cfg = tuning.bus;
-    const inRange = Math.abs(dy) < cfg.dockRange;
-    s.docked = inRange && bus.speed < cfg.dockSpeed && bus.x >= cfg.dockMinX;
-    s.nearStop = Math.abs(dy) < 260 && dy > -cfg.dockRange;
+    // Se puede parar un poco antes o después: lo que cuenta es no pasarse de largo.
+    const inRange = Math.abs(dy) < cfg.dockWindow;
+    s.docked = inRange && bus.speed < cfg.dockSpeed;
+    s.nearStop = Math.abs(dy) < 260 && dy > -cfg.dockWindow;
     s.stopHint = inRange && !s.docked ? (bus.x < cfg.dockMinX ? 'arrimate' : 'frena') : null;
     if (s.docked) {
       this.dockTimer += dt;
@@ -71,7 +72,7 @@ export class StopSystem {
     } else {
       this.dockTimer = 0;
     }
-    if (dy < -cfg.dockRange - 16 && !this.served[index]) this.skip(index);
+    if (dy < -cfg.dockWindow - 10 && !this.served[index]) this.skip(index);
   }
 
   beginVisit(index, bus) {
@@ -83,6 +84,7 @@ export class StopSystem {
     bus.setDoorsOpen(true);
     sfx.door();
     haptics.pulse(15);
+    this.judgeParking(index, bus);
     const alighting = this.passengers.autoAlighting(index, isTerminal);
     this.visit = {
       index,
@@ -93,9 +95,25 @@ export class StopSystem {
       queue: this.queues[index] ? [...this.queues[index]] : [],
       current: null,
       sneakTimer: !isTerminal && index > 0 && this.passengers.shouldSneak(index) ? 1.2 : -1,
-      boarded: 0
+      boarded: 0,
+      dockY: bus.y
     };
     gameBus.emit('stopArrived', { index, stop: this.stops[index], isTerminal });
+  }
+
+  // Estacionar mal: lejos del cordón (la gente sube por la calle) o muy corrido de la parada.
+  judgeParking(index, bus) {
+    if (this.parkingJudged === undefined) this.parkingJudged = {};
+    if (this.parkingJudged[index]) return;
+    this.parkingJudged[index] = true;
+    const cfg = tuning.bus;
+    const farFromCurb = bus.x < cfg.dockMinX;
+    const offMark = Math.abs(bus.y - this.world.stopYs[index]) > cfg.dockRange;
+    if (!farFromCurb && !offMark) return;
+    addStat(this.state, 'badParking');
+    const text = farFromCurb ? 'Paraste lejos del cordón: suben por la calle' : 'Paraste corrido: tuvieron que caminar hasta la puerta';
+    this.stress.add(tuning.stress.badParking * (farFromCurb && offMark ? 1.5 : 1), farFromCurb ? 'Lejos del cordón' : 'Lejos de la parada');
+    gameBus.emit('toast', { text, tone: 'warn' });
   }
 
   requestAlight(p) {
@@ -107,8 +125,7 @@ export class StopSystem {
     const v = this.visit;
     const s = this.state;
     const cfg = tuning.bus;
-    const stopY = this.world.stopYs[v.index];
-    const left = bus.speed > cfg.dockSpeed + 6 || Math.abs(bus.y - stopY) > cfg.dockRange + 10;
+    const left = bus.speed > cfg.dockSpeed + 6 || Math.abs(bus.y - v.dockY) > 24;
     if (left && !v.isTerminal) {
       this.depart(bus);
       return;

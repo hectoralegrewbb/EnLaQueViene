@@ -26,7 +26,7 @@ export class BusController {
     this.blinkTimer = 0;
   }
 
-  // input: {gas, brake, left, right}; locked: no se puede mover (cobrando con puertas abiertas también se puede, a propósito)
+  // input: {gas, brake, left, right}.
   // curvature: curvatura de la calle (con signo, positiva doblando a la derecha).
   update(dt, input, stressRatio, curvature = 0) {
     const cfg = tuning.bus;
@@ -34,24 +34,26 @@ export class BusController {
     this.throttle = input.gas && !input.brake;
     this.braking = input.brake;
     const before = this.speed;
-    // El freno entra suave y se endurece si lo mantenés: frenar con tiempo no molesta a nadie.
+    // El acelerador entra de a poco (motor diésel) y el freno se endurece si lo mantenés.
+    this.throttleLevel = approach(this.throttleLevel || 0, this.throttle ? 1 : 0, dt * (this.throttle ? 1.8 : 4));
     this.brakeHeld = input.brake ? (this.brakeHeld || 0) + dt : 0;
     const brakePower = Math.min(1, 0.4 + this.brakeHeld * 1.1);
+    const top = (this.speedCap || cfg.maxSpeed) * (1 + stressRatio * 0.08);
     if (input.brake) {
       this.speed = Math.max(0, this.speed - cfg.brake * brakePower * dt);
-    } else if (input.gas) {
-      const top = cfg.maxSpeed * (1 + stressRatio * 0.08);
-      this.speed = Math.min(top, this.speed + cfg.accel * (1 - this.speed / (top * 1.25)) * dt * 1.6);
     } else {
-      this.speed = Math.max(0, this.speed - cfg.drag * dt);
+      const push = cfg.accel * this.throttleLevel * Math.max(0, 1 - this.speed / (top * 1.25)) * 1.6;
+      this.speed = Math.max(0, this.speed + (push - cfg.drag * (1 - this.throttleLevel)) * dt);
+      if (this.speed > top) this.speed = Math.max(top, this.speed - cfg.brake * 0.5 * dt);
     }
     if (input.brake && before > 140 && brakePower >= 1) events.hardBrake = true;
 
-    // Dirección: responde más rápido a mayor velocidad, con algo de nervio si estás estresado.
+    // Volante: gira y vuelve al centro de a poco; el desplazamiento lateral sigue al volante con inercia.
     const steerInput = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-    const grip = Math.min(1, 0.35 + this.speed / 160);
-    const target = steerInput * cfg.steerRate * grip;
-    this.lateral += (target - this.lateral) * Math.min(1, dt * (6 - stressRatio * 2.5));
+    this.wheel = approach(this.wheel || 0, steerInput, dt * (steerInput !== 0 ? 3.4 : 5));
+    const grip = Math.min(1, 0.12 + this.speed / 140);
+    const target = this.wheel * cfg.steerRate * grip;
+    this.lateral += (target - this.lateral) * Math.min(1, dt * (4.5 - stressRatio * 1.5));
     this.wobble += dt * 7;
     const jitter = stressRatio > 0.7 && this.speed > 40 ? Math.sin(this.wobble) * (stressRatio - 0.7) * 22 : 0;
     this.x += (this.lateral + jitter) * dt;
@@ -62,17 +64,23 @@ export class BusController {
     }
 
     const w = tuning.world;
-    const minX = w.roadLeft + this.halfW + 1;
-    const maxX = w.roadRight - this.halfW - 1;
-    if (this.x < minX || this.x > maxX) {
-      if (this.speed > 40) events.curbScrape = true;
-      this.x = Phaser.Math.Clamp(this.x, minX, maxX);
-      this.lateral *= -0.2;
-      this.speed *= this.speed > 40 ? 0.985 : 1;
+    const lim = this.limits || { minX: w.roadLeft + this.halfW + 1, maxX: w.roadRight - this.halfW - 1, scrape: true };
+    if (this.x < lim.minX || this.x > lim.maxX) {
+      if (lim.scrape && this.speed > 40) events.curbScrape = true;
+      this.x = Phaser.Math.Clamp(this.x, lim.minX, lim.maxX);
+      this.lateral *= -0.15;
+      this.wheel *= 0.5;
+      this.speed *= lim.scrape && this.speed > 40 ? 0.985 : 1;
+    }
+    if (lim.minY !== undefined && this.y - this.speed * dt < lim.minY) {
+      this.y = lim.minY;
+      this.speed = 0;
     }
 
     this.y -= this.speed * dt;
-    this.tilt = Phaser.Math.Linear(this.tilt, (this.lateral / cfg.steerRate) * 0.06, Math.min(1, dt * 8));
+    // el colectivo apunta hacia donde va: ángulo según el desplazamiento lateral y la velocidad
+    const heading = Math.atan2(this.lateral, Math.max(60, this.speed)) * 0.9;
+    this.tilt = Phaser.Math.Linear(this.tilt, heading, Math.min(1, dt * 7));
     this.bump = Math.max(0, this.bump - dt * 3);
     this.blinkTimer += dt;
     this.render(steerInput);
@@ -82,14 +90,19 @@ export class BusController {
   render(steerInput) {
     const shake = this.bump > 0 ? Math.sin(this.bump * 60) * this.bump * 2 : 0;
     const x = this.x + shake;
-    this.sprite.setPosition(x, this.y).setRotation(this.tilt);
-    this.shadow.setPosition(x + 2, this.y + 3).setRotation(this.tilt);
-    this.doors.setPosition(x + this.halfW + 1, this.y).setRotation(this.tilt);
-    this.brakeGlow.setPosition(x, this.y + this.halfL - 2).setVisible(this.braking && this.speed > 1);
+    const r = this.tilt;
+    const cos = Math.cos(r);
+    const sin = Math.sin(r);
+    // piezas pegadas al colectivo: se giran con él
+    const at = (obj, dx, dy) => obj.setPosition(x + dx * cos - dy * sin, this.y + dx * sin + dy * cos).setRotation(r);
+    at(this.sprite, 0, 0);
+    at(this.shadow, 2, 3);
+    at(this.doors, this.halfW + 1, 0);
+    at(this.brakeGlow, 0, this.halfL - 2).setVisible(this.braking && this.speed > 1);
     const blinkOn = Math.floor(this.blinkTimer * 3) % 2 === 0;
     const signal = this.turnSignal || 0;
-    this.blinkerL.setPosition(x - this.halfW + 1, this.y - this.halfL + 3).setVisible((steerInput < 0 || signal < 0) && blinkOn);
-    this.blinkerR.setPosition(x + this.halfW - 1, this.y - this.halfL + 3).setVisible((steerInput > 0 || signal > 0 || this.hazard) && blinkOn);
+    at(this.blinkerL, -this.halfW + 1, -this.halfL + 3).setVisible((steerInput < 0 || signal < 0) && blinkOn);
+    at(this.blinkerR, this.halfW - 1, -this.halfL + 3).setVisible((steerInput > 0 || signal > 0 || this.hazard) && blinkOn);
   }
 
   setDoorsOpen(open) {
@@ -104,4 +117,9 @@ export class BusController {
   getRect() {
     return { left: this.x - this.halfW + 2, right: this.x + this.halfW - 2, top: this.y - this.halfL + 2, bottom: this.y + this.halfL - 2 };
   }
+}
+
+function approach(value, target, step) {
+  if (value < target) return Math.min(target, value + step);
+  return Math.max(target, value - step);
 }

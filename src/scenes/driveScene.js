@@ -17,6 +17,7 @@ import { InspectionSystem } from '../systems/inspectionSystem.js';
 import { StopSystem } from '../systems/stopSystem.js';
 import { AutoPilot } from '../systems/autoPilot.js';
 import { WorldView } from '../systems/worldView.js';
+import { TemperSystem } from '../systems/temperSystem.js';
 import { computeLayout } from '../ui/layout.js';
 
 // Escena principal: maneja el colectivo por un tramo (ida o vuelta).
@@ -44,8 +45,10 @@ export class DriveScene extends Phaser.Scene {
     makeCityTextures(this, createRng(1234));
 
     this.world = new RoadWorld(this, route, createRng(99 + (this.leg === 'vuelta' ? 1 : 0)));
-    const startY = this.world.stopYs[0] + 4;
-    this.bus = new BusController(this, tuning.world.laneCenters[2] + 4, startY);
+    // Se arranca vacío en el playón de la línea: hay que sacar el colectivo a la calle.
+    const base = tuning.base;
+    this.bus = new BusController(this, base.busX, this.world.path.startY - base.busS);
+    this.state.phase = 'base';
     this.view = new WorldView(this, this.world, this.bus);
     this.setupRouteLine(route);
     this.stress = new StressSystem(this.state);
@@ -53,6 +56,7 @@ export class DriveScene extends Phaser.Scene {
     this.inspection = new InspectionSystem(this.state, this.passengers, this.stress);
     this.stops = new StopSystem(this, this.state, this.world, this.passengers, this.stress, this.inspection);
     this.traffic = new TrafficSystem(this, this.rng, this.world);
+    this.temper = new TemperSystem(this.state, this.rng);
     this.autoPilot = params.has('auto') ? new AutoPilot(this) : null;
     // ?speed=4 acelera la simulación (solo para pruebas).
     this.timeScale = Math.max(1, Math.min(8, Number(params.get('speed')) || 1));
@@ -62,7 +66,7 @@ export class DriveScene extends Phaser.Scene {
     this.setupCamera();
     this.setupKeys();
     this.bindEvents();
-    this.stops.startDocked(this.bus);
+    this.time.delayedCall(600, () => gameBus.emit('toast', { text: 'Sacá el colectivo: acelerá y doblá a la izquierda por el portón', tone: 'info' }));
 
     this.scene.launch('ui');
     this.scene.bringToTop('ui');
@@ -157,8 +161,7 @@ export class DriveScene extends Phaser.Scene {
       'action:passenger': (p) => this.passengers.interact(p, {
         doorsOpen: this.state.doorsOpen, stopIndex: this.state.stopIndex, requestAlight: (pp) => this.stops.requestAlight(pp)
       }),
-      legComplete: () => { this.chargeLateness(); this.time.delayedCall(900, () => this.finish(false)); },
-      burnout: () => this.time.delayedCall(1300, () => this.finish(true))
+      legComplete: () => { this.chargeLateness(); this.time.delayedCall(900, () => this.finish(false)); }
     };
     Object.entries(this.busHandlers).forEach(([event, fn]) => gameBus.on(event, fn));
     this.events.on('trafficEvent', (e) => {
@@ -221,7 +224,9 @@ export class DriveScene extends Phaser.Scene {
   step(dt) {
     const s = this.state;
     if (s.finished) return;
-    s.elapsed += dt;
+    // el reloj del recorrido arranca cuando salís a la calle
+    if (s.phase === 'base') this.updateBase();
+    else s.elapsed += dt;
     s.mateCooldown = Math.max(0, s.mateCooldown - dt);
 
     const input = this.readInput();
@@ -254,15 +259,41 @@ export class DriveScene extends Phaser.Scene {
       this.stress.add(3, `${s.fareRequest.passenger.name} se impacienta`);
       gameBus.emit('passengerSays', { passenger: s.fareRequest.passenger, text: '¿Me cobrás o qué?', trouble: true });
     }
-    const progress = this.stops.progress(this.bus.y);
+    const progress = Math.max(0, this.stops.progress(this.bus.y));
     s.scheduleDelay = s.elapsed - (progress * tuning.schedule.secondsPerStop + this.stops.boardedTotal * tuning.schedule.secondsPerBoarding);
     this.stress.update(dt, { problemAboard: this.passengers.hasProblemAboard() });
+    this.temper.update(dt);
 
     s.speedKmh = Math.round(this.bus.speed * tuning.bus.kmhPerUnit);
     s.street = this.world.streetAt(this.bus.y);
     s.quiet = this.world.isQuiet(this.bus.y);
     s.progress = progress;
     s.linePos = this.linePosAt(this.world.path.sAt(this.bus.y));
+  }
+
+  // En el playón: se puede salir solo por el portón y hay una pared al fondo.
+  updateBase() {
+    const b = tuning.base;
+    const bus = this.bus;
+    const w = tuning.world;
+    const sNow = this.world.path.sAt(bus.y);
+    const yardMinX = b.x0 + bus.halfW + 2;
+    const atGate = sNow - bus.halfL > b.gateFrom - 10 && sNow + bus.halfL < b.gateTo + 4;
+    const crossing = bus.x < yardMinX;
+    bus.speedCap = b.speedCap;
+    bus.limits = {
+      minX: atGate || crossing ? w.roadLeft + bus.halfW + 1 : yardMinX,
+      maxX: b.x1 - bus.halfW - 3,
+      minY: bus.x > w.roadRight - 2 ? this.world.path.startY - (b.sTo - bus.halfL - 2) : undefined,
+      scrape: false
+    };
+    if (bus.x <= w.roadRight - bus.halfW - 1) {
+      this.state.phase = 'route';
+      bus.limits = null;
+      bus.speedCap = null;
+      gameBus.emit('toast', { text: '¡Arrancamos! Empieza el recorrido.', tone: 'good' });
+      haptics.pulse(20);
+    }
   }
 
   // Llegar tarde a la terminal: la empresa descuenta por cada 10 segundos.
@@ -304,6 +335,7 @@ export class DriveScene extends Phaser.Scene {
   cleanup() {
     Object.entries(this.busHandlers || {}).forEach(([event, fn]) => gameBus.off(event, fn));
     if (this.view) this.view.destroy();
+    if (this.temper) this.temper.destroy();
     this.scale.off('resize', this.applyLayout, this);
     inputState.reset();
     sfx.engineStop();
