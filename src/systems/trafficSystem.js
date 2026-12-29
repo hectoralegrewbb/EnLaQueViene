@@ -1,0 +1,151 @@
+import { tuning } from '../data/tuning.js';
+
+// Autos, taxis, motos y camionetas. Algunos manejan mal a propósito.
+const behaviors = ['cutIn', 'brakeCheck', 'zigzag'];
+
+export class TrafficSystem {
+  constructor(scene, rng, world) {
+    this.scene = scene;
+    this.rng = rng;
+    this.world = world;
+    this.cars = [];
+    this.spawnCursor = null;
+    this.crashCooldown = 0;
+  }
+
+  update(dt, bus) {
+    const t = tuning.traffic;
+    this.crashCooldown = Math.max(0, this.crashCooldown - dt);
+    if (this.spawnCursor === null) this.spawnCursor = bus.y - 200;
+    // generar autos adelante del colectivo
+    while (this.spawnCursor > bus.y - t.spawnAhead && this.spawnCursor > this.world.endY + 200) {
+      this.spawnCursor -= this.rng.range(0.6, 1.4) / t.density;
+      this.spawn(this.spawnCursor);
+    }
+    const events = { crash: null };
+    for (const car of this.cars) {
+      this.drive(car, dt, bus);
+      if (!events.crash && this.crashCooldown <= 0 && overlaps(bus.getRect(), carRect(car))) {
+        events.crash = car;
+        this.crashCooldown = 1.4;
+        car.speed = Math.max(car.speed, bus.speed + 60);
+        car.stunned = 1.6;
+        car.sprite.setTint(0xffb0a0);
+      }
+    }
+    this.cars = this.cars.filter((car) => {
+      const gone = car.y > bus.y + t.despawnBehind || car.y < this.world.endY - 60;
+      if (gone) car.sprite.destroy();
+      return !gone;
+    });
+    return events;
+  }
+
+  spawn(y) {
+    const lanes = tuning.world.laneCenters;
+    const laneIndex = this.rng.int(0, 2);
+    const lane = lanes[laneIndex];
+    if (this.cars.some((c) => Math.abs(c.y - y) < 50 && Math.abs(c.x - lane) < 16)) return;
+    const roll = this.rng.next();
+    let key = `car${this.rng.int(0, 7)}`;
+    if (roll < 0.22) key = 'taxi';
+    else if (roll < 0.3) key = 'van';
+    else if (roll < 0.4) key = 'moto';
+    const bad = this.rng.chance(tuning.traffic.badDriverChance);
+    let behavior = null;
+    if (bad) behavior = key === 'moto' ? 'zigzag' : key === 'taxi' ? 'brakeCheck' : this.rng.pick(behaviors.slice(0, 2));
+    const speed = this.rng.range(tuning.traffic.speedMin, tuning.traffic.speedMax) * (key === 'moto' ? 1.25 : 1);
+    const sprite = this.scene.add.image(lane, y, key).setDepth(5);
+    const tex = this.scene.textures.get(key).getSourceImage();
+    this.cars.push({
+      x: lane, y, lane: laneIndex, targetX: lane, speed, cruise: speed, key, sprite,
+      w: tex.width, h: tex.height, behavior, used: false, stunned: 0, brakeTimer: 0, zig: this.rng.range(0, 6), honked: 0
+    });
+  }
+
+  drive(car, dt, bus) {
+    const lanes = tuning.world.laneCenters;
+    car.stunned = Math.max(0, car.stunned - dt);
+    car.honked = Math.max(0, car.honked - dt);
+    if (car.stunned <= 0) car.sprite.clearTint();
+    const ahead = this.leader(car);
+    let desired = car.cruise;
+    if (ahead && ahead.y > car.y - 70 && ahead.y < car.y) desired = Math.min(desired, ahead.speed - 10);
+    // Mal conductor: se mete adelante del colectivo.
+    const dyBus = bus.y - car.y;
+    if (car.behavior === 'cutIn' && !car.used && dyBus > 70 && dyBus < 120 && Math.abs(car.x - bus.x) > 18) {
+      car.targetX = bus.x > car.x ? car.x + 32 : car.x - 32;
+      car.targetX = Phaser.Math.Clamp(car.targetX, lanes[0], lanes[2]);
+      car.used = true;
+      car.cruise *= 0.75;
+      this.scene.events.emit('trafficEvent', { type: 'cutIn', car });
+    }
+    // Taxi que clava los frenos para levantar a alguien.
+    if (car.behavior === 'brakeCheck' && !car.used && dyBus > 60 && dyBus < 110 && Math.abs(car.x - bus.x) < 18) {
+      car.used = true;
+      car.brakeTimer = 1.8;
+      this.scene.events.emit('trafficEvent', { type: 'brakeCheck', car });
+    }
+    if (car.brakeTimer > 0) {
+      car.brakeTimer -= dt;
+      desired = 0;
+      if (car.brakeTimer <= 0) car.cruise = Math.max(car.cruise, 150);
+    }
+    // Moto que zigzaguea entre carriles.
+    if (car.behavior === 'zigzag') {
+      car.zig += dt * 1.6;
+      car.targetX = lanes[1] + Math.sin(car.zig) * 34;
+    }
+    // Si el colectivo está cerca atrás y toca bocina, se corre.
+    if (car.honked > 0) desired = Math.max(desired, car.cruise + 40);
+    // No chocar al colectivo de atrás para adelante: frena si lo tiene encima adelante.
+    if (dyBus < 0 && dyBus > -60 && Math.abs(car.x - bus.x) < 24) desired = Math.min(desired, bus.speed * 0.9);
+
+    const accel = desired > car.speed ? 90 : 260;
+    car.speed += Phaser.Math.Clamp(desired - car.speed, -accel * dt, accel * dt);
+    car.speed = Math.max(0, car.speed);
+    car.x += Phaser.Math.Clamp(car.targetX - car.x, -60 * dt, 60 * dt);
+    car.y -= car.speed * dt;
+    car.sprite.setPosition(car.x, car.y);
+    car.sprite.setRotation((car.targetX - car.x) * 0.01);
+  }
+
+  leader(car) {
+    let best = null;
+    for (const other of this.cars) {
+      if (other === car || Math.abs(other.x - car.x) > 14 || other.y >= car.y) continue;
+      if (!best || other.y > best.y) best = other;
+    }
+    return best;
+  }
+
+  // Bocina: el auto de adelante en el mismo carril se corre o acelera.
+  honk(bus) {
+    const lanes = tuning.world.laneCenters;
+    let target = null;
+    for (const car of this.cars) {
+      const dy = bus.y - car.y;
+      if (dy > 20 && dy < 170 && Math.abs(car.x - bus.x) < 20 && (!target || car.y > target.y)) target = car;
+    }
+    if (!target) return null;
+    target.honked = 2.5;
+    target.brakeTimer = 0;
+    const options = lanes.filter((lx) => Math.abs(lx - target.x) > 20 && Math.abs(lx - target.x) < 40);
+    const free = options.find((lx) => !this.cars.some((c) => c !== target && Math.abs(c.x - lx) < 14 && Math.abs(c.y - target.y) < 50));
+    if (free !== undefined) target.targetX = free;
+    return target;
+  }
+
+  clear() {
+    this.cars.forEach((c) => c.sprite.destroy());
+    this.cars = [];
+  }
+}
+
+function carRect(car) {
+  return { left: car.x - car.w / 2 + 1, right: car.x + car.w / 2 - 1, top: car.y - car.h / 2 + 1, bottom: car.y + car.h / 2 - 1 };
+}
+
+function overlaps(a, b) {
+  return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+}

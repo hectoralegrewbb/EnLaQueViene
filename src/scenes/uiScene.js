@@ -1,0 +1,182 @@
+import { gameBus } from '../core/gameBus.js';
+import { isTouchDevice } from '../core/inputState.js';
+import { haptics } from '../core/haptics.js';
+import { sfx } from '../audio/sfx.js';
+import { computeLayout } from '../ui/layout.js';
+import { Hud } from '../ui/hud.js';
+import { InteriorPanel } from '../ui/interiorPanel.js';
+import { FarePanel } from '../ui/farePanel.js';
+import { TouchControls } from '../ui/touchControls.js';
+import { NextStopCard } from '../ui/nextStopCard.js';
+import { placeTags } from '../data/lines.js';
+import { ui, textStyle, drawPanel } from '../ui/widgets.js';
+
+// Interfaz encima del manejo: tablero, interior, cobro, controles y avisos.
+export class UiScene extends Phaser.Scene {
+  constructor() {
+    super('ui');
+  }
+
+  create() {
+    this.state = this.registry.get('run');
+    this.touch = isTouchDevice();
+    this.input.addPointer(4);
+    this.hud = new Hud(this);
+    this.interior = new InteriorPanel(this);
+    this.fare = new FarePanel(this);
+    this.controls = new TouchControls(this, this.touch);
+    this.nextCard = new NextStopCard(this);
+    this.toasts = [];
+    this.banner = this.add.container(0, 0).setDepth(80).setVisible(false);
+    this.bannerG = this.add.graphics();
+    this.bannerText = this.add.text(0, 0, '', textStyle(20, ui.white, true, { align: 'center' })).setOrigin(0.5);
+    this.bannerSub = this.add.text(0, 0, '', textStyle(12, ui.muted, false, { align: 'center' })).setOrigin(0.5);
+    this.banner.add([this.bannerG, this.bannerText, this.bannerSub]);
+    this.heartTimer = 0;
+    this.applyLayout();
+    this.scale.on('resize', this.applyLayout, this);
+    this.bindEvents();
+    this.events.once('shutdown', () => this.cleanup());
+  }
+
+  applyLayout() {
+    this.layout = computeLayout(this.scale.width, this.scale.height, this.touch);
+    this.hud.layout(this.layout, this.state);
+    this.interior.layout(this.layout);
+    this.fare.layout(this.layout);
+    this.controls.layout(this.layout);
+    this.nextCard.layout(this.layout);
+    this.drawControlsBackground();
+  }
+
+  drawControlsBackground() {
+    if (!this.controlsBg) this.controlsBg = this.add.graphics().setDepth(5);
+    const g = this.controlsBg;
+    const c = this.layout.controls;
+    g.clear();
+    g.fillStyle(0x17141f, 1);
+    g.fillRect(c.x, c.y, c.w, c.h);
+    g.fillStyle(ui.ink, 1);
+    g.fillRect(c.x, c.y, c.w, 3);
+    if (!this.layout.portrait) {
+      g.fillStyle(ui.ink, 1);
+      g.fillRect(this.layout.road.w - 2, this.layout.top.h, 3, this.layout.height);
+    }
+  }
+
+  bindEvents() {
+    this.handlers = {
+      fareRequest: (req) => this.fare.show(req),
+      fareResolved: () => this.fare.hide(),
+      fareKey: (i) => this.fare.key(i),
+      passengerSays: ({ passenger, text, trouble }) => this.interior.say(passenger, text, trouble),
+      stress: ({ delta, reason }) => this.floatStress(delta, reason),
+      money: ({ amount }) => this.toast(`+$${amount}`, 'good', true),
+      toast: ({ text, tone }) => this.toast(text, tone),
+      bell: () => { sfx.bell(); haptics.pulse(12); },
+      stopArrived: ({ stop, isTerminal }) => this.toast(isTerminal ? `Terminal: ${stop.name}` : stop.name, 'info'),
+      stopSkipped: () => this.flash(0xe0503a),
+      stopLeft: ({ index }) => this.announceNext(index + 1),
+      inspectionStart: () => this.showBanner('INSPECCIÓN', 'Revisando boletos...', 0x2f4f7f, 2.6),
+      inspectionResult: (r) => r.clean
+        ? this.showBanner('INSPECCIÓN LIMPIA', `Todos con boleto. Premio $${r.bonus}`, 0x2f7f4f, 2.4)
+        : this.showBanner(`MULTA: ${r.count} SIN BOLETO`, `-$${r.fine}. Se bajan en la próxima.`, 0x8f3d3d, 2.8),
+      mate: () => this.toast('Un mate y a seguir', 'good'),
+      burnout: () => this.showBanner('TE QUEMASTE', 'El estrés pudo más.', 0x8f3d3d, 3)
+    };
+    Object.entries(this.handlers).forEach(([e, fn]) => gameBus.on(e, fn));
+  }
+
+  update(time, delta) {
+    const dt = delta / 1000;
+    this.hud.update(this.state, dt);
+    this.interior.update(this.state);
+    this.controls.update(this.state);
+    this.nextCard.update(this.state, !!this.state.fareRequest);
+    this.updateToasts(dt);
+    if (this.state.stress > 85 && !this.state.finished) {
+      this.heartTimer -= dt;
+      if (this.heartTimer <= 0) {
+        this.heartTimer = 1.1;
+        sfx.heartbeat();
+        haptics.pulse(30);
+      }
+    }
+  }
+
+  // En vertical no hay tarjeta de próxima parada: el dato del lugar sale como aviso.
+  announceNext(index) {
+    if (!this.layout.portrait) return;
+    const stop = this.state.route.stops[index];
+    if (!stop) return;
+    const hint = stop.tags.map((t) => placeTags[t]?.hint).find(Boolean);
+    if (hint) this.time.delayedCall(700, () => this.toast(`Próxima: ${stop.name}. ${hint}`, 'info'));
+  }
+
+  toast(text, tone = 'info', small = false) {
+    const u = this.layout.unit;
+    const road = this.layout.road;
+    const colors = { good: ui.goodText, bad: ui.badText, warn: ui.warnText, info: ui.white };
+    const t = this.add.text(road.x + road.w / 2, road.y + road.h * 0.3, text, textStyle(small ? u * 0.85 : u * 0.95, colors[tone] || ui.white, true, {
+      backgroundColor: small ? undefined : '#0d0b12cc', padding: { x: 8, y: 4 }, align: 'center', wordWrap: { width: road.w * 0.85 }
+    })).setOrigin(0.5).setDepth(45).setAlpha(0);
+    if (small) t.setPosition(road.x + road.w * 0.7, road.y + road.h * 0.62);
+    t.life = small ? 1.1 : 2.4;
+    t.total = t.life;
+    this.toasts.push(t);
+    if (!small) {
+      this.toasts.filter((o) => o !== t && !o.small).forEach((o, i, arr) => { o.y -= u * 1.6; });
+    }
+    t.small = small;
+  }
+
+  floatStress(delta, reason) {
+    const sign = delta > 0 ? '+' : '';
+    this.toast(`${reason}  ${sign}${Math.round(delta)} estrés`, delta > 0 ? 'bad' : 'good');
+  }
+
+  updateToasts(dt) {
+    this.toasts = this.toasts.filter((t) => {
+      t.life -= dt;
+      const age = t.total - t.life;
+      t.setAlpha(Math.min(1, age * 6, t.life * 3));
+      if (t.small) t.y -= dt * 30;
+      if (t.life <= 0) { t.destroy(); return false; }
+      return true;
+    });
+    while (this.toasts.filter((t) => !t.small).length > 3) {
+      const oldest = this.toasts.find((t) => !t.small);
+      oldest.destroy();
+      this.toasts.splice(this.toasts.indexOf(oldest), 1);
+    }
+  }
+
+  showBanner(title, sub, color, seconds) {
+    const u = this.layout.unit;
+    const road = this.layout.road;
+    const w = Math.min(road.w * 0.9, u * 20);
+    const h = u * 3.8;
+    const x = road.x + road.w / 2;
+    const y = road.y + road.h * 0.45;
+    this.bannerG.clear();
+    drawPanel(this.bannerG, { x: x - w / 2, y: y - h / 2, w, h }, color, ui.ink, 5);
+    this.bannerText.setText(title).setFontSize(Math.round(u * 1.3)).setPosition(x, y - u * 0.55);
+    this.bannerSub.setText(sub).setFontSize(Math.round(u * 0.72)).setPosition(x, y + u * 0.85).setColor(ui.white);
+    this.banner.setVisible(true).setAlpha(1).setScale(1);
+    this.tweens.killTweensOf(this.banner);
+    this.banner.setPosition(0, 0);
+    this.tweens.add({ targets: this.banner, alpha: { from: 0, to: 1 }, duration: 160 });
+    this.tweens.add({ targets: this.banner, alpha: 0, delay: seconds * 1000, duration: 300, onComplete: () => this.banner.setVisible(false) });
+  }
+
+  flash(color) {
+    const road = this.layout.road;
+    const r = this.add.rectangle(road.x + road.w / 2, road.y + road.h / 2, road.w, road.h, color, 0.25).setDepth(44);
+    this.tweens.add({ targets: r, alpha: 0, duration: 400, onComplete: () => r.destroy() });
+  }
+
+  cleanup() {
+    Object.entries(this.handlers || {}).forEach(([e, fn]) => gameBus.off(e, fn));
+    this.scale.off('resize', this.applyLayout, this);
+  }
+}

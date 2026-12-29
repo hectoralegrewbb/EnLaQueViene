@@ -1,0 +1,66 @@
+import { tuning } from '../data/tuning.js';
+import { gameBus } from '../core/gameBus.js';
+import { correctSectionIndex } from './fareSystem.js';
+
+// Piloto automático para pruebas (?auto). Maneja, para en cada parada y cobra bien.
+export class AutoPilot {
+  constructor(scene) {
+    this.scene = scene;
+    this.thinkTimer = 0;
+  }
+
+  input() {
+    const sc = this.scene;
+    const s = sc.state;
+    const bus = sc.bus;
+    const out = { gas: false, brake: false, left: false, right: false };
+    this.handlePeople();
+    const nextIndex = s.nextStopIndex;
+    const stopY = nextIndex < sc.world.stopYs.length ? sc.world.stopYs[nextIndex] : null;
+    let targetX = tuning.world.laneCenters[2] - 4;
+    const blocker = this.carAhead(bus.x, 150);
+    if (blocker && (stopY === null || bus.y - stopY > 260)) targetX = tuning.world.laneCenters[1];
+    if (Math.abs(targetX - bus.x) > 3) {
+      out.left = targetX < bus.x;
+      out.right = targetX > bus.x;
+    }
+    if (sc.stops.visit) {
+      out.brake = !s.boardingDone || s.fareRequest !== null;
+      out.gas = !out.brake && !sc.stops.visit.isTerminal;
+      return out;
+    }
+    let wantStop = false;
+    if (stopY !== null) {
+      const dist = bus.y - stopY;
+      const brakeDist = (bus.speed * bus.speed) / (2 * tuning.bus.brake * 0.55) + 14;
+      wantStop = dist > -20 && dist < brakeDist + 6;
+    }
+    const near = this.carAhead(bus.x, 70);
+    out.brake = wantStop || (near && near.speed < bus.speed + 10);
+    out.gas = !out.brake && bus.speed < tuning.bus.maxSpeed * 0.8;
+    return out;
+  }
+
+  carAhead(x, range) {
+    const bus = this.scene.bus;
+    return this.scene.traffic.cars.find((c) => Math.abs(c.x - x) < 20 && bus.y - c.y > 20 && bus.y - c.y < range);
+  }
+
+  handlePeople() {
+    const s = this.scene.state;
+    this.thinkTimer -= 1 / 60;
+    if (this.thinkTimer > 0) return;
+    this.thinkTimer = 0.6;
+    const req = s.fareRequest;
+    if (req && req.waited > 0.5) {
+      if (req.mode === 'sections') gameBus.emit('action:answer', correctSectionIndex(req.passenger.destIndex - req.passenger.boardIndex));
+      else if (req.mode === 'noBalance') gameBus.emit('action:answer', 'pass');
+      else gameBus.emit('action:answer', 'insist');
+      return;
+    }
+    const target = s.onboard.find((p) => (p.type === 'colado' && p.flagged)
+      || ((p.type === 'borracho' || p.type === 'agresivo') && p.calm <= 0 && p.mood !== 'ok')
+      || (p.type === 'distraido' && p.asleep && s.doorsOpen && p.destIndex === s.stopIndex));
+    if (target) gameBus.emit('action:passenger', target);
+  }
+}

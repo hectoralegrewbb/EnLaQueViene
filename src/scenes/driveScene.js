@@ -1,0 +1,246 @@
+import { tuning } from '../data/tuning.js';
+import { getRouteForLeg, lineCatalog } from '../data/lines.js';
+import { gameBus } from '../core/gameBus.js';
+import { inputState, isTouchDevice } from '../core/inputState.js';
+import { createRng, seedFromUrl } from '../core/rng.js';
+import { createRunState, addStat } from '../core/runState.js';
+import { haptics } from '../core/haptics.js';
+import { sfx } from '../audio/sfx.js';
+import { makeCityTextures } from '../art/cityArt.js';
+import { makeBusTexture } from '../art/vehicleArt.js';
+import { RoadWorld } from '../systems/roadWorld.js';
+import { BusController } from '../systems/busController.js';
+import { TrafficSystem } from '../systems/trafficSystem.js';
+import { StressSystem } from '../systems/stressSystem.js';
+import { PassengerSystem } from '../systems/passengerSystem.js';
+import { InspectionSystem } from '../systems/inspectionSystem.js';
+import { StopSystem } from '../systems/stopSystem.js';
+import { AutoPilot } from '../systems/autoPilot.js';
+import { computeLayout } from '../ui/layout.js';
+
+// Escena principal: maneja el colectivo por un tramo (ida o vuelta).
+export class DriveScene extends Phaser.Scene {
+  constructor() {
+    super('drive');
+  }
+
+  init(data) {
+    this.leg = data.leg || new URLSearchParams(location.search).get('leg') || 'ida';
+    this.carry = data.carry || null;
+  }
+
+  create() {
+    const params = new URLSearchParams(location.search);
+    this.camY = undefined;
+    this.hardBrakeCooldown = 0;
+    this.scrapeCooldown = 0;
+    this.rng = createRng(seedFromUrl() + (this.leg === 'vuelta' ? 7 : 0));
+    const route = getRouteForLeg(this.leg);
+    this.state = createRunState(route, this.carry);
+    this.registry.set('run', this.state);
+    const line = lineCatalog.find((l) => l.id === route.lineId);
+    makeBusTexture(this, 'bus', line.livery);
+    makeCityTextures(this, createRng(1234));
+
+    this.world = new RoadWorld(this, route, createRng(99 + (this.leg === 'vuelta' ? 1 : 0)));
+    const startY = this.world.stopYs[0] + 4;
+    this.bus = new BusController(this, tuning.world.laneCenters[2] + 4, startY);
+    this.stress = new StressSystem(this.state);
+    this.passengers = new PassengerSystem(this.state, this.rng, this.stress);
+    this.inspection = new InspectionSystem(this.state, this.passengers, this.stress);
+    this.stops = new StopSystem(this, this.state, this.world, this.passengers, this.stress, this.inspection);
+    this.traffic = new TrafficSystem(this, this.rng, this.world);
+    this.autoPilot = params.has('auto') ? new AutoPilot(this) : null;
+    // ?speed=4 acelera la simulación (solo para pruebas).
+    this.timeScale = Math.max(1, Math.min(8, Number(params.get('speed')) || 1));
+    this.tweens.timeScale = this.timeScale;
+    this.time.timeScale = this.timeScale;
+
+    this.setupCamera();
+    this.setupKeys();
+    this.bindEvents();
+    this.stops.startDocked(this.bus);
+
+    this.scene.launch('ui');
+    this.scene.bringToTop('ui');
+    sfx.engineStart();
+    this.events.once('shutdown', () => this.cleanup());
+  }
+
+  setupCamera() {
+    const cam = this.cameras.main;
+    cam.setBackgroundColor('#2b2838');
+    cam.roundPixels = true;
+    this.applyLayout();
+    this.scale.on('resize', this.applyLayout, this);
+  }
+
+  applyLayout() {
+    const layout = computeLayout(this.scale.width, this.scale.height, isTouchDevice());
+    this.layout = layout;
+    const cam = this.cameras.main;
+    const r = layout.road;
+    cam.setViewport(r.x, r.y, r.w, r.h);
+    const zoom = r.w / tuning.world.width;
+    cam.setZoom(zoom);
+    this.viewH = r.h / zoom;
+  }
+
+  updateCamera(dt) {
+    const cam = this.cameras.main;
+    const lookAhead = this.viewH * (0.24 + Math.min(0.1, this.bus.speed / 2400));
+    this.camY = this.camY === undefined ? this.bus.y - lookAhead : Phaser.Math.Linear(this.camY, this.bus.y - lookAhead, Math.min(1, dt * 5));
+    const shake = this.bus.bump * 2;
+    cam.centerOn(tuning.world.width / 2 + (Math.random() - 0.5) * shake, this.camY);
+  }
+
+  setupKeys() {
+    const k = this.input.keyboard;
+    this.keys = k.addKeys('UP,DOWN,LEFT,RIGHT,W,A,S,D,SPACE,H,M,ONE,TWO,THREE,FOUR,ESC');
+    k.on('keydown-SPACE', () => this.honk());
+    k.on('keydown-H', () => this.honk());
+    k.on('keydown-M', () => this.mate());
+    ['ONE', 'TWO', 'THREE', 'FOUR'].forEach((name, i) => k.on(`keydown-${name}`, () => gameBus.emit('fareKey', i)));
+    k.on('keydown', () => sfx.unlock());
+  }
+
+  bindEvents() {
+    this.busHandlers = {
+      'action:honk': () => this.honk(),
+      'action:mate': () => this.mate(),
+      'action:answer': (value) => this.stops.answer(value),
+      'action:passenger': (p) => this.passengers.interact(p, {
+        doorsOpen: this.state.doorsOpen, stopIndex: this.state.stopIndex, requestAlight: (pp) => this.stops.requestAlight(pp)
+      }),
+      legComplete: () => this.time.delayedCall(900, () => this.finish(false)),
+      burnout: () => this.time.delayedCall(1300, () => this.finish(true))
+    };
+    Object.entries(this.busHandlers).forEach(([event, fn]) => gameBus.on(event, fn));
+    this.events.on('trafficEvent', (e) => {
+      if (e.type === 'cutIn') gameBus.emit('toast', { text: 'Uno se te mete sin poner el giro', tone: 'warn' });
+      if (e.type === 'brakeCheck') gameBus.emit('toast', { text: '¡El taxi clavó los frenos!', tone: 'warn' });
+    });
+  }
+
+  honk() {
+    if (this.state.gameOver || this.state.finished) return;
+    sfx.unlock();
+    sfx.horn();
+    haptics.pulse(25);
+    const now = this.time.now / 1000;
+    this.state.honkLog = this.state.honkLog.filter((t) => now - t < 8);
+    this.state.honkLog.push(now);
+    if (this.world.isQuiet(this.bus.y)) {
+      this.stress.add(tuning.stress.honkInQuiet, 'Bocina en zona de hospital');
+      return;
+    }
+    if (this.state.honkLog.length > 3) {
+      this.stress.add(tuning.stress.honkSpam, 'Los pasajeros se quejan de la bocina');
+      return;
+    }
+    const target = this.traffic.honk(this.bus);
+    if (target) this.stress.relieve(tuning.stress.honkRelief, 'Bocinazo');
+  }
+
+  mate() {
+    if (this.state.mateCooldown > 0 || this.bus.speed > 8 || this.state.gameOver) {
+      gameBus.emit('toast', { text: this.state.mateCooldown > 0 ? 'El termo está vacío. Esperá un rato.' : 'El mate se toma con el colectivo parado.', tone: 'warn' });
+      return;
+    }
+    this.state.mateCooldown = tuning.stress.mateCooldown;
+    sfx.calm();
+    this.stress.relieve(tuning.stress.mateRelief, 'Un mate');
+    gameBus.emit('mate');
+  }
+
+  readInput() {
+    const k = this.keys;
+    const frozen = this.state.gameOver || this.state.finished;
+    const input = {
+      gas: !frozen && (k.UP.isDown || k.W.isDown || inputState.touchGas),
+      brake: frozen || k.DOWN.isDown || k.S.isDown || inputState.touchBrake,
+      left: !frozen && (k.LEFT.isDown || k.A.isDown || inputState.touchLeft),
+      right: !frozen && (k.RIGHT.isDown || k.D.isDown || inputState.touchRight)
+    };
+    if (this.autoPilot && !frozen) return this.autoPilot.input(input);
+    return input;
+  }
+
+  update(time, deltaMs) {
+    const dt = Math.min(0.05, deltaMs / 1000);
+    for (let i = 0; i < this.timeScale; i++) this.step(dt);
+    sfx.engineSet(this.bus.speed / tuning.bus.maxSpeed, this.lastInput && this.lastInput.gas);
+    this.updateCamera(dt);
+  }
+
+  step(dt) {
+    const s = this.state;
+    if (s.finished) return;
+    s.elapsed += dt;
+    s.mateCooldown = Math.max(0, s.mateCooldown - dt);
+
+    const input = this.readInput();
+    this.lastInput = input;
+    const busEvents = this.bus.update(dt, input, this.stress.ratio);
+    if (busEvents.hardBrake && s.onboard.length > 0 && !this.hardBrakeCooldown) {
+      this.hardBrakeCooldown = 1.2;
+      const complaints = this.passengers.onHardBrake();
+      if (complaints > 0) this.stress.add(tuning.stress.hardBrake, 'Frenazo: se quejan atrás');
+    }
+    this.hardBrakeCooldown = Math.max(0, (this.hardBrakeCooldown || 0) - dt);
+    if (busEvents.curbScrape && !this.scrapeCooldown) {
+      this.scrapeCooldown = 0.8;
+      sfx.scrape();
+      this.stress.add(tuning.stress.curbScrape, 'Rozaste el cordón');
+    }
+    this.scrapeCooldown = Math.max(0, (this.scrapeCooldown || 0) - dt);
+
+    const trafficEvents = this.traffic.update(dt, this.bus);
+    if (trafficEvents.crash) this.crash();
+
+    this.stops.update(dt, this.bus);
+    this.inspection.update(dt);
+    this.passengers.update(dt);
+    if (s.fareRequest) s.fareRequest.waited += dt;
+    if (s.fareRequest && s.fareRequest.waited > tuning.boarding.fareTimeout) {
+      s.fareRequest.waited = 0;
+      this.stress.add(3, `${s.fareRequest.passenger.name} se impacienta`);
+      gameBus.emit('passengerSays', { passenger: s.fareRequest.passenger, text: '¿Me cobrás o qué?', trouble: true });
+    }
+    const progress = this.stops.progress(this.bus.y);
+    s.scheduleDelay = s.elapsed - (progress * tuning.schedule.secondsPerStop + this.stops.boardedTotal * tuning.schedule.secondsPerBoarding);
+    this.stress.update(dt, { problemAboard: this.passengers.hasProblemAboard() });
+
+    s.speedKmh = Math.round(this.bus.speed * tuning.bus.kmhPerUnit);
+    s.street = this.world.streetAt(this.bus.y);
+    s.quiet = this.world.isQuiet(this.bus.y);
+    s.progress = progress;
+  }
+
+  crash() {
+    const s = this.state;
+    addStat(s, 'collisions');
+    this.bus.hit(1);
+    sfx.crash();
+    haptics.pattern([80, 30, 60]);
+    this.cameras.main.flash(120, 255, 200, 180);
+    this.stress.add(tuning.stress.collision, '¡Choque!');
+    this.passengers.onCrash();
+  }
+
+  finish(burnout) {
+    if (this.state.finished) return;
+    this.state.finished = true;
+    sfx.engineStop();
+    if (burnout) sfx.fail(); else sfx.fanfare();
+    this.scene.stop('ui');
+    this.scene.start('summary', { state: this.state, burnout });
+  }
+
+  cleanup() {
+    Object.entries(this.busHandlers || {}).forEach(([event, fn]) => gameBus.off(event, fn));
+    this.scale.off('resize', this.applyLayout, this);
+    inputState.reset();
+    sfx.engineStop();
+  }
+}
