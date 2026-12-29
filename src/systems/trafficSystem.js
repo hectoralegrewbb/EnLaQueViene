@@ -9,18 +9,22 @@ export class TrafficSystem {
     this.rng = rng;
     this.world = world;
     this.cars = [];
-    this.spawnCursor = null;
+    this.spawnTimer = 0;
     this.crashCooldown = 0;
   }
 
   update(dt, bus) {
     const t = tuning.traffic;
     this.crashCooldown = Math.max(0, this.crashCooldown - dt);
-    if (this.spawnCursor === null) this.spawnCursor = bus.y - 200;
-    // generar autos adelante del colectivo
-    while (this.spawnCursor > bus.y - t.spawnAhead && this.spawnCursor > this.world.endY + 200) {
-      this.spawnCursor -= this.rng.range(0.6, 1.4) / t.density;
-      this.spawn(this.spawnCursor);
+    // Siempre hay tránsito alrededor: autos que aparecen fuera de pantalla adelante
+    // y otros que vienen de atrás y te pasan cuando vas parado o despacio.
+    this.spawnTimer -= dt;
+    if (this.spawnTimer <= 0 && this.cars.length < t.population) {
+      this.spawnTimer = 0.35;
+      const view = this.scene.viewH || 300;
+      const behind = bus.speed < 150 && this.rng.chance(0.45);
+      const y = behind ? bus.y + this.rng.range(170, 260) : bus.y - this.rng.range(view * 0.85 + 40, t.spawnAhead);
+      if (y > this.world.endY + 120) this.spawn(y, behind);
     }
     const events = { crash: null };
     for (const car of this.cars) {
@@ -34,18 +38,19 @@ export class TrafficSystem {
       }
     }
     this.cars = this.cars.filter((car) => {
-      const gone = car.y > bus.y + t.despawnBehind || car.y < this.world.endY - 60;
+      const gone = car.y > bus.y + t.despawnBehind || car.y < bus.y - t.spawnAhead - 260 || car.y < this.world.endY - 60;
       if (gone) car.sprite.destroy();
       return !gone;
     });
     return events;
   }
 
-  spawn(y) {
+  spawn(y, behind = false) {
     const lanes = tuning.world.laneCenters;
     const laneIndex = this.rng.int(0, 2);
     const lane = lanes[laneIndex];
-    if (this.cars.some((c) => Math.abs(c.y - y) < 50 && Math.abs(c.x - lane) < 16)) return;
+    if (this.cars.some((c) => Math.abs(c.y - y) < 60 && Math.abs(c.x - lane) < 16)) return;
+    if (this.world.path.nearCorner(this.world.path.sAt(y))) return;
     const roll = this.rng.next();
     let key = `car${this.rng.int(0, 7)}`;
     if (roll < 0.22) key = 'taxi';
@@ -54,7 +59,8 @@ export class TrafficSystem {
     const bad = this.rng.chance(tuning.traffic.badDriverChance);
     let behavior = null;
     if (bad) behavior = key === 'moto' ? 'zigzag' : key === 'taxi' ? 'brakeCheck' : this.rng.pick(behaviors.slice(0, 2));
-    const speed = this.rng.range(tuning.traffic.speedMin, tuning.traffic.speedMax) * (key === 'moto' ? 1.25 : 1);
+    let speed = this.rng.range(tuning.traffic.speedMin, tuning.traffic.speedMax) * (key === 'moto' ? 1.25 : 1);
+    if (behind) speed = Math.max(speed, 175);
     const sprite = this.scene.add.image(lane, y, key).setDepth(5);
     const tex = this.scene.textures.get(key).getSourceImage();
     this.cars.push({
@@ -71,6 +77,10 @@ export class TrafficSystem {
     const ahead = this.leader(car);
     let desired = car.cruise;
     if (ahead && ahead.y > car.y - 70 && ahead.y < car.y) desired = Math.min(desired, ahead.speed - 10);
+    // en las esquinas también frenan
+    const path = this.world.path;
+    const sCar = path.sAt(car.y);
+    if (path.curvatureAt(sCar) !== 0 || path.curvatureAt(sCar + 90) !== 0) desired = Math.min(desired, tuning.corners.safeSpeed - 10);
     // Mal conductor: se mete adelante del colectivo.
     const dyBus = bus.y - car.y;
     if (car.behavior === 'cutIn' && !car.used && dyBus > 70 && dyBus < 120 && Math.abs(car.x - bus.x) > 18) {
@@ -98,8 +108,22 @@ export class TrafficSystem {
     }
     // Si el colectivo está cerca atrás y toca bocina, se corre.
     if (car.honked > 0) desired = Math.max(desired, car.cruise + 40);
-    // No chocar al colectivo de atrás para adelante: frena si lo tiene encima adelante.
-    if (dyBus < 0 && dyBus > -60 && Math.abs(car.x - bus.x) < 24) desired = Math.min(desired, bus.speed * 0.9);
+    // No chocar al colectivo de atrás para adelante: frena si lo tiene encima adelante y busca otro carril.
+    const gapToBus = -dyBus - (car.h / 2 + tuning.bus.length / 2);
+    const stuckBehindBus = dyBus < 0 && gapToBus < 140 && Math.abs(car.x - bus.x) < 26;
+    if (stuckBehindBus) {
+      const stopDist = (car.speed * car.speed) / (2 * 240) + 18;
+      if (gapToBus < 14) desired = 0;
+      else if (gapToBus < stopDist + 20) desired = Math.min(desired, bus.speed * 0.9);
+    }
+    const blocked = stuckBehindBus || (ahead && ahead.y > car.y - 70 && ahead.speed < car.cruise * 0.6);
+    car.blockedFor = blocked && car.behavior !== 'zigzag' ? (car.blockedFor || 0) + dt : 0;
+    if (car.blockedFor > 0.8 && Math.abs(car.targetX - car.x) < 2) {
+      const free = lanes.filter((lx) => Math.abs(lx - car.x) > 20 && Math.abs(lx - car.x) < 40)
+        .find((lx) => this.laneFree(lx, car, bus));
+      if (free !== undefined) car.targetX = free;
+      car.blockedFor = 0;
+    }
 
     const accel = desired > car.speed ? 90 : 260;
     car.speed += Phaser.Math.Clamp(desired - car.speed, -accel * dt, accel * dt);
@@ -108,6 +132,11 @@ export class TrafficSystem {
     car.y -= car.speed * dt;
     car.sprite.setPosition(car.x, car.y);
     car.sprite.setRotation((car.targetX - car.x) * 0.01);
+  }
+
+  laneFree(lx, car, bus) {
+    if (Math.abs(bus.x - lx) < 24 && Math.abs(bus.y - car.y) < 90) return false;
+    return !this.cars.some((c) => c !== car && Math.abs(c.x - lx) < 14 && Math.abs(c.y - car.y) < 60);
   }
 
   leader(car) {

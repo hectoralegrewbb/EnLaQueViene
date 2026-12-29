@@ -170,6 +170,10 @@ export class Hud {
       g.fillStyle(0x0d0b12, 0.6);
       g.fillRect(barX + (barW * i) / 10, barY, 1, barH);
     }
+    // si no pasa nada el estrés baja solo: el cartel lo muestra
+    const calming = state.calming && state.stress > 0.5;
+    if (this.stressLabel.text !== (calming ? 'SE CALMA' : 'ESTRÉS')) this.stressLabel.setText(calming ? 'SE CALMA' : 'ESTRÉS');
+    this.stressLabel.setColor(calming ? '#7fe08f' : ui.white);
     const faces = ['(:', '(-_-)', '(ò_ó)', '(>_<)'];
     this.stressFace.setText(ratio < 0.3 ? '(^_^)' : ratio < 0.55 ? faces[1] : ratio < 0.8 ? faces[2] : faces[3]);
     this.stressFace.setColor(ratio < 0.7 ? ui.white : ui.badText);

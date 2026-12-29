@@ -50,8 +50,9 @@ export const tuning = {
   stress: {
     max: 100,
     start: 10,
-    calmDecayPerSec: 0.55,
-    calmAfterSec: 4,
+    calmDecayPerSec: 0.45,
+    calmAfterSec: 5,
+    cornerFast: 6,
     collision: 14,
     curbScrape: 4,
     hardBrake: 3,
@@ -74,9 +75,21 @@ export const tuning = {
     kickOut: 6,
     highThreshold: 70
   },
+  corners: {
+    radius: 110,
+    // giros menores a ~26 grados son curvitas: no se anuncian ni frenan a nadie
+    minTurn: 0.45,
+    safeSpeed: 120,
+    fastSpeed: 165,
+    // empuje hacia afuera en la curva (px/s por velocidad² × curvatura)
+    drift: 0.2,
+    secondsPerTurn: 3,
+    announceAhead: 520
+  },
   traffic: {
-    spawnAhead: 520,
-    despawnBehind: 260,
+    spawnAhead: 760,
+    despawnBehind: 420,
+    population: 8,
     density: 0.0042,
     speedMin: 110,
     speedMax: 190,

@@ -36,9 +36,21 @@ export class AutoPilot {
       wantStop = dist > -20 && dist < brakeDist + 6;
     }
     const near = this.carAhead(bus.x, 70);
-    out.brake = wantStop || (near && near.speed < bus.speed + 10);
+    out.brake = wantStop || (near && near.speed < bus.speed + 10) || this.slowForCorner(bus);
     out.gas = !out.brake && bus.speed < tuning.bus.maxSpeed * 0.8;
     return out;
+  }
+
+  // Llega a la esquina a menos de la velocidad segura y la dobla despacio.
+  slowForCorner(bus) {
+    const path = this.scene.world.path;
+    const sNow = path.sAt(bus.y);
+    const safe = tuning.corners.safeSpeed - 15;
+    if (path.cornerAt(sNow) && path.cornerAt(sNow).turn) return bus.speed > safe;
+    const next = path.nextTurn(sNow);
+    if (!next || bus.speed <= safe) return false;
+    const dist = next.sStart - sNow;
+    return dist < (bus.speed * bus.speed - safe * safe) / (2 * tuning.bus.brake * 0.5) + 30;
   }
 
   carAhead(x, range) {

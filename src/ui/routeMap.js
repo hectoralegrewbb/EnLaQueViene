@@ -26,11 +26,12 @@ export class RouteMap {
     this.u = u;
     this.label.setFontSize(Math.round(u * 0.5)).setPosition(this.rect.x + u * 0.35, this.rect.y + u * 0.2);
     this.north.setFontSize(Math.round(u * 0.5)).setPosition(this.rect.x + this.rect.w - u * 0.5, this.rect.y + u * 0.45);
-    this.points = this.project();
+    this.points = this.project(this.route.stops);
+    this.linePts = this.project(this.route.linePoints || this.route.stops);
   }
 
   // Proyección simple: longitud a x, latitud a y, corrigiendo por el coseno de la latitud.
-  project() {
+  project(list) {
     const r = this.rect;
     const pad = this.u * 0.9;
     const b = this.bounds;
@@ -40,7 +41,7 @@ export class RouteMap {
     const scale = Math.min((r.w - pad * 2) / spanX, (r.h - pad * 2) / spanY);
     const offX = r.x + (r.w - spanX * scale) / 2;
     const offY = r.y + (r.h - spanY * scale) / 2;
-    return this.route.stops.map((s) => ({
+    return list.map((s) => ({
       x: offX + (s.lng - b.minLng) * k * scale,
       y: offY + (b.maxLat - s.lat) * scale
     }));
@@ -58,7 +59,7 @@ export class RouteMap {
     drawPanel(g, this.rect, 0x0d0b12, ui.border, 3);
     g.lineStyle(3, 0x2f6fd6, 1);
     g.beginPath();
-    pts.forEach((p, i) => (i === 0 ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y)));
+    this.linePts.forEach((p, i) => (i === 0 ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y)));
     g.strokePath();
     const next = Math.min(state.nextStopIndex, pts.length - 1);
     pts.forEach((p, i) => {
@@ -69,12 +70,13 @@ export class RouteMap {
       g.fillStyle(dest ? ui.amber : i === next ? 0xffd166 : i < next ? 0x6a6580 : 0xf4f1e8, 1);
       g.fillCircle(p.x, p.y, terminal ? 3 : 2);
     });
-    // colectivo entre paradas según el avance
-    const progress = Phaser.Math.Clamp(state.progress || 0, 0, pts.length - 1);
-    const i = Math.min(pts.length - 2, Math.floor(progress));
+    // colectivo sobre la línea del recorrido (paradas y esquinas) según el avance
+    const line = this.linePts;
+    const progress = Phaser.Math.Clamp(state.linePos || 0, 0, line.length - 1);
+    const i = Math.min(line.length - 2, Math.floor(progress));
     const t = progress - i;
-    const bx = pts[i].x + (pts[i + 1].x - pts[i].x) * t;
-    const by = pts[i].y + (pts[i + 1].y - pts[i].y) * t;
+    const bx = line[i].x + (line[i + 1].x - line[i].x) * t;
+    const by = line[i].y + (line[i + 1].y - line[i].y) * t;
     const blink = Math.floor(this.scene.time.now / 300) % 2 === 0;
     g.fillStyle(0x0d0b12, 1);
     g.fillRect(bx - 4, by - 4, 8, 8);

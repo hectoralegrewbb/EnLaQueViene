@@ -1,3 +1,4 @@
+import { idaCorners, vueltaCorners } from './routeCorners.js';
 // Líneas de En La Que Viene.
 // Recorridos reales relevados el 29/12/2026: Transit (paradas), Revista Colectibondi (itinerario de ida y regreso de la 60),
 // OpenStreetMap vía tracestrack (ramales) y el mapa (ubicación de cada lugar).
@@ -186,6 +187,7 @@ export const route60 = { lineId: '60', ida: idaStops, vuelta: vueltaStops };
 
 export function getRouteForLeg(leg) {
   const stops = leg === 'vuelta' ? route60.vuelta : route60.ida;
+  const corners = leg === 'vuelta' ? vueltaCorners : idaCorners;
   return {
     lineId: route60.lineId,
     leg,
@@ -193,6 +195,9 @@ export function getRouteForLeg(leg) {
     from: stops[0].name,
     to: stops[stops.length - 1].name,
     stops,
+    corners,
+    startStreet: leg === 'vuelta' ? 'Av. Cabildo' : 'Pres. Luis Sáenz Peña',
+    linePoints: stops.flatMap((s, i) => [s, ...corners.filter((c) => c.after === i)]),
     kmAt: cumulativeKm(stops)
   };
 }

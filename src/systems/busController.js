@@ -27,9 +27,10 @@ export class BusController {
   }
 
   // input: {gas, brake, left, right}; locked: no se puede mover (cobrando con puertas abiertas también se puede, a propósito)
-  update(dt, input, stressRatio) {
+  // curvature: curvatura de la calle (con signo, positiva doblando a la derecha).
+  update(dt, input, stressRatio, curvature = 0) {
     const cfg = tuning.bus;
-    const events = { hardBrake: false, curbScrape: false };
+    const events = { hardBrake: false, curbScrape: false, cornerFast: false };
     this.throttle = input.gas && !input.brake;
     this.braking = input.brake;
     const before = this.speed;
@@ -54,6 +55,11 @@ export class BusController {
     this.wobble += dt * 7;
     const jitter = stressRatio > 0.7 && this.speed > 40 ? Math.sin(this.wobble) * (stressRatio - 0.7) * 22 : 0;
     this.x += (this.lateral + jitter) * dt;
+    // En la curva el colectivo se va hacia afuera: hay que doblar con el volante y bajar la velocidad.
+    if (curvature !== 0) {
+      this.x -= curvature * this.speed * this.speed * tuning.corners.drift * dt;
+      if (this.speed > tuning.corners.fastSpeed) events.cornerFast = true;
+    }
 
     const w = tuning.world;
     const minX = w.roadLeft + this.halfW + 1;
@@ -81,8 +87,9 @@ export class BusController {
     this.doors.setPosition(x + this.halfW + 1, this.y).setRotation(this.tilt);
     this.brakeGlow.setPosition(x, this.y + this.halfL - 2).setVisible(this.braking && this.speed > 1);
     const blinkOn = Math.floor(this.blinkTimer * 3) % 2 === 0;
-    this.blinkerL.setPosition(x - this.halfW + 1, this.y - this.halfL + 3).setVisible(steerInput < 0 && blinkOn);
-    this.blinkerR.setPosition(x + this.halfW - 1, this.y - this.halfL + 3).setVisible((steerInput > 0 || this.hazard) && blinkOn);
+    const signal = this.turnSignal || 0;
+    this.blinkerL.setPosition(x - this.halfW + 1, this.y - this.halfL + 3).setVisible((steerInput < 0 || signal < 0) && blinkOn);
+    this.blinkerR.setPosition(x + this.halfW - 1, this.y - this.halfL + 3).setVisible((steerInput > 0 || signal > 0 || this.hazard) && blinkOn);
   }
 
   setDoorsOpen(open) {

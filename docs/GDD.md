@@ -1,8 +1,8 @@
-# En La Que Viene · Documento de diseño (v0.1)
+# En La Que Viene · Documento de diseño (v0.3)
 
 Juego de manejo, gestión y algo de RPG. Sos chofer de colectivo en Buenos Aires y tenés que completar el recorrido de ida y vuelta sin quemarte: frenar en todas las paradas, cobrar bien, no olvidarte de nadie, esquivar a los que manejan mal y bancarte a los pasajeros difíciles.
 
-Estado: prototipo jugable del primer recorrido (Línea 60, Constitución ↔ Puente Saavedra) en la rama `prototipo-recorrido-1`, publicado para pruebas desde `gh-pages`. v0.2 (29/12/2026) incorpora las decisiones de Hector: paradas opcionales contra reloj, cobro con SUBE, recorrido y precio reales, 520 de Pilar. Lo marcado con **[validar]** sigue abierto.
+Estado: prototipo jugable del primer recorrido (Línea 60, Constitución ↔ Puente Saavedra) en la rama `prototipo-recorrido-1`, publicado para pruebas desde `gh-pages`. v0.2 (29/12/2026) incorpora las decisiones de Hector: paradas opcionales contra reloj, cobro con SUBE, recorrido y precio reales, 520 de Pilar. v0.3 (29/12/2026, después de probarlo): giros reales en las esquinas con la cámara girando en 2.5D, tránsito alrededor todo el tiempo y estrés que baja solo si no pasa nada. Lo marcado con **[validar]** sigue abierto.
 
 ---
 
@@ -35,7 +35,10 @@ Una **vuelta completa** = ida + vuelta. Al final: estrellas, XP y progreso del c
 
 ## 4. Manejo
 
-- Vista cenital, la avenida corre hacia arriba. Tres carriles; el de la derecha tiene borde amarillo (carril de colectivos) y las dársenas de las paradas.
+- Vista cenital 2.5D: tu colectivo siempre apunta hacia arriba y la ciudad gira con él. Los edificios tienen altura falsa (la terraza se corre hacia afuera del centro de la pantalla, como en los GTA viejos). Tres carriles; el de la derecha tiene borde amarillo (carril de colectivos) y las dársenas de las paradas.
+- **Esquinas reales.** El recorrido sigue el trazado real de la 60 y dobla en cada esquina donde dobla el colectivo de verdad (ida: Av. de Mayo, Callao, Tucumán, Ayacucho, Las Heras, Luis M. Campos, Juramento, Cabildo; vuelta: Juramento, Virrey Vértiz, Santa Fe, Junín, Juncal, Corrientes, Rodríguez Peña, Rivadavia, Solís, Hipólito Yrigoyen, Santiago del Estero, Brasil). Las calles que cruzan siguen de largo, así cada esquina se ve como un cruce.
+- **Cómo se dobla.** Antes de cada esquina aparece "Doblá a la derecha en Av. Callao" y el colectivo pone el giro. En la curva el colectivo se va hacia afuera según la velocidad: a menos de ~30 km/h casi no se mueve, más rápido hay que corregir con el volante o terminás rozando el cordón. Doblar a más de ~40 km/h golpea a los que van parados (+6 de estrés y quejas). Cada esquina suma 3 s al horario.
+- Las coordenadas de las esquinas son aproximadas y el largo de cada tramo está comprimido para que entre entre parada y parada; el rumbo de cada calle y el lado al que dobla son los reales.
 - **Acelerar / frenar / doblar.** El freno entra suave y se endurece si lo mantenés: frenar con tiempo no molesta a nadie; un **frenazo** (freno a fondo arriba de ~35 km/h con gente arriba) tira a los que van parados y enoja al agresivo.
 - **Rozar el cordón** suma estrés.
 - Con estrés alto (+70 %) la dirección se pone nerviosa: el colectivo culebrea un poco.
@@ -46,7 +49,7 @@ Es la vida del juego. Si llega a 100 % **te quemaste**: el chofer deja el colect
 
 | Sube | Puntos | Baja | Puntos |
 |---|---|---|---|
-| Choque | +14 | Manejo tranquilo sin incidentes | −0,55/s |
+| Choque | +14 | Si no pasa nada por 5 s, baja solo (cartel "SE CALMA") | −0,45/s (−0,18/s con un problemático sin atender) |
 | Pasarte una parada sin gente | +2 | Parada limpia (subieron todos) | −2 |
 | Olvidarte un pasajero | +12 | Calmar a un pasajero | −2 |
 | Arrancar con gente subiendo | +9 | Inspección limpia | −15 |
@@ -56,7 +59,8 @@ Es la vida del juego. Si llega a 100 % **te quemaste**: el chofer deja el colect
 | Cobrar de más | +3 | | |
 | Multa en inspección | +8 por evasor | | |
 | Bocina en zona de hospital / bocina repetida | +7 / +4 | | |
-| Atraso de más de 25 s respecto del ritmo | +1 cada 4 s | | |
+| Atraso de más de 25 s respecto del ritmo (no corta la calma) | +1 cada 4 s | | |
+| Doblar una esquina muy rápido | +6 | | |
 | Borracho o agresivo sin atender | +3 a +4 cada tanto | | |
 
 Señales: barra con cara del chofer, viñeta roja que late arriba de 70 %, latido y vibración arriba de 85 %.
@@ -124,7 +128,7 @@ Pendientes para el diseño (no están en el prototipo):
 
 ## 10. Tránsito
 
-- Autos, taxis negros y amarillos, camionetas y motos. Van más lento que tu velocidad máxima: hay que pasarlos o esperar.
+- Autos, taxis negros y amarillos, camionetas y motos. Siempre hay unos 8 alrededor: aparecen fuera de pantalla adelante y también vienen de atrás y te pasan cuando vas parado o despacio. Si quedan atrás tuyo en la parada, cambian de carril. En las esquinas también frenan.
 - **Malos conductores** (28 %):
   - **Se te mete:** cambia de carril encima tuyo sin giro.
   - **Taxi que clava los frenos** para levantar a alguien.
@@ -176,7 +180,7 @@ Recorrido real según Revista Colectibondi y Transit, y lugares ubicados en el m
 | 10 | Congreso (Rivadavia) | Plaza del Congreso, Congreso, El Molino |
 | 11 | Constitución | Terminal |
 
-Las distancias de manejo están comprimidas (una parada cada ~25 s). La avenida se muestra recta; las esquinas reales (Callao → Las Heras, la vuelta a Plaza Italia, Junín → Corrientes) quedan para la próxima versión como **giros**: carril correcto, giro con señal y peatones cruzando **[validar]**.
+Las distancias de manejo están comprimidas (una parada cada ~25 s). Desde v0.3 el trazado dobla en las esquinas reales (ver sección 4). Pendiente: peatones cruzando en las esquinas y exigir el carril correcto antes de doblar **[validar]**.
 
 ### Las otras líneas (próximas)
 
@@ -234,10 +238,12 @@ src/
   data/                   líneas y paradas reales, tipos de pasajero, números de diseño (tuning.js)
   art/                    texturas pixel art por código (colectivo, tránsito, gente, ciudad, lugares)
   audio/sfx.js            sonidos chiptune por código
-  systems/                colectivo, avenida, tránsito, paradas, pasajeros, cobro, estrés, inspección, piloto de prueba
+  systems/                colectivo, ciudad, trazado real (routePath), cámara 2.5D (worldView), tránsito, paradas, pasajeros, cobro, estrés, inspección, piloto de prueba
   ui/                     tablero, interior, máquina de cobro, controles táctiles, tarjeta de próxima parada
   scenes/                 boot, título, manejo, interfaz, resumen
 ```
+
+La simulación vive en "espacio de calle" (una avenida recta: x lateral, y avance) y `routePath` la dobla sobre el trazado real. `worldView` lleva al mapa lo que se mueve justo antes de dibujar, gira la cámara con el rumbo del colectivo, levanta las terrazas y solo dibuja lo que está cerca.
 
 Parámetros de prueba: `?seed=7` (partida repetible), `?leg=vuelta`, `?play` (salta el título), `?auto` (piloto automático), `?speed=4` (simulación acelerada), `?touch` / `?pc` (forzar controles), `?canvas` / `?gl` (forzar renderizador).
 
@@ -253,7 +259,7 @@ Tomadas por Hector (29/12/2026):
 
 Abiertas:
 
-- **Giros reales** en las esquinas del recorrido (ver sección 11).
+- **Esquinas:** ¿exigir el carril de la derecha para doblar a la derecha, con multa si no? ¿Peatones cruzando?
 - **Tarifa social y boleto estudiantil** como tipos de pasajero.
 - **Tono de los pasajeros difíciles:** humor con cariño; el depresivo como personaje para ayudar, no para reírse.
 

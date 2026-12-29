@@ -41,6 +41,7 @@ export class SummaryScene extends Phaser.Scene {
       ['Paradas salteadas', st.skippedStops],
       ['Llegada a la terminal', s.lateSeconds > 0 ? `${s.lateSeconds} s tarde (-${formatMoney(st.lateFines)})` : 'en horario'],
       ['Choques', st.collisions],
+      ['Esquinas muy rápido', st.fastTurns || 0],
       ['Inspecciones limpias', `${st.cleanInspections}/${st.inspections}`],
       ['Estrés máximo', `${Math.round(s.maxStress)}%`],
       ['Tiempo', formatTime(s.elapsed)]

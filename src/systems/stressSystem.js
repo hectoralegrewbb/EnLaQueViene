@@ -9,12 +9,13 @@ export class StressSystem {
     this.lateAccumulator = 0;
   }
 
-  add(amount, reason) {
+  // quiet: sumas de fondo (el atraso) que no cortan la recuperación.
+  add(amount, reason, quiet = false) {
     const s = this.state;
     const before = s.stress;
     s.stress = Phaser.Math.Clamp(s.stress + amount, 0, tuning.stress.max);
     s.maxStress = Math.max(s.maxStress, s.stress);
-    if (amount > 0) this.sinceLastHit = 0;
+    if (amount > 0 && !quiet) this.sinceLastHit = 0;
     const delta = Math.round((s.stress - before) * 10) / 10;
     if (Math.abs(delta) >= 1 && reason) gameBus.emit('stress', { delta, reason });
     if (s.stressLog && delta !== 0) s.stressLog.push(`${s.elapsed.toFixed(0)}s ${delta > 0 ? '+' : ''}${delta} ${reason || 'atraso'}`);
@@ -31,15 +32,19 @@ export class StressSystem {
   update(dt, context) {
     const cfg = tuning.stress;
     this.sinceLastHit += dt;
-    // Manejo tranquilo: baja de a poco.
-    if (this.sinceLastHit > cfg.calmAfterSec && !context.problemAboard) {
-      this.state.stress = Math.max(0, this.state.stress - cfg.calmDecayPerSec * dt);
+    // Si no pasa nada, la paciencia vuelve sola, despacio (más lento con un problemático arriba).
+    if (this.sinceLastHit > cfg.calmAfterSec) {
+      const rate = cfg.calmDecayPerSec * (context.problemAboard ? 0.4 : 1);
+      this.state.stress = Math.max(0, this.state.stress - rate * dt);
+      this.state.calming = this.state.stress > 0;
+    } else {
+      this.state.calming = false;
     }
     // Atraso con el horario.
     if (this.state.scheduleDelay > cfg.lateAfterSec) {
       this.lateAccumulator += cfg.lateRatePerSec * dt;
       if (this.lateAccumulator >= 1) {
-        this.add(1, null);
+        this.add(1, null, true);
         this.lateAccumulator -= 1;
       }
     }

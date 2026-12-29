@@ -1,4 +1,6 @@
 import { tuning } from '../data/tuning.js';
+import { palette } from '../art/pixelCanvas.js';
+import { RoutePath } from './routePath.js';
 
 const placeTexture = {
   station: 'place_station', congreso: 'place_congreso', molino: 'place_molino', theater: 'place_theater',
@@ -7,8 +9,10 @@ const placeTexture = {
   barrancas: 'place_barrancas', subte: 'place_subte', cementerio: 'place_cementerio', basilica: 'place_basilica'
 };
 const overTexture = { railBridge: 'over_railBridge', chinaArch: 'over_chinaArch', highwayBridge: 'over_highwayBridge' };
+const wallTint = 0x3a3646;
 
-// Arma la avenida completa de un tramo: calle, veredas, terrazas, cruces, paradas y lugares reales.
+// Arma la ciudad de un tramo sobre el trazado real: calles, esquinas, veredas, terrazas con altura,
+// cruces, paradas y lugares. Todo se dibuja en "espacio de calle" y se dobla con RoutePath.
 export class RoadWorld {
   constructor(scene, route, rng) {
     this.scene = scene;
@@ -20,36 +24,214 @@ export class RoadWorld {
     this.endY = this.stopYs[this.stopYs.length - 1] - w.outroLength;
     this.length = this.startY - this.endY;
     this.quietZones = [];
-    this.streetMarks = [];
+    this.decor = [];
+    const stopS = this.stopYs.map((y) => this.startY - y);
+    this.path = new RoutePath(route, stopS, this.stopGaps(), this.startY);
     this.build();
+    this.decor.sort((a, b) => a.s - b.s);
+  }
+
+  // Lugar libre que necesita cada parada antes y después (sus lugares se apilan hacia adelante).
+  stopGaps() {
+    const tex = this.scene.textures;
+    return this.route.stops.map((stop) => {
+      const extent = { left: 40, right: 70 };
+      stop.places.forEach((p) => {
+        const key = placeTexture[p.kind];
+        if (key && p.side !== 'over') extent[p.side] += tex.get(key).getSourceImage().height + 6;
+      });
+      return { before: 290, after: Math.max(300, Math.max(extent.left, extent.right) + 250) };
+    });
+  }
+
+  // Lleva un objeto del espacio de calle al mapa y lo registra para recorte y altura.
+  // test: se descarta si cae sobre otra calle (cerca de las esquinas).
+  place(obj, h = 0, walls = false, test = false) {
+    const s = this.startY - obj.y;
+    const p = this.path.toWorld(obj.x, obj.y);
+    if (test && this.path.overStreet(p.x, p.y, s, Math.max(obj.width, obj.height) * 0.4, -500, this.length + 700)) {
+      obj.destroy();
+      return null;
+    }
+    obj.setPosition(p.x, p.y);
+    obj.setRotation((obj.rotation || 0) + p.h);
+    obj.__fixed = true;
+    const item = { obj, s, h, bx: p.x, by: p.y, layers: null };
+    if (walls) {
+      // dos copias oscuras debajo: base y medio, para que la terraza levantada parezca un edificio
+      const base = this.scene.add.image(p.x, p.y, obj.texture.key).setRotation(obj.rotation).setTint(wallTint).setDepth(obj.depth - 0.2);
+      const mid = this.scene.add.image(p.x, p.y, obj.texture.key).setRotation(obj.rotation).setTint(0x4c4758).setDepth(obj.depth - 0.1);
+      base.__fixed = true;
+      mid.__fixed = true;
+      item.layers = [base, mid];
+    }
+    obj.setVisible(false);
+    if (item.layers) item.layers.forEach((l) => l.setVisible(false));
+    this.decor.push(item);
+    return obj;
   }
 
   build() {
-    const s = this.scene;
-    const w = tuning.world;
-    const top = this.endY;
-    const h = this.length;
-    // fondo de manzana
-    s.add.rectangle(w.width / 2, top + h / 2, w.width, h, 0x2b2838).setDepth(-5);
-    // Tiras en tramos de 1600 px: una sola textura de 15.000 px supera el límite de WebGL.
-    const chunk = 1600;
-    for (let y0 = 0; y0 < h; y0 += chunk) {
-      const ch = Math.min(chunk, h - y0);
-      const cy = top + y0 + ch / 2;
-      const tile = (x, width, key, depth) => s.add.tileSprite(x, cy, width, ch, key).setDepth(depth).setTilePosition(0, y0);
-      tile(w.roadLeft + 48, 96, 'roadTile', -4);
-      tile(w.roadLeft - 12, 24, 'sidewalkTile', -4);
-      tile(w.roadRight + 12, 24, 'sidewalkTile', -4);
-      tile(w.roadLeft - 1, 2, 'curbTile', -3);
-      tile(w.roadRight + 1, 2, 'curbTile', -3);
-    }
-
-    const reserved = { left: [], right: [] };
+    this.drawGround();
+    const reserved = { left: [], right: [], farLeft: [], farRight: [] };
+    this.reserveCorners(reserved);
     this.placeStops(reserved);
     const crossings = this.placeCrossings(reserved);
-    this.fillBuildings('left', reserved.left, 0);
-    this.fillBuildings('right', reserved.right, w.roadRight + 24);
+    this.fillBuildings(reserved.left, 20);
+    this.fillBuildings(reserved.right, tuning.world.roadRight + 44);
+    this.fillBuildings(reserved.farLeft, -26);
+    this.fillBuildings(reserved.farRight, tuning.world.width + 26);
     this.placeTrees(crossings);
+    this.fillCornerBlocks();
+  }
+
+  // Manzanas alrededor de cada esquina: terrazas en grilla, sin pisar ninguna calle.
+  fillCornerBlocks() {
+    const s = this.scene;
+    const taken = this.decor.filter((d) => d.layers).map((d) => ({ x: d.bx, y: d.by, s: d.s }));
+    this.path.corners.filter((c) => c.turn).forEach((c) => {
+      const T = this.path.radius * Math.tan(Math.abs(c.theta) / 2);
+      const px = c.x0 + Math.sin(c.h0) * T;
+      const py = c.y0 - Math.cos(c.h0) * T;
+      const fx = Math.sin(c.h0);
+      const fy = -Math.cos(c.h0);
+      const near = taken.filter((t) => Math.abs(t.s - c.s) < 900);
+      for (let u = -330; u <= 330; u += 44) {
+        for (let v = -330; v <= 330; v += 44) {
+          const x = px + fx * u - fy * v;
+          const y = py + fy * u + fx * v;
+          if (this.path.overStreet(x, y, NaN, 20, -500, this.length + 700)) continue;
+          if (near.some((t) => Math.abs(t.x - x) < 36 && Math.abs(t.y - y) < 36)) continue;
+          const key = `roof${this.rng.int(0, 9)}`;
+          const img = s.add.image(x, y, key).setDepth(0).setRotation(c.h0);
+          this.addFixed(img, c.s, 0.7 + this.rng.next() * 0.7);
+          near.push({ x, y, s: c.s });
+        }
+      }
+    });
+  }
+
+  // Objeto ya ubicado en el mapa: edificio con paredes, registrado para recorte y altura.
+  addFixed(obj, s, h) {
+    obj.__fixed = true;
+    const wall = (tint, depth) => {
+      const l = this.scene.add.image(obj.x, obj.y, obj.texture.key).setRotation(obj.rotation).setTint(tint).setDepth(depth).setVisible(false);
+      l.__fixed = true;
+      return l;
+    };
+    const item = { obj, s, h, bx: obj.x, by: obj.y, layers: [wall(wallTint, obj.depth - 0.2), wall(0x4c4758, obj.depth - 0.1)] };
+    obj.setVisible(false);
+    this.decor.push(item);
+  }
+
+  // Calle, veredas y cordones por tramo recto, y cada esquina dibujada aparte.
+  drawGround() {
+    const s = this.scene;
+    const w = tuning.world;
+    const from = -500;
+    const to = this.length + 700;
+    this.path.pieces.forEach((piece) => {
+      if (piece.type !== 'line') return;
+      const a = Math.max(from, piece.s0);
+      const b = Math.min(to, piece.s1);
+      for (let s0 = a; s0 < b; s0 += 1600) {
+        const s1 = Math.min(b, s0 + 1600);
+        const len = s1 - s0;
+        if (len < 2) continue;
+        const y = this.startY - (s0 + s1) / 2;
+        const tile = (x, width, key, depth) => {
+          const t = s.add.tileSprite(x, y, width, len, key).setDepth(depth).setTilePosition(0, -s1);
+          const p = this.path.toWorld(x, y);
+          t.setPosition(p.x, p.y).setRotation(p.h);
+          t.__fixed = true;
+        };
+        tile(w.roadLeft + 48, 96, 'roadTile', -4);
+        tile(w.roadLeft - 12, 24, 'sidewalkTile', -4);
+        tile(w.roadRight + 12, 24, 'sidewalkTile', -4);
+        tile(w.roadLeft - 1, 2, 'curbTile', -3);
+        tile(w.roadRight + 1, 2, 'curbTile', -3);
+      }
+    });
+    this.path.corners.forEach((c) => this.drawCorner(c));
+  }
+
+  drawCorner(c) {
+    const g = this.scene.add.graphics().setDepth(-4.4);
+    g.__fixed = true;
+    const R = this.path.radius;
+    const off = c.sgn > 0 ? Math.PI : 0;
+    const a0 = c.h0 + off;
+    const a1 = c.h1 + off;
+    const acw = c.sgn < 0;
+    const band = (r0, r1, color) => {
+      g.fillStyle(color, 1);
+      g.beginPath();
+      g.arc(c.cx, c.cy, r1, a0, a1, acw);
+      g.arc(c.cx, c.cy, r0, a1, a0, !acw);
+      g.closePath();
+      g.fillPath();
+    };
+    if (c.turn) {
+      // las dos calles siguen de largo: la esquina se ve como un cruce de verdad
+      const reach = c.reach;
+      const ext = this.scene.add.graphics().setDepth(-4.6);
+      ext.__fixed = true;
+      this.drawStreetStub(ext, c.x0, c.y0, c.h0, reach);
+      this.drawStreetStub(ext, c.x1, c.y1, c.h1 + Math.PI, reach);
+    }
+    band(R - 48, R + 48, palette.asphalt);
+    const innerSide = R - 48;
+    band(innerSide - 24, innerSide, palette.sidewalk);
+    g.lineStyle(2, palette.curb, 1);
+    g.beginPath();
+    g.arc(c.cx, c.cy, innerSide, a0, a1, acw);
+    g.strokePath();
+    if (!c.turn) {
+      band(R + 48, R + 72, palette.sidewalk);
+      g.beginPath();
+      g.arc(c.cx, c.cy, R + 48, a0, a1, acw);
+      g.strokePath();
+    }
+    // líneas de carril cortadas
+    g.lineStyle(2, palette.laneWhite, 0.85);
+    [R - 16, R + 16].forEach((r) => {
+      const steps = Math.max(2, Math.floor((r * Math.abs(c.theta)) / 12));
+      for (let k = 0; k < steps; k += 2) {
+        const t0 = a0 + ((a1 - a0) * k) / steps;
+        const t1 = a0 + ((a1 - a0) * Math.min(steps, k + 1)) / steps;
+        g.lineBetween(c.cx + Math.cos(t0) * r, c.cy + Math.sin(t0) * r, c.cx + Math.cos(t1) * r, c.cy + Math.sin(t1) * r);
+      }
+    });
+  }
+
+  // Pedazo de calle recta que sigue más allá de la esquina (la calle que cruza).
+  drawStreetStub(g, x, y, h, length) {
+    const fx = Math.sin(h);
+    const fy = -Math.cos(h);
+    const rx = Math.cos(h);
+    const ry = Math.sin(h);
+    g.fillStyle(palette.asphalt, 1);
+    g.fillPoints([
+      { x: x - rx * 48, y: y - ry * 48 },
+      { x: x + rx * 48, y: y + ry * 48 },
+      { x: x + rx * 48 + fx * length, y: y + ry * 48 + fy * length },
+      { x: x - rx * 48 + fx * length, y: y - ry * 48 + fy * length }
+    ], true);
+    g.lineStyle(2, palette.laneWhite, 0.7);
+    [-16, 16].forEach((d) => {
+      for (let t = 24; t < length; t += 32) {
+        g.lineBetween(x + rx * d + fx * t, y + ry * d + fy * t, x + rx * d + fx * (t + 16), y + ry * d + fy * (t + 16));
+      }
+    });
+  }
+
+  // Alrededor de cada esquina no van edificios, árboles ni cruces.
+  reserveCorners(reserved) {
+    this.path.corners.forEach((c) => {
+      const from = this.startY - (c.s - c.clear);
+      const to = this.startY - (c.s + c.clear);
+      Object.values(reserved).forEach((list) => list.push({ from, to }));
+    });
   }
 
   placeStops(reserved) {
@@ -58,15 +240,14 @@ export class RoadWorld {
     this.route.stops.forEach((stop, i) => {
       const y = this.stopYs[i];
       // dársena amarilla, refugio y cartel
-      s.add.image(w.roadRight - 15, y, 'busBox').setDepth(-2).setAlpha(0.9);
-      s.add.image(w.roadRight + 16, y - 6, 'shelter').setDepth(2);
-      s.add.image(w.roadRight + 6, y - 30, 'stopPole').setDepth(3);
-      this.addLabel(w.width - 2, y - 44, stop.name, '#f4f1e8', '#2f6fd6', 12, 1);
+      this.place(s.add.image(w.roadRight - 15, y, 'busBox').setDepth(-2).setAlpha(0.9));
+      this.place(s.add.image(w.roadRight + 16, y - 6, 'shelter').setDepth(2), 0.3);
+      this.place(s.add.image(w.roadRight + 6, y - 30, 'stopPole').setDepth(3), 0.4);
+      this.place(this.addLabel(w.width - 2, y - 44, stop.name, '#f4f1e8', '#2f6fd6', 12, 1), 0.4);
 
       if (stop.tags.includes('hospital')) {
         this.quietZones.push({ from: y + 320, to: y - 220 });
       }
-      this.streetMarks.push({ y: y + w.stopSpacing / 2, street: stop.street });
 
       let leftCursor = y + 40;
       let rightCursor = y + 70;
@@ -74,8 +255,8 @@ export class RoadWorld {
         if (place.side === 'over') {
           const key = overTexture[place.kind];
           const oy = y + 150;
-          s.add.image(w.width / 2, oy, key).setDepth(12);
-          this.addLabel(w.width / 2, oy - 22, place.label, '#14121f', '#f2c14e', 13);
+          this.place(s.add.image(w.width / 2, oy, key).setDepth(12), 1.6);
+          this.place(this.addLabel(w.width / 2, oy - 22, place.label, '#14121f', '#f2c14e', 13), 1.6);
           return;
         }
         const key = placeTexture[place.kind];
@@ -86,8 +267,8 @@ export class RoadWorld {
         const baseX = side === 'left' ? 20 : w.roadRight + 44;
         const cursor = side === 'left' ? leftCursor : rightCursor;
         const py = cursor - ph / 2;
-        s.add.image(baseX, py, key).setDepth(1);
-        this.addLabel(side === 'left' ? 2 : w.width - 2, py - ph / 2 + 8, place.label, '#14121f', '#f4f1e8', 11, side === 'left' ? 0 : 1);
+        this.place(s.add.image(baseX, py, key).setDepth(1), 0.8, true);
+        this.place(this.addLabel(side === 'left' ? 2 : w.width - 2, py - ph / 2 + 8, place.label, '#14121f', '#f4f1e8', 11, side === 'left' ? 0 : 1), 0.8);
         reserved[side].push({ from: cursor, to: cursor - ph });
         if (side === 'left') leftCursor -= ph + 6; else rightCursor -= ph + 6;
       });
@@ -101,42 +282,37 @@ export class RoadWorld {
     for (let y = this.startY - 120; y > this.endY + 80; y -= w.blockLength) {
       const nearStop = this.stopYs.some((sy) => Math.abs(sy - y) < 120);
       const blocked = [...reserved.left, ...reserved.right].some((r) => y + 20 > r.to && y - 20 < r.from);
-      if (nearStop || blocked) continue;
+      if (nearStop || blocked || this.path.nearCorner(this.startY - y, this.path.radius + 140)) continue;
       crossings.push(y);
-      s.add.rectangle(w.width / 2, y, w.width, 26, 0x3a3a46).setDepth(-3);
-      s.add.image(w.roadLeft + 48, y + 19, 'zebra').setDepth(-2);
-      s.add.image(w.roadLeft + 48, y - 19, 'zebra').setDepth(-2);
-      s.add.image(w.roadLeft + 48, y + 27, 'stopLine').setDepth(-2);
-      reserved.left.push({ from: y + 14, to: y - 14 });
-      reserved.right.push({ from: y + 14, to: y - 14 });
+      this.place(s.add.rectangle(w.width / 2, y, w.width + 140, 26, 0x3a3a46).setDepth(-3));
+      this.place(s.add.image(w.roadLeft + 48, y + 19, 'zebra').setDepth(-2));
+      this.place(s.add.image(w.roadLeft + 48, y - 19, 'zebra').setDepth(-2));
+      this.place(s.add.image(w.roadLeft + 48, y + 27, 'stopLine').setDepth(-2));
+      Object.values(reserved).forEach((list) => list.push({ from: y + 14, to: y - 14 }));
     }
     return crossings;
   }
 
-  fillBuildings(side, reservedList, x0) {
+  fillBuildings(reservedList, cx) {
     const s = this.scene;
     const intervals = [...reservedList].sort((a, b) => b.from - a.from);
-    let cursor = this.startY;
+    let cursor = this.startY + 300;
     const fillGap = (from, to) => {
       let y = from;
       while (y - to > 8) {
-        const gap = y - to;
         const key = `roof${this.rng.int(0, 9)}`;
         const img = s.textures.get(key).getSourceImage();
-        if (img.height <= gap) {
-          s.add.image(x0 + 20, y - img.height / 2, key).setDepth(0);
-          y -= img.height;
-        } else {
-          s.add.rectangle(x0 + 20, y - gap / 2, 40, gap, 0x4a4656).setDepth(0);
-          y = to;
-        }
+        if (img.height > y - to) break;
+        const h = 0.7 + this.rng.next() * 0.7;
+        this.place(s.add.image(cx, y - img.height / 2, key).setDepth(0), h, true, true);
+        y -= img.height;
       }
     };
     intervals.forEach((r) => {
       if (r.from < cursor) fillGap(cursor, r.from);
       cursor = Math.min(cursor, r.to);
     });
-    fillGap(cursor, this.endY);
+    fillGap(cursor, this.endY - 400);
   }
 
   placeTrees(crossings) {
@@ -145,9 +321,9 @@ export class RoadWorld {
     for (let y = this.startY; y > this.endY; y -= this.rng.int(46, 70)) {
       const nearStop = this.stopYs.some((sy) => Math.abs(sy - y) < 70);
       const nearCross = crossings.some((cy) => Math.abs(cy - y) < 24);
-      if (nearCross) continue;
-      if (this.rng.chance(0.75)) s.add.image(w.roadLeft - 12, y, 'tree').setDepth(11).setAlpha(0.95);
-      if (!nearStop && this.rng.chance(0.6)) s.add.image(w.roadRight + 13, y, 'tree').setDepth(11).setAlpha(0.95);
+      if (nearCross || this.path.nearCorner(this.startY - y)) continue;
+      if (this.rng.chance(0.75)) this.place(s.add.image(w.roadLeft - 12, y, 'tree').setDepth(11).setAlpha(0.95), 0.5, false, true);
+      if (!nearStop && this.rng.chance(0.6)) this.place(s.add.image(w.roadRight + 13, y, 'tree').setDepth(11).setAlpha(0.95), 0.5, false, true);
     }
   }
 
@@ -164,10 +340,6 @@ export class RoadWorld {
   }
 
   streetAt(y) {
-    let street = this.route.stops[0].street;
-    for (const mark of this.streetMarks) {
-      if (y < mark.y) street = mark.street; else break;
-    }
-    return street;
+    return this.path.streetAt(this.startY - y);
   }
 }
