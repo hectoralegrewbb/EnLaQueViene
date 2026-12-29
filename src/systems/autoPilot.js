@@ -53,7 +53,7 @@ export class AutoPilot {
     this.thinkTimer = 0.6;
     const req = s.fareRequest;
     if (req && req.waited > 0.5) {
-      if (req.mode === 'sections') gameBus.emit('action:answer', correctSectionIndex(req.passenger.destIndex - req.passenger.boardIndex));
+      if (req.mode === 'sections') gameBus.emit('action:answer', correctSectionIndex(req.passenger.km));
       else if (req.mode === 'noBalance') gameBus.emit('action:answer', 'pass');
       else gameBus.emit('action:answer', 'insist');
       return;

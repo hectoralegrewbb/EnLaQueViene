@@ -1,6 +1,7 @@
 import { ui, textStyle, drawPanel } from './widgets.js';
 import { lineCatalog } from '../data/lines.js';
 import { tuning } from '../data/tuning.js';
+import { formatMoney } from '../systems/fareSystem.js';
 
 // Barra de arriba: línea, cartel de próxima parada, plata, reloj, recorrido y estrés.
 export class Hud {
@@ -92,11 +93,13 @@ export class Hud {
     this.signText.setText((state.doorsOpen ? stops[state.stopIndex].name : next.name).toUpperCase());
     this.streetText.setText(`${state.street || ''} · ${state.speedKmh || 0} km/h`);
     this.streetText.setPosition(this.sign.x + this.sign.w - u * 0.4 - this.streetText.width, this.sign.y + u * 0.2);
-    this.moneyText.setText(`$ ${Math.round(state.money).toLocaleString('es-AR')}`);
+    this.moneyText.setText(formatMoney(state.money));
+    // Horario de llegada a la terminal: cuenta regresiva, en rojo si ya estás tarde.
+    const left = Math.round(state.deadline - state.elapsed);
     const late = Math.round(state.scheduleDelay);
-    const lateText = late > 5 ? `  atraso ${formatTime(late)}` : late < -5 ? '  adelantado' : '  en horario';
-    this.clockText.setText(`${formatTime(state.elapsed)}${lateText}`);
-    this.clockText.setColor(late > tuning.stress.lateAfterSec ? ui.badText : ui.muted);
+    const pace = late > 5 ? ' · atrasado' : late < -5 ? ' · adelantado' : '';
+    this.clockText.setText(left >= 0 ? `llegada en ${formatTime(left)}${pace}` : `tarde +${formatTime(-left)}`);
+    this.clockText.setColor(left < 0 || late > tuning.stress.lateAfterSec ? ui.badText : left < 30 ? ui.warnText : ui.muted);
     this.drawStrip(state);
     this.drawStress(state, dt);
     this.drawHint(state);
@@ -126,10 +129,11 @@ export class Hud {
       g.fillCircle(x, lineY, r);
       const label = this.stopLabels[i];
       const ahead = i - state.stopIndex;
+      const km = (state.route.kmAt[i] - state.route.kmAt[state.stopIndex]).toFixed(1).replace('.', ',');
       if (i === dest) {
-        label.setText(`+${ahead}`).setColor(ui.amberText);
+        label.setText(`${km} km`).setColor(ui.amberText);
       } else if (state.fareRequest && ahead > 0) {
-        label.setText(`+${ahead}`).setColor(ui.muted);
+        label.setText(km).setColor(ui.muted);
       } else if (i === state.nextStopIndex && !state.doorsOpen) {
         label.setText('▼').setColor(ui.amberText);
       } else {

@@ -1,23 +1,29 @@
 import { ui, textStyle, drawPanel, TouchButton } from './widgets.js';
 import { faceKey } from '../art/peopleArt.js';
+import { makeTexture } from '../art/pixelCanvas.js';
 import { gameBus } from '../core/gameBus.js';
 import { tuning } from '../data/tuning.js';
+import { formatMoney, sectionPrice } from '../systems/fareSystem.js';
 
 const altOptions = {
   noBalance: [{ value: 'pass', label: 'Pasá igual', sub: 'evasión', color: 0x3d5a8f }, { value: 'out', label: 'Bajate', sub: 'se enoja', color: 0x8f3d3d }],
   argue: [{ value: 'insist', label: 'Insistir', sub: 'más estrés', color: 0x8f3d3d }, { value: 'lower', label: 'Cobrarle menos', sub: 'riesgo de multa', color: 0x3d5a8f }]
 };
 
-// Máquina de cobro: aparece cuando un pasajero sube y dice adónde va.
+// Máquina de cobro: el pasajero dice adónde va, el chofer marca la sección y el pasajero apoya la SUBE.
 export class FarePanel {
   constructor(scene) {
     this.scene = scene;
+    makeSubeTextures(scene);
     this.g = scene.add.graphics().setDepth(60);
     this.face = scene.add.image(0, 0, '__WHITE').setDepth(61);
-    this.name = scene.add.text(0, 0, '', textStyle(12, ui.muted, true)).setDepth(61);
-    this.speech = scene.add.text(0, 0, '', textStyle(15, ui.white, true, { wordWrap: { width: 200 } })).setDepth(61);
+    this.name = scene.add.text(0, 0, '', textStyle(12, ui.muted)).setDepth(61);
+    this.speech = scene.add.text(0, 0, '', textStyle(15, ui.white, false, { wordWrap: { width: 200 } })).setDepth(61);
+    this.machine = scene.add.image(0, 0, 'subeMachine').setDepth(61);
+    this.screen = scene.add.text(0, 0, '', textStyle(10, ui.amberText, false, { align: 'center' })).setOrigin(0.5).setDepth(62);
+    this.card = scene.add.image(0, 0, 'subeCard').setDepth(63).setVisible(false);
     this.sectionButtons = tuning.fare.sections.map((section, i) => new TouchButton(scene, {
-      label: section.id, sub: `${section.label} $${section.price}`, color: 0x2f4f7f, depth: 62,
+      label: section.id, sub: formatMoney(section.price), color: 0x2f4f7f, depth: 62,
       onPress: () => this.choose(i)
     }));
     this.altButtons = [0, 1].map(() => new TouchButton(scene, { label: '', sub: '', depth: 62 }));
@@ -33,15 +39,14 @@ export class FarePanel {
 
   setVisible(v) {
     this.visible = v;
-    this.g.setVisible(v);
-    this.face.setVisible(v);
-    this.name.setVisible(v);
-    this.speech.setVisible(v);
+    [this.g, this.face, this.name, this.speech, this.machine, this.screen].forEach((o) => o.setVisible(v));
+    if (!v) this.card.setVisible(false);
     this.sectionButtons.forEach((b) => b.setVisible(false));
     this.altButtons.forEach((b) => b.setVisible(false));
   }
 
   show(request) {
+    this.scene.tweens.killTweensOf(this.card);
     this.request = request;
     const l = this.l;
     const u = l.unit;
@@ -54,24 +59,36 @@ export class FarePanel {
     const panel = { x: r.x + u * 0.4, y: r.y + u * 0.4, w: r.w - u * 0.8, h: r.h - u * 0.8 };
     drawPanel(g, panel, 0x1e1b2e, ui.amber, 5);
     const p = request.passenger;
+    // Validador a la derecha: pantalla y lector de tarjeta.
+    const machineH = Math.min(panel.h * 0.46, u * 5.4);
+    const machineScale = machineH / 40;
+    this.machine.setScale(machineScale).setPosition(panel.x + panel.w - u * 0.6 - 15 * machineScale, panel.y + u * 0.5 + machineH / 2);
+    this.screen.setFontSize(Math.round(u * 0.55)).setPosition(this.machine.x, this.machine.y - machineH * 0.3)
+      .setWordWrapWidth(24 * machineScale);
+    this.cardTarget = { x: this.machine.x, y: this.machine.y + machineH * 0.18, scale: machineScale * 0.85 };
+    this.card.setVisible(false);
+    this.screen.setText(request.mode === 'noBalance' ? 'SALDO\nINSUF.' : 'MARCÁ\nSECCIÓN');
     const faceSize = Math.min(panel.h * 0.42, u * 4.2);
     this.face.setTexture(faceKey(this.scene, p.look, p.mood)).setScale(faceSize / 16)
       .setPosition(panel.x + u * 0.6 + faceSize / 2, panel.y + u * 0.6 + faceSize / 2);
     const textX = panel.x + u * 1.2 + faceSize;
+    const textRight = this.machine.x - 15 * machineScale - u * 0.5;
+    const tag = p.unregistered ? ' · SUBE SIN REGISTRAR (paga doble)' : '';
     this.name.setFontSize(Math.round(u * 0.66)).setPosition(textX, panel.y + u * 0.55)
-      .setText(`${p.name.toUpperCase()} · ${p.def.label.toUpperCase()}`);
-    this.speech.setFontSize(Math.round(u * 0.95)).setPosition(textX, panel.y + u * 1.4)
-      .setText(`"${request.text}"`).setWordWrapWidth(panel.x + panel.w - textX - u * 0.6);
-    const minTop = panel.y + Math.max(faceSize + u * 1.1, this.speech.y - panel.y + this.speech.height + u * 0.6);
+      .setText(`${p.name.toUpperCase()} · ${p.def.label.toUpperCase()}${tag}`).setWordWrapWidth(textRight - textX);
+    this.speech.setFontSize(Math.round(u * 0.95)).setPosition(textX, this.name.y + this.name.height + u * 0.3)
+      .setText(`"${request.text}"`).setWordWrapWidth(textRight - textX);
+    const minTop = panel.y + Math.max(faceSize + u * 1.1, machineH + u * 0.9, this.speech.y - panel.y + this.speech.height + u * 0.6);
     const btnH = Math.min(panel.y + panel.h - minTop - u * 0.6, u * 5);
     const btnTop = panel.y + panel.h - u * 0.6 - btnH;
     const gap = u * 0.4;
-    const fs = Math.round(u * 1.05);
+    const fs = Math.round(u * 0.95);
     if (request.mode === 'sections') {
       const n = this.sectionButtons.length;
       const bw = (panel.w - u * 1.2 - gap * (n - 1)) / n;
       this.sectionButtons.forEach((b, i) => {
         b.setVisible(true).setRect({ x: panel.x + u * 0.6 + i * (bw + gap), y: btnTop, w: bw, h: btnH }, fs);
+        b.setLabel(tuning.fare.sections[i].id, formatMoney(sectionPrice(i, p.unregistered)));
       });
     } else {
       const options = altOptions[request.mode];
@@ -84,6 +101,30 @@ export class FarePanel {
         b.setLabel(o.label, o.sub);
       });
     }
+  }
+
+  // El pasajero apoya la tarjeta: animación corta antes de cerrar.
+  resolve({ boarded, price }) {
+    if (!this.visible || !boarded || price === undefined) {
+      this.hide();
+      return;
+    }
+    this.request = null;
+    this.sectionButtons.forEach((b) => b.setVisible(false));
+    this.altButtons.forEach((b) => b.setVisible(false));
+    this.screen.setText(`${formatMoney(price)}\nOK`);
+    const t = this.cardTarget;
+    const u = this.l.unit;
+    this.card.setVisible(true).setScale(t.scale).setPosition(t.x + u * 3, t.y + u * 2).setAlpha(0);
+    this.scene.tweens.add({
+      targets: this.card, x: t.x, y: t.y, alpha: 1, duration: 150, ease: 'Quad.out',
+      onComplete: () => {
+        this.scene.tweens.add({
+          targets: this.card, alpha: 0, delay: 250, duration: 110,
+          onComplete: () => { if (!this.request) this.hide(); }
+        });
+      }
+    });
   }
 
   hide() {
@@ -120,5 +161,33 @@ export class FarePanel {
 
   choose(i) {
     gameBus.emit('action:answer', i);
+  }
+}
+
+// Validador y tarjeta dibujados por código (genéricos: sin logos).
+function makeSubeTextures(scene) {
+  if (!scene.textures.exists('subeMachine')) {
+    makeTexture(scene, 'subeMachine', 30, 40, (p) => {
+      p.pill(0x0d0b12, 0, 0, 30, 40);
+      p.pill(0x8a8f99, 1, 1, 28, 38);
+      p.rect(0x6a6f79, 2, 37, 26, 1);
+      p.rect(0x0d0b12, 3, 3, 24, 14);
+      p.rect(0x1a1408, 4, 4, 22, 12);
+      p.rect(0x2f6fd6, 5, 21, 20, 14);
+      p.rect(0x5a8fe6, 6, 22, 18, 1);
+      // símbolo de pago sin contacto
+      p.rect(0xf4f1e8, 12, 26, 1, 4);
+      p.rect(0xf4f1e8, 14, 25, 1, 6);
+      p.rect(0xf4f1e8, 16, 24, 1, 8);
+    });
+  }
+  if (!scene.textures.exists('subeCard')) {
+    makeTexture(scene, 'subeCard', 24, 15, (p) => {
+      p.pill(0x0d0b12, 0, 0, 24, 15);
+      p.pill(0x1f5fbf, 1, 1, 22, 13);
+      p.rect(0x5a8fe6, 2, 2, 20, 2);
+      p.rect(0xf4f1e8, 2, 9, 20, 2);
+      p.rect(0xf2c14e, 4, 5, 4, 3);
+    });
   }
 }

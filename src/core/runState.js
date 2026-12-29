@@ -11,6 +11,8 @@ export function createRunState(route, carry) {
     maxStress: 0,
     money: carry ? carry.money : 0,
     elapsed: 0,
+    deadline: route.stops.length * tuning.schedule.deadlinePerStop + tuning.schedule.deadlineBase,
+    lateSeconds: 0,
     scheduleDelay: 0,
     onboard: [],
     queue: [],
@@ -35,7 +37,9 @@ export function createRunState(route, carry) {
       cleanInspections: 0,
       fines: 0,
       kicked: 0,
-      overcharged: 0
+      overcharged: 0,
+      lateSeconds: 0,
+      lateFines: 0
     },
     legStats: { carried: 0, fares: 0, collisions: 0, forgotten: 0, skippedStops: 0 }
   };

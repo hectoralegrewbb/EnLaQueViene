@@ -37,8 +37,22 @@ export class NextStopCard {
     this.kicker.setText(state.doorsOpen ? 'EN LA PARADA' : 'PRÓXIMA PARADA').setFontSize(Math.round(u * 0.62)).setPosition(panel.x + u * 0.6, panel.y + u * 0.5);
     this.name.setText(stop.name).setFontSize(Math.round(u * 1.15)).setPosition(panel.x + u * 0.6, panel.y + u * 1.2);
     const places = stop.places.map((p) => `· ${p.label}`).join('\n');
+    const note = stop.places.map((p) => p.note).find(Boolean);
     const hints = stop.tags.map((t) => placeTags[t]?.hint).filter(Boolean).map((h) => `> ${h}`).join('\n');
-    this.body.setText(`${stop.street}\n${places}\n\n${hints}`).setFontSize(Math.round(u * 0.68))
-      .setPosition(panel.x + u * 0.6, panel.y + u * 2.8).setWordWrapWidth(panel.w - u * 1.2);
+    const textW = panel.w * 0.6;
+    this.name.setWordWrapWidth(textW);
+    this.body.setFontSize(Math.round(u * 0.62)).setPosition(panel.x + u * 0.6, panel.y + u * 2.8).setWordWrapWidth(textW);
+    // Del texto más completo al más corto, hasta que entre en la tarjeta.
+    const options = [
+      `${stop.street}\n${places}${note ? `\n\n${note}` : ''}\n\n${hints}`,
+      `${stop.street}\n${places}${note ? `\n\n${note}` : ''}`,
+      `${stop.street}${note ? `\n\n${note}` : `\n${places}`}`,
+      stop.street
+    ];
+    const bottom = panel.y + panel.h - u * 0.4;
+    for (const text of options) {
+      this.body.setText(text);
+      if (this.body.y + this.body.height <= bottom) break;
+    }
   }
 }

@@ -2,7 +2,7 @@
 
 Juego de manejo, gestión y algo de RPG. Sos chofer de colectivo en Buenos Aires y tenés que completar el recorrido de ida y vuelta sin quemarte: frenar en todas las paradas, cobrar bien, no olvidarte de nadie, esquivar a los que manejan mal y bancarte a los pasajeros difíciles.
 
-Estado: prototipo jugable del primer recorrido (Línea 60, Constitución ↔ Puente Saavedra) en la rama `prototipo-recorrido-1`. Las decisiones marcadas con **[validar]** son propuestas para charlar.
+Estado: prototipo jugable del primer recorrido (Línea 60, Constitución ↔ Puente Saavedra) en la rama `prototipo-recorrido-1`, publicado para pruebas desde `gh-pages`. v0.2 (29/12/2026) incorpora las decisiones de Hector: paradas opcionales contra reloj, cobro con SUBE, recorrido y precio reales, 520 de Pilar. Lo marcado con **[validar]** sigue abierto.
 
 ---
 
@@ -47,7 +47,7 @@ Es la vida del juego. Si llega a 100 % **te quemaste**: el chofer deja el colect
 | Sube | Puntos | Baja | Puntos |
 |---|---|---|---|
 | Choque | +14 | Manejo tranquilo sin incidentes | −0,55/s |
-| Pasarte una parada | +10 | Parada limpia (subieron todos) | −2 |
+| Pasarte una parada sin gente | +2 | Parada limpia (subieron todos) | −2 |
 | Olvidarte un pasajero | +12 | Calmar a un pasajero | −2 |
 | Arrancar con gente subiendo | +9 | Inspección limpia | −15 |
 | Cada persona que dejás esperando | +3 | Mate (con el colectivo parado, cada 40 s) | −18 |
@@ -56,32 +56,43 @@ Es la vida del juego. Si llega a 100 % **te quemaste**: el chofer deja el colect
 | Cobrar de más | +3 | | |
 | Multa en inspección | +8 por evasor | | |
 | Bocina en zona de hospital / bocina repetida | +7 / +4 | | |
-| Atraso de más de 25 s | +1 cada 4 s | | |
+| Atraso de más de 25 s respecto del ritmo | +1 cada 4 s | | |
 | Borracho o agresivo sin atender | +3 a +4 cada tanto | | |
 
 Señales: barra con cara del chofer, viñeta roja que late arriba de 70 %, latido y vibración arriba de 85 %.
 
-## 6. Paradas
+## 6. Paradas y reloj
 
-- Hay que **frenar en todas** (regla del juego, más estricta que la realidad): dársena amarilla + refugio + cartel azul.
-- Para que cuente: estar en la dársena, pegado al cordón y casi detenido. Se abren las puertas solas.
-- Orden: **primero bajan, después suben**. Cuando no queda nadie: "¡Listo! Arrancá".
-- Si arrancás antes, los que no subieron se quedan (estrés por cada uno).
-- Si te pasás la parada: estrés, la gente queda esperando y los que tenían que bajar quedan **olvidados** (se bajan enojados en la próxima).
-- **Timbre:** los pasajeros que bajan en la próxima tocan el timbre (♫ en su cara).
+Decisión de Hector: **se debería parar en todas, pero el jugador elige**, porque tiene que cumplir el recorrido en un horario.
 
-## 7. Cobro (máquina SUBE)
+- Cada tramo tiene un **horario de llegada a la terminal** (15 s por parada + 20 s de margen: 2:50 la ida, 3:05 la vuelta). Arriba a la derecha se ve la cuenta regresiva ("llegada en 1:32"); se pone amarilla con menos de 30 s y roja si ya vas tarde.
+- **Llegar tarde:** la empresa descuenta $500 cada 10 s y se pierde una estrella.
+- **Frenar** en una parada cuesta tiempo (abrir, bajar, cobrar). **Pasarla** ahorra tiempo pero:
+  - si no había nadie esperando ni nadie para bajar: +2 de estrés, nada más;
+  - cada persona que quedó esperando suma estrés y cuenta como "dejado en la parada" (pierde estrella);
+  - los que tenían que bajar quedan **olvidados** (+12 de estrés, se bajan enojados en la próxima).
+- El jugador ve la gente en la vereda y los timbres (♫) para decidir.
+- Para que cuente como parada: estar en la dársena, pegado al cordón y casi detenido. Las puertas se abren solas. Primero bajan, después suben. Si arrancás antes de "¡Listo! Arrancá", los que no subieron se quedan.
 
-- Cada pasajero dice adónde va. Vos marcás el **tramo** según cuántas paradas viaja: T1 (1-2), T2 (3-4), T3 (5-6), T4 (7 o más).
-- Ayuda visual: en la tira del recorrido aparece el destino resaltado y cada parada numerada (+1, +2…). En dificultades altas se puede sacar esa ayuda **[validar]**.
-- Resultados:
-  - **Tramo justo:** pip de la SUBE, plata.
-  - **Tramo menor:** paga menos = **evasión** (la ve el inspector).
-  - **Tramo mayor:** "¡me cobraste de más!" (+estrés).
-  - **Saldo insuficiente:** "Pasá igual" (evasión) o "Bajate" (estrés, se enoja).
-  - **Agresivo:** discute el tramo. "Insistir" (+estrés) o "Cobrarle menos" (riesgo de multa).
-- Si tardás en cobrar, el pasajero se impacienta.
-- Los precios son del juego, no los reales (cambian todo el tiempo) **[validar]**.
+Prueba del piloto automático (para en todas y cobra al instante): ida en 2:31, vuelta en 2:53. Una persona real, cobrando a mano, tiene que elegir dónde no parar.
+
+## 7. Cobro con la SUBE
+
+Como en la realidad: el pasajero dice adónde va, **el chofer marca la sección** en la máquina y **el pasajero apoya la SUBE**.
+
+- Secciones y precios reales de las líneas nacionales del AMBA (la 60 es nacional), con SUBE registrada, publicados por argentina.gob.ar/redsube (página actualizada el 01/12/2026; en diciembre las nacionales no aumentaron):
+
+| Sección | Registrada | Sin registrar |
+|---|---|---|
+| 0-3 km | $742,81 | $1.485,62 |
+| 3-6 km | $861,66 | $1.723,32 |
+| 6-12 km | $1.002,80 | $2.005,60 |
+| 12-27 km | $1.151,36 | $2.302,72 |
+
+- Los kilómetros salen de las coordenadas reales de cada parada (en línea recta × 1,15 por el trazado de calles). Cuando alguien pide boleto, la tira del recorrido muestra cuántos km hay hasta cada parada y resalta el destino.
+- El 15 % de los pasajeros tiene **SUBE sin registrar**: la máquina cobra el doble (se avisa en la máquina).
+- Resultados: sección justa (pip y monto en la pantalla del validador), sección menor (evasión, la ve el inspector), sección mayor ("¡me cobraste de más!"), **saldo insuficiente** ("Pasá igual" = evasión, o "Bajate"), **agresivo** que discute ("Insistir" o "Cobrarle menos").
+- Hay que actualizar los precios cuando cambien (están en `src/data/tuning.js`).
 
 ## 8. Pasajeros
 
@@ -107,8 +118,8 @@ Pendientes para el diseño (no están en el prototipo):
 
 - Un inspector espera en una parada al azar (de la mitad del recorrido en adelante). Si prestás atención, lo ves en la vereda.
 - Sube, revisa 3 s y da el resultado:
-  - **Limpia:** premio de $200 y −15 de estrés.
-  - **Con evasores:** multa por cada uno y +8 de estrés cada uno; los evasores se bajan en la próxima.
+  - **Limpia:** premio de $1.500 y −15 de estrés.
+  - **Con evasores:** multa de $3.000 por cada uno y +8 de estrés cada uno; los evasores se bajan en la próxima.
 - Cuentan como evasión: colados sin cobrar, "pasá igual" y tramos cobrados de menos.
 
 ## 10. Tránsito
@@ -138,22 +149,34 @@ Cada parada tiene etiquetas que vienen de los lugares que la rodean:
 
 ### Línea 60 (jugable), tramo Constitución ↔ Puente Saavedra
 
-Corredor real: Montes de Oca, Callao, Las Heras, Santa Fe, Luis M. Campos, Juramento, Cabildo, Puente Saavedra (después sigue por Maipú, Centenario, Libertador y Cazón hasta Tigre y Escobar).
+Recorrido real según Revista Colectibondi y Transit, y lugares ubicados en el mapa. En pantalla hay un **mapa chico** con las paradas en su posición real y el colectivo avanzando; en apaisado está junto a la tarjeta de la próxima parada, en vertical arriba a la derecha de la calle.
 
-| # | Parada | Calle | Lugares |
+**Ida** (Constitución, Sáenz Peña, Av. de Mayo, Rivadavia, Callao, Tucumán, Ayacucho, Las Heras, Plaza Italia, Pacífico, Santa Fe, Luis M. Campos, Virrey Vértiz, Juramento, Cabildo):
+
+| # | Parada | Km | Lugares y dato |
 |---|---|---|---|
-| 1 | Constitución | Av. Brasil | Estación Constitución (torre del reloj), kiosco |
-| 2 | Congreso | Av. Callao | Congreso Nacional (cúpula verde), Confitería El Molino |
-| 3 | Callao y Corrientes | Av. Callao | Teatros, pizzería, kiosco 24 h |
-| 4 | Hospital Rivadavia | Av. Las Heras | Hospital Rivadavia, Plaza Las Heras |
-| 5 | Plaza Italia | Av. Santa Fe | Ecoparque, Jardín Botánico, La Rural |
-| 6 | Pacífico | Av. Santa Fe | Puente ferroviario sobre Santa Fe, comercios |
-| 7 | Hospital Militar | Av. Luis M. Campos | Hospital Militar Central |
-| 8 | Barrancas de Belgrano | Av. Juramento | Arco del Barrio Chino, glorieta de Barrancas |
-| 9 | Cabildo y Congreso | Av. Cabildo | Subte D, comercios |
-| 10 | Puente Saavedra | Av. Cabildo | Puente de la General Paz, kiosco |
+| 1 | Constitución | 0 | Estación Constitución y su torre del reloj |
+| 2 | Congreso | 2,7 | Congreso (cúpula verde), Confitería El Molino (art nouveau, la de los legisladores) |
+| 3 | Callao y Corrientes | 3,3 | Teatro Presidente Alvear, pizzerías, kiosco 24 h |
+| 4 | Hospital Rivadavia | 5,9 | Hospital Rivadavia (Las Heras 2670, 24 h), Plaza Las Heras |
+| 5 | Plaza Italia | 8,0 | Ecoparque (ex Zoológico), Jardín Botánico (5.500 especies), La Rural (Feria del Libro) |
+| 6 | Pacífico | 8,7 | Puente del tren San Martín sobre Santa Fe, estación Palermo |
+| 7 | Hospital Militar | 10,1 | Hospital Militar Central (Luis M. Campos 726) |
+| 8 | Barrancas de Belgrano | 12,2 | Arco del Barrio Chino (Arribeños), réplica de la Estatua de la Libertad |
+| 9 | Cabildo y Congreso | 13,6 | Subte D, cabecera Congreso de Tucumán |
+| 10 | Puente Saavedra | 16,1 | Puente sobre la General Paz: empieza la provincia |
 
-Las distancias están comprimidas (una parada cada ~30 s de manejo). La vuelta usa las mismas paradas al revés **[validar]**: en la realidad la 60 vuelve por otras calles en algunos tramos.
+**Vuelta** (Cabildo, Juramento, Virrey Vértiz, Luis M. Campos, Santa Fe, vuelta a Plaza Italia, Las Heras, Junín, Juncal, Corrientes, Rodríguez Peña, Rivadavia, Solís, Hipólito Yrigoyen, Santiago del Estero, Av. Brasil):
+
+| # | Parada | Lugares y dato |
+|---|---|---|
+| 1-7 | Puente Saavedra … Hospital Rivadavia | Las mismas que la ida, al revés |
+| 8 | Recoleta (Junín) | Cementerio de la Recoleta (mausoleos), Basílica del Pilar (terminada en 1732) |
+| 9 | Corrientes y Rodríguez Peña | Teatro Presidente Alvear, Pizzería Güerrín (desde 1932) |
+| 10 | Congreso (Rivadavia) | Plaza del Congreso, Congreso, El Molino |
+| 11 | Constitución | Terminal |
+
+Las distancias de manejo están comprimidas (una parada cada ~25 s). La avenida se muestra recta; las esquinas reales (Callao → Las Heras, la vuelta a Plaza Italia, Junín → Corrientes) quedan para la próxima versión como **giros**: carril correcto, giro con señal y peatones cruzando **[validar]**.
 
 ### Las otras líneas (próximas)
 
@@ -162,11 +185,11 @@ Las distancias están comprimidas (una parada cada ~30 s de manejo). La vuelta u
 | 203 | Puente Saavedra ↔ Moreno / Pilar | Maipú, Santa Fe (Martínez), Centenario, Ruta 197, Hipólito Yrigoyen, Balbín. Ramales x Panamericana, x Virreyes, x Hospital Houssay - Del Viso |
 | 365 | Puente Saavedra ↔ José C. Paz / Stefani | Maipú, Santa Fe (Martínez), Centenario, Ruta 197, Hipólito Yrigoyen, Sesquicentenario, Ruta 24; x Carupá |
 | 228 | Puente Saavedra ↔ Del Viso / Estación Toro | Panamericana entera (Melo, Malaver, Ugarte, Edison, Fondo de la Legua, Ruta 202, Ruta 197), Tortugas Open Mall, Constituyentes; ramal a Zárate por Pilar y Escobar. Mucha autopista: más velocidad, menos paradas, colectoras |
-| 520 | Derqui ↔ Zelaya | Línea municipal de Pilar **[validar: ¿es esta? hay otra 520 en La Plata]** |
+| 520 | Derqui ↔ Zelaya | Línea municipal de Pilar (confirmado por Hector) |
 
-Para cada línea: elegir un tramo de 8-10 paradas, listar sus lugares (hospitales, escuelas, shoppings, estaciones, puentes, canchas) y asignar etiquetas. Lo ideal es que me marques los lugares que vos conocés de cada recorrido: eso le da el sabor real **[validar]**.
+Para cada línea: elegir un tramo de 8-10 paradas, ubicar en el mapa sus lugares importantes o con anécdota (hospitales, escuelas, shoppings, estaciones, puentes, canchas, kioscos conocidos) y asignar etiquetas. Objetivo de Hector: que quien la usa sienta que es su colectivo.
 
-Fuentes de recorridos (relevadas el 29/12/2026): Transit (listados de paradas de 60, 203, 228 y 365), OpenStreetMap vía tracestrack (ramales de 203, 365 y 520) y Wikipedia (lugares de la 60). Hay que volver a revisarlos antes de dar cada línea por cerrada.
+Fuentes (relevadas el 29/12/2026): Transit (paradas de 60, 203, 228 y 365), Revista Colectibondi (itinerario de ida y regreso de la 60), OpenStreetMap vía tracestrack (ramales de 203, 365 y 520), Wikipedia (lugares de la 60) y el mapa (ubicación de cada lugar). Hay que volver a revisarlos antes de dar cada línea por cerrada.
 
 ## 12. Ida y vuelta
 
@@ -174,7 +197,7 @@ Fuentes de recorridos (relevadas el 29/12/2026): Transit (listados de paradas de
 - La vuelta arranca con la plata y las estadísticas acumuladas y con el estrés a la mitad (un respiro en la terminal).
 - Al terminar la vuelta: nota final de 1 a 3 estrellas y la mejor nota queda guardada por línea.
 
-Estrellas: se arranca con 3 y se pierde una por cada cosa: olvidados o paradas salteadas, más de un choque, más de 2 evasiones o alguna multa, estrés máximo arriba de 85 %.
+Estrellas: se arranca con 3 y se pierde una por cada cosa: olvidados o gente dejada en la parada, llegar tarde, más de un choque, más de 2 evasiones o alguna multa, estrés máximo arriba de 85 %.
 
 ## 13. Progresión RPG
 
@@ -194,7 +217,7 @@ Propuesta para después **[validar]**:
 |---|---|---|
 | Acelerar / frenar | Pedales a la derecha | ↑ / ↓ o W / S |
 | Doblar | Flechas a la izquierda | ← / → o A / D |
-| Cobrar tramo | Botones T1-T4 | Teclas 1-4 |
+| Marcar sección | Botones de sección (0-3 km … 12-27 km) | Teclas 1-4 |
 | Hablar con un pasajero | Tocar su cara | Clic en su cara |
 | Bocina / Mate | Botones del medio | Espacio / M |
 
@@ -218,12 +241,19 @@ src/
 
 Parámetros de prueba: `?seed=7` (partida repetible), `?leg=vuelta`, `?play` (salta el título), `?auto` (piloto automático), `?speed=4` (simulación acelerada), `?touch` / `?pc` (forzar controles), `?canvas` / `?gl` (forzar renderizador).
 
-## 16. Decisiones para validar
+## 16. Decisiones
 
-1. **Frenar en todas las paradas** aunque no haya nadie (lo pediste así; en la realidad se para a pedido). ¿Lo dejamos como regla dura o solo en las que tienen gente o timbre?
-2. **Tramos por cantidad de paradas** con ayuda visual en la tira. ¿Te gusta como mecánica de cobro?
-3. **Vuelta por las mismas paradas** al revés, o recorrido real de vuelta.
-4. **La 520:** ¿la de Pilar (Derqui ↔ Zelaya)?
-5. **Precios inventados** en vez de los reales de la SUBE.
-6. **Tono de los pasajeros difíciles:** humor con cariño; el depresivo como personaje para ayudar, no para reírse.
-7. **Lugares de cada línea:** ¿me pasás los que conocés para la 203, 365, 228 y 520?
+Tomadas por Hector (29/12/2026):
+
+1. **Paradas:** se debería parar en todas, pero el jugador decide, porque tiene que cumplir el horario.
+2. **Cobro:** el pasajero paga con la SUBE; el chofer marca la sección.
+3. **Recorrido:** siempre el real, también a la vuelta.
+4. **Precios:** los reales.
+5. **520:** la de Pilar. Usar el mapa y resaltar lugares importantes o con anécdota: que la gente sienta que es su colectivo.
+
+Abiertas:
+
+- **Giros reales** en las esquinas del recorrido (ver sección 11).
+- **Tarifa social y boleto estudiantil** como tipos de pasajero.
+- **Tono de los pasajeros difíciles:** humor con cariño; el depresivo como personaje para ayudar, no para reírse.
+

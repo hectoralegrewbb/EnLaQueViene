@@ -39,6 +39,8 @@ export class PassengerSystem {
       boardIndex,
       destIndex,
       noBalanceRoll: this.rng.chance(def.noBalance),
+      unregistered: this.rng.chance(tuning.fare.unregisteredChance),
+      km: this.state.route.kmAt[destIndex] - this.state.route.kmAt[boardIndex],
       paid: 'pending',
       mood: 'ok',
       calm: 0,
@@ -110,6 +112,7 @@ export class PassengerSystem {
 
   createColado(stopIndex) {
     const p = this.create('colado', stopIndex, this.pickDestination(stopIndex, 1));
+    p.unregistered = false;
     p.paid = 'none';
     p.flagged = true;
     return p;
@@ -235,12 +238,12 @@ export class PassengerSystem {
     if (p.type === 'colado' && p.flagged) {
       p.flagged = false;
       if (this.rng.chance(0.55)) {
-        const idx = correctSectionIndex(Math.max(1, p.destIndex - p.boardIndex));
+        const price = sectionPrice(correctSectionIndex(p.km), p.unregistered);
         p.paid = 'ok';
-        this.state.money += sectionPrice(idx);
+        this.state.money += price;
         sfx.sube();
-        gameBus.emit('passengerSays', { passenger: p, text: 'Uh, bueno... ahí pago.' });
-        gameBus.emit('money', { amount: sectionPrice(idx) });
+        gameBus.emit('passengerSays', { passenger: p, text: 'Uh, bueno... ahí apoyo la SUBE.' });
+        gameBus.emit('money', { amount: price });
       } else {
         p.leaveNext = true;
         p.mood = 'angry';

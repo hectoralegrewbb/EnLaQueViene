@@ -9,6 +9,8 @@ import { FarePanel } from '../ui/farePanel.js';
 import { TouchControls } from '../ui/touchControls.js';
 import { NextStopCard } from '../ui/nextStopCard.js';
 import { placeTags } from '../data/lines.js';
+import { formatMoney } from '../systems/fareSystem.js';
+import { RouteMap } from '../ui/routeMap.js';
 import { ui, textStyle, drawPanel } from '../ui/widgets.js';
 
 // Interfaz encima del manejo: tablero, interior, cobro, controles y avisos.
@@ -26,6 +28,7 @@ export class UiScene extends Phaser.Scene {
     this.fare = new FarePanel(this);
     this.controls = new TouchControls(this, this.touch);
     this.nextCard = new NextStopCard(this);
+    this.routeMap = new RouteMap(this, this.state.route);
     this.toasts = [];
     this.banner = this.add.container(0, 0).setDepth(80).setVisible(false);
     this.bannerG = this.add.graphics();
@@ -46,6 +49,7 @@ export class UiScene extends Phaser.Scene {
     this.fare.layout(this.layout);
     this.controls.layout(this.layout);
     this.nextCard.layout(this.layout);
+    this.routeMap.layout(this.layout);
     this.drawControlsBackground();
   }
 
@@ -67,20 +71,20 @@ export class UiScene extends Phaser.Scene {
   bindEvents() {
     this.handlers = {
       fareRequest: (req) => this.fare.show(req),
-      fareResolved: () => this.fare.hide(),
+      fareResolved: (data) => this.fare.resolve(data),
       fareKey: (i) => this.fare.key(i),
       passengerSays: ({ passenger, text, trouble }) => this.interior.say(passenger, text, trouble),
       stress: ({ delta, reason }) => this.floatStress(delta, reason),
-      money: ({ amount }) => this.toast(`+$${amount}`, 'good', true),
+      money: ({ amount }) => this.toast(`+${formatMoney(amount)}`, 'good', true),
       toast: ({ text, tone }) => this.toast(text, tone),
       bell: () => { sfx.bell(); haptics.pulse(12); },
-      stopArrived: ({ stop, isTerminal }) => this.toast(isTerminal ? `Terminal: ${stop.name}` : stop.name, 'info'),
+      stopArrived: ({ stop, isTerminal }) => this.arrived(stop, isTerminal),
       stopSkipped: () => this.flash(0xe0503a),
       stopLeft: ({ index }) => this.announceNext(index + 1),
       inspectionStart: () => this.showBanner('INSPECCIÓN', 'Revisando boletos...', 0x2f4f7f, 2.6),
       inspectionResult: (r) => r.clean
-        ? this.showBanner('INSPECCIÓN LIMPIA', `Todos con boleto. Premio $${r.bonus}`, 0x2f7f4f, 2.4)
-        : this.showBanner(`MULTA: ${r.count} SIN BOLETO`, `-$${r.fine}. Se bajan en la próxima.`, 0x8f3d3d, 2.8),
+        ? this.showBanner('INSPECCIÓN LIMPIA', `Todos pagaron. Premio ${formatMoney(r.bonus)}`, 0x2f7f4f, 2.4)
+        : this.showBanner(`MULTA: ${r.count} SIN PAGAR`, `-${formatMoney(r.fine)}. Se bajan en la próxima.`, 0x8f3d3d, 2.8),
       mate: () => this.toast('Un mate y a seguir', 'good'),
       burnout: () => this.showBanner('TE QUEMASTE', 'El estrés pudo más.', 0x8f3d3d, 3)
     };
@@ -93,6 +97,7 @@ export class UiScene extends Phaser.Scene {
     this.interior.update(this.state);
     this.controls.update(this.state);
     this.nextCard.update(this.state, !!this.state.fareRequest);
+    this.routeMap.update(this.state, !!this.state.fareRequest && !this.layout.portrait);
     this.updateToasts(dt);
     if (this.state.stress > 85 && !this.state.finished) {
       this.heartTimer -= dt;
@@ -102,6 +107,13 @@ export class UiScene extends Phaser.Scene {
         haptics.pulse(30);
       }
     }
+  }
+
+  // Al llegar: nombre de la parada y, en vertical, el dato del lugar (en apaisado lo muestra la tarjeta).
+  arrived(stop, isTerminal) {
+    this.toast(isTerminal ? `Terminal: ${stop.name}` : stop.name, 'info');
+    const note = stop.places.map((p) => p.note).find(Boolean);
+    if (note && this.layout.portrait) this.time.delayedCall(1400, () => this.toast(note, 'info'));
   }
 
   // En vertical no hay tarjeta de próxima parada: el dato del lugar sale como aviso.
@@ -124,9 +136,6 @@ export class UiScene extends Phaser.Scene {
     t.life = small ? 1.1 : 2.4;
     t.total = t.life;
     this.toasts.push(t);
-    if (!small) {
-      this.toasts.filter((o) => o !== t && !o.small).forEach((o, i, arr) => { o.y -= u * 1.6; });
-    }
     t.small = small;
   }
 
@@ -136,6 +145,13 @@ export class UiScene extends Phaser.Scene {
   }
 
   updateToasts(dt) {
+    // Los avisos grandes se apilan hacia abajo desde arriba de la calle, el más nuevo abajo.
+    const road = this.layout.road;
+    let y = road.y + road.h * 0.2;
+    this.toasts.filter((t) => !t.small).forEach((t) => {
+      t.y = Phaser.Math.Linear(t.y, y + t.height / 2, Math.min(1, dt * 12));
+      y += t.height + 4;
+    });
     this.toasts = this.toasts.filter((t) => {
       t.life -= dt;
       const age = t.total - t.life;

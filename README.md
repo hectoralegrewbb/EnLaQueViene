@@ -2,7 +2,7 @@
 
 Juego de manejo, gestión y algo de RPG: sos chofer de colectivo en Buenos Aires y tenés que completar el recorrido de ida y vuelta sin quemarte. Frenar en todas las paradas, cobrar el tramo justo, no olvidarte de nadie, esquivar a los que manejan mal y bancarte a los pasajeros difíciles, mientras pasa una inspección sorpresa.
 
-Primer recorrido jugable: **Línea 60, Constitución ↔ Puente Saavedra**, con lugares reales (Estación Constitución, Congreso, Callao y Corrientes, Hospital Rivadavia, Plaza Italia, Pacífico, Hospital Militar, Barrancas de Belgrano y su Barrio Chino, Cabildo y Congreso, Puente Saavedra).
+Primer recorrido jugable: **Línea 60, Constitución ↔ Puente Saavedra**, con el recorrido real de ida y de vuelta, sus lugares (Estación Constitución, Congreso, Callao y Corrientes, Hospital Rivadavia, Plaza Italia, Pacífico, Hospital Militar, Barrancas de Belgrano y su Barrio Chino, Cabildo y Congreso, Recoleta, Güerrín, Puente Saavedra) y la tarifa real de la SUBE.
 
 ## Jugar
 
@@ -18,7 +18,7 @@ y abrir `http://localhost:8765`. Anda en celular (vertical y apaisado) y en PC.
 |---|---|---|
 | Acelerar / frenar | Pedales | ↑ / ↓ o W / S |
 | Doblar | Flechas | ← / → o A / D |
-| Cobrar tramo | T1-T4 | 1-4 |
+| Marcar sección | Botones de sección | 1-4 |
 | Hablar con un pasajero | Tocar su cara | Clic en su cara |
 | Bocina / Mate | Botones | Espacio / M |
 

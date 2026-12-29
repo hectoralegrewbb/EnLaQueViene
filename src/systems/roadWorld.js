@@ -4,7 +4,7 @@ const placeTexture = {
   station: 'place_station', congreso: 'place_congreso', molino: 'place_molino', theater: 'place_theater',
   pizzeria: 'place_pizzeria', kiosco: 'place_kiosco', hospital: 'place_hospital', plazaLasHeras: 'place_park',
   ecoparque: 'place_ecoparque', botanico: 'place_botanico', rural: 'place_rural', shop: 'place_shop',
-  barrancas: 'place_barrancas', subte: 'place_subte'
+  barrancas: 'place_barrancas', subte: 'place_subte', cementerio: 'place_cementerio', basilica: 'place_basilica'
 };
 const overTexture = { railBridge: 'over_railBridge', chinaArch: 'over_chinaArch', highwayBridge: 'over_highwayBridge' };
 

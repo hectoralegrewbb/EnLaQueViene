@@ -7,8 +7,9 @@ import { sfx } from '../audio/sfx.js';
 import { ui, textStyle, titleStyle, drawPanel, TouchButton } from '../ui/widgets.js';
 
 const howTo = [
-  'Frená en todas las paradas, pegado al cordón.',
-  'Marcá el tramo: contá cuántas paradas viaja cada uno.',
+  'Tenés horario: parar o seguir de largo lo decidís vos.',
+  'Para frenar en una parada, pegate al cordón.',
+  'Marcá la sección según los km hasta su parada y que apoye la SUBE.',
   'Tocá a los pasajeros para calmarlos, despertarlos o cobrarles.',
   'Si el estrés llega al tope, te quemaste.'
 ];

@@ -1,19 +1,26 @@
 import { tuning } from '../data/tuning.js';
 
-// Cobro con la máquina: el chofer marca el tramo según cuántas paradas viaja cada uno.
-export function correctSectionIndex(stopsAhead) {
+// Cobro como en la realidad: el chofer marca la sección según los kilómetros que viaja
+// cada uno y el pasajero apoya la SUBE.
+export function correctSectionIndex(km) {
   const sections = tuning.fare.sections;
-  return sections.findIndex((s) => stopsAhead <= s.maxStops);
+  const index = sections.findIndex((s) => km <= s.maxKm);
+  return index < 0 ? sections.length - 1 : index;
 }
 
-export function sectionPrice(index) {
-  return tuning.fare.sections[index].price;
+export function sectionPrice(index, unregistered = false) {
+  const base = tuning.fare.sections[index].price;
+  return unregistered ? base * tuning.fare.unregisteredMultiplier : base;
+}
+
+export function formatMoney(amount) {
+  return `$ ${amount.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 // Resultado de marcar un tramo. No cambia el estado: lo aplica quien llama.
 // passenger.noBalanceRoll se decide al crear al pasajero.
 export function evaluateFare(passenger, chosenIndex) {
-  const correct = correctSectionIndex(passenger.destIndex - passenger.boardIndex);
+  const correct = correctSectionIndex(passenger.km);
   passenger.correctSection = correct;
   if (passenger.noBalanceRoll) {
     return { kind: 'noBalance', correct, chosen: chosenIndex };

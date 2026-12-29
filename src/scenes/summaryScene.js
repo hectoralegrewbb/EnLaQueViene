@@ -2,6 +2,7 @@ import { loadSave, writeSave, levelFromXp, rankName } from '../core/saveData.js'
 import { formatTime } from '../ui/hud.js';
 import { ui, textStyle, titleStyle, drawPanel, TouchButton } from '../ui/widgets.js';
 import { sfx } from '../audio/sfx.js';
+import { formatMoney } from '../systems/fareSystem.js';
 import { haptics } from '../core/haptics.js';
 
 // Resumen al llegar a la terminal (o al quemarte): números, estrellas y experiencia.
@@ -33,11 +34,12 @@ export class SummaryScene extends Phaser.Scene {
     this.starsText = this.add.text(0, 0, this.burnout ? 'Dejaste el colectivo y saliste a tomar aire.' : '★'.repeat(this.stars) + '☆'.repeat(3 - this.stars), textStyle(28, ui.amberText, true)).setOrigin(0.5);
     const rows = [
       ['Pasajeros llevados', st.carried],
-      ['Recaudación', `$ ${Math.round(s.money).toLocaleString('es-AR')}`],
+      ['Recaudación', formatMoney(s.money)],
       ['Evasiones', st.evasions],
       ['Olvidados', st.forgotten],
       ['Dejados en la parada', st.leftWaiting],
       ['Paradas salteadas', st.skippedStops],
+      ['Llegada a la terminal', s.lateSeconds > 0 ? `${s.lateSeconds} s tarde (-${formatMoney(st.lateFines)})` : 'en horario'],
       ['Choques', st.collisions],
       ['Inspecciones limpias', `${st.cleanInspections}/${st.inspections}`],
       ['Estrés máximo', `${Math.round(s.maxStress)}%`],
@@ -66,7 +68,8 @@ export class SummaryScene extends Phaser.Scene {
   computeStars(s) {
     const st = s.stats;
     let score = 3;
-    if (st.forgotten + st.skippedStops > 0) score--;
+    if (st.forgotten + st.leftWaiting > 0) score--;
+    if (s.lateSeconds > 0) score--;
     if (st.collisions > 1) score--;
     if (st.evasions > 2 || st.fines > 0) score--;
     if (s.maxStress > 85) score--;

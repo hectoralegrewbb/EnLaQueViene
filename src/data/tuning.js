@@ -34,14 +34,18 @@ export const tuning = {
     doorOpenDelay: 0.25
   },
   fare: {
-    // Tramos por cantidad de paradas hasta el destino.
+    // Secciones reales de las líneas nacionales del AMBA con SUBE registrada
+    // (argentina.gob.ar/redsube, vigente en diciembre de 2026). Sin registrar se paga el doble.
     sections: [
-      { id: 'T1', maxStops: 2, price: 100, label: '1-2 par.' },
-      { id: 'T2', maxStops: 4, price: 120, label: '3-4 par.' },
-      { id: 'T3', maxStops: 6, price: 140, label: '5-6 par.' },
-      { id: 'T4', maxStops: 99, price: 160, label: '7+ par.' }
+      { id: '0-3 km', maxKm: 3, price: 742.81 },
+      { id: '3-6 km', maxKm: 6, price: 861.66 },
+      { id: '6-12 km', maxKm: 12, price: 1002.80 },
+      { id: '12-27 km', maxKm: 27, price: 1151.36 }
     ],
-    fine: 300
+    unregisteredMultiplier: 2,
+    unregisteredChance: 0.15,
+    fine: 3000,
+    cleanBonus: 1500
   },
   stress: {
     max: 100,
@@ -52,7 +56,7 @@ export const tuning = {
     curbScrape: 4,
     hardBrake: 3,
     leftWithDoorsOpen: 9,
-    skippedStop: 10,
+    skippedStop: 2,
     forgotPassenger: 12,
     leftPeopleWaiting: 3,
     lateRatePerSec: 0.25,
@@ -80,7 +84,11 @@ export const tuning = {
   },
   schedule: {
     secondsPerStop: 26,
-    secondsPerBoarding: 2.2
+    secondsPerBoarding: 2.2,
+    // Horario de llegada a la terminal: segundos por parada más un margen.
+    deadlinePerStop: 15,
+    deadlineBase: 20,
+    lateFinePer10s: 500
   }
 };
 

@@ -112,7 +112,7 @@ export class DriveScene extends Phaser.Scene {
       'action:passenger': (p) => this.passengers.interact(p, {
         doorsOpen: this.state.doorsOpen, stopIndex: this.state.stopIndex, requestAlight: (pp) => this.stops.requestAlight(pp)
       }),
-      legComplete: () => this.time.delayedCall(900, () => this.finish(false)),
+      legComplete: () => { this.chargeLateness(); this.time.delayedCall(900, () => this.finish(false)); },
       burnout: () => this.time.delayedCall(1300, () => this.finish(true))
     };
     Object.entries(this.busHandlers).forEach(([event, fn]) => gameBus.on(event, fn));
@@ -215,6 +215,22 @@ export class DriveScene extends Phaser.Scene {
     s.street = this.world.streetAt(this.bus.y);
     s.quiet = this.world.isQuiet(this.bus.y);
     s.progress = progress;
+  }
+
+  // Llegar tarde a la terminal: la empresa descuenta por cada 10 segundos.
+  chargeLateness() {
+    const s = this.state;
+    const late = Math.max(0, Math.round(s.elapsed - s.deadline));
+    s.lateSeconds = late;
+    if (late <= 0) {
+      gameBus.emit('toast', { text: 'Llegaste en horario', tone: 'good' });
+      return;
+    }
+    const fine = Math.ceil(late / 10) * tuning.schedule.lateFinePer10s;
+    s.money -= fine;
+    addStat(s, 'lateSeconds', late);
+    addStat(s, 'lateFines', fine);
+    gameBus.emit('toast', { text: `Llegaste ${late} s tarde: la empresa te descuenta`, tone: 'bad' });
   }
 
   crash() {

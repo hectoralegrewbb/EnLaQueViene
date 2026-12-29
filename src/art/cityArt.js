@@ -245,6 +245,39 @@ function makePlaces(scene, rng) {
     p.disc(0xe8e4d8, 20, 60, 9);
     p.disc(0xa45a4a, 20, 60, 6);
     p.disc(0xd8b040, 20, 60, 1);
+    // réplica chica de la Estatua de la Libertad
+    p.rect(palette.ink, 9, 92, 5, 5);
+    p.rect(0x8a8f99, 10, 93, 3, 3);
+    p.disc(0x6fbfa0, 11, 90, 2);
+    p.rect(0x6fbfa0, 13, 86, 1, 3);
+    p.dot(0xf2c14e, 13, 85);
+  });
+  // Cementerio de la Recoleta: grilla de mausoleos con techos y cruces.
+  makeTexture(scene, 'place_cementerio', 40, 140, (p, w, h) => {
+    p.rect(palette.ink, 0, 0, w, h);
+    p.rect(0xcfc8b8, 1, 1, w - 2, h - 2);
+    for (let y = 4; y < h - 8; y += 12) {
+      p.rect(0xb7b0a0, 1, y + 9, w - 2, 2);
+      for (let x = 3; x < w - 8; x += 9) {
+        const tone = [0xe8e4d8, 0xa39885, 0x8a8f99, 0xd8c7a0][(x + y) % 4];
+        p.rect(palette.ink, x, y, 7, 8);
+        p.rect(tone, x + 1, y + 1, 5, 6);
+        p.rect(shade(tone, -30), x + 1, y + 1, 5, 1);
+        if ((x + y) % 3 === 0) { p.rect(palette.ink, x + 3, y - 2, 1, 3); p.rect(palette.ink, x + 2, y - 1, 3, 1); }
+      }
+    }
+  });
+  // Basílica del Pilar: iglesia blanca colonial con campanario.
+  makeTexture(scene, 'place_basilica', 40, 90, (p, w, h) => {
+    p.rect(palette.ink, 0, 0, w, h);
+    p.rect(0xf4f1e8, 1, 1, w - 2, h - 2);
+    p.rect(0xb7563f, 6, 20, w - 18, h - 28);
+    for (let y = 22; y < h - 8; y += 3) p.rect(shade(0xb7563f, -20), 6, y, w - 18, 1);
+    p.rect(palette.ink, w - 14, 6, 11, 14);
+    p.rect(0xe8e4d8, w - 13, 7, 9, 12);
+    p.disc(0x4f9a7a, w - 9, 12, 3);
+    p.rect(palette.ink, w - 9, 2, 1, 5);
+    p.rect(palette.ink, w - 11, 3, 5, 1);
   });
   makeTexture(scene, 'place_subte', 40, 40, (p, w, h) => {
     p.rect(palette.ink, 0, 0, w, h);

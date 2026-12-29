@@ -39,10 +39,10 @@ export class InspectionSystem {
     const evaders = s.onboard.filter((p) => p.type !== 'inspector' && isEvader(p));
     if (evaders.length === 0) {
       addStat(s, 'cleanInspections');
-      s.money += 200;
+      s.money += tuning.fare.cleanBonus;
       this.stress.relieve(tuning.stress.cleanInspection, 'Inspección limpia');
       sfx.fanfare();
-      gameBus.emit('inspectionResult', { clean: true, count: 0, fine: 0, bonus: 200 });
+      gameBus.emit('inspectionResult', { clean: true, count: 0, fine: 0, bonus: tuning.fare.cleanBonus });
       return;
     }
     const fine = evaders.length * tuning.fare.fine;

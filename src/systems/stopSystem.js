@@ -168,7 +168,7 @@ export class StopSystem {
         this.inspection.start(p);
         return;
       }
-      s.fareRequest = { passenger: p, mode: 'sections', text: p.line.replace('{stop}', this.stops[p.destIndex].name), waited: 0 };
+      s.fareRequest = { passenger: p, mode: 'sections', text: p.line.replace('{stop}', this.stops[p.destIndex].name), waited: 0, km: p.km };
       gameBus.emit('fareRequest', s.fareRequest);
     }
   }
@@ -183,7 +183,7 @@ export class StopSystem {
       const result = evaluateFare(p, value);
       if (result.kind === 'noBalance') {
         sfx.subeError();
-        s.fareRequest = { passenger: p, mode: 'noBalance', text: 'Uy... "saldo insuficiente". ¿Me dejás pasar?', chosen: value, waited: 0 };
+        s.fareRequest = { passenger: p, mode: 'noBalance', text: 'Uy, la SUBE dice "saldo insuficiente". ¿Me dejás pasar?', chosen: value, waited: 0 };
         gameBus.emit('fareRequest', s.fareRequest);
         return;
       }
@@ -216,7 +216,7 @@ export class StopSystem {
 
   charge(p, sectionIndex, kind, quiet = false) {
     const s = this.state;
-    const price = sectionPrice(sectionIndex);
+    const price = sectionPrice(sectionIndex, p.unregistered);
     s.money += price;
     addStat(s, 'fares', price);
     sfx.sube();
@@ -225,16 +225,16 @@ export class StopSystem {
     if (kind === 'under') {
       p.paid = 'under';
       addStat(s, 'evasions');
-      this.finishBoarding(p, quiet ? 'Así me gusta.' : 'Gracias.');
+      this.finishBoarding(p, quiet ? 'Así me gusta.' : 'Gracias.', price);
     } else if (kind === 'over') {
       p.paid = 'over';
       addStat(s, 'overcharged');
       this.stress.add(tuning.stress.overcharge, `${p.name}: "me cobraste de más"`);
       if (p.mood !== 'angry') p.mood = 'annoyed';
-      this.finishBoarding(p, '¡Eh! Me cobraste de más.');
+      this.finishBoarding(p, '¡Eh! Me cobraste de más.', price);
     } else {
       p.paid = 'ok';
-      this.finishBoarding(p, null);
+      this.finishBoarding(p, null, price);
     }
   }
 
@@ -249,15 +249,15 @@ export class StopSystem {
     if (this.visit) this.visit.timer = 0.2;
   }
 
-  finishBoarding(p, text) {
+  finishBoarding(p, text, price) {
     this.passengers.board(p);
     this.visit.boarded++;
     this.boardedTotal++;
     this.state.fareRequest = null;
     if (text) gameBus.emit('passengerSays', { passenger: p, text });
-    gameBus.emit('fareResolved', { passenger: p, boarded: true });
+    gameBus.emit('fareResolved', { passenger: p, boarded: true, price });
     if (p.destIndex === this.state.stopIndex + 1) this.passengers.ringForNext(this.state.stopIndex + 1);
-    this.visit.timer = 0.15;
+    this.visit.timer = price === undefined ? 0.15 : 0.5;
   }
 
   depart(bus) {
