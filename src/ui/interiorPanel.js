@@ -2,6 +2,8 @@ import { ui, textStyle, drawPanel } from './widgets.js';
 import { faceKey } from '../art/peopleArt.js';
 import { gameBus } from '../core/gameBus.js';
 import { tuning } from '../data/tuning.js';
+import { makeSeatTextures } from '../art/seatArt.js';
+import { createRng } from '../core/rng.js';
 
 // Interior del colectivo: caras de los pasajeros con su estado. Tocar una cara es hablarle.
 export class InteriorPanel {
@@ -14,6 +16,10 @@ export class InteriorPanel {
     this.bubbles = [];
     this.badgeG = scene.add.graphics().setDepth(13);
     this.badges = [];
+    this.seatImgs = [];
+    this.seatRng = createRng(Math.floor(Math.random() * 1e9) + 1);
+    this.seatKeys = makeSeatTextures(scene, this.seatRng);
+    this.blinks = new Map();
   }
 
   layout(layout) {
@@ -53,32 +59,27 @@ export class InteriorPanel {
     // piso con listones y asientos
     g.fillStyle(0x2b2838, 1);
     for (let y = r.y + 4; y < r.y + r.h; y += 8) g.fillRect(r.x, y, r.w, 2);
-    for (let row = 0; row < this.rows; row++) {
-      for (let col = 0; col < this.cols; col++) {
-        const x = this.origin.x + col * this.cell;
-        const y = this.origin.y + row * this.cell;
-        const seat = row * this.cols + col < tuning.bus.seats;
-        g.fillStyle(seat ? 0x3d5a8f : 0x3a3646, 1);
-        g.fillRect(x + 3, y + this.cell * 0.55, this.cell - 6, this.cell * 0.38);
-        if (!seat) {
-          g.fillStyle(0x8a8f99, 1);
-          g.fillRect(x + this.cell / 2 - 1, y + 2, 2, this.cell * 0.4);
-        }
-      }
-    }
     g.fillStyle(ui.ink, 1);
     g.fillRect(r.x, r.y, r.w, 3);
   }
 
   rebuildSlots() {
     this.slots.forEach((s) => s.destroy());
+    this.seatImgs.forEach((s) => s.destroy());
     this.slots = [];
+    this.seatImgs = [];
     const total = this.cols * this.rows;
+    const seatScale = Math.max(1, Math.floor(this.cell / 20));
+    this.pixel = seatScale;
     for (let i = 0; i < total; i++) {
       const col = i % this.cols;
       const row = Math.floor(i / this.cols);
       const x = this.origin.x + col * this.cell + this.cell / 2;
       const y = this.origin.y + row * this.cell + this.cell / 2;
+      // cada asiento queda con la misma tela y el mismo desgaste toda la partida
+      const seated = i < tuning.bus.seats;
+      const seatKey = seated ? this.seatKeys[(i * 7 + 3) % this.seatKeys.length] : 'standSpot';
+      this.seatImgs.push(this.scene.add.image(Math.round(x), Math.round(y), seatKey).setDepth(11).setScale(seatScale));
       const img = this.scene.add.image(x, y, '__WHITE').setDepth(12).setVisible(false).setInteractive({ useHandCursor: true });
       img.on('pointerdown', () => {
         if (img.passenger) gameBus.emit('action:passenger', img.passenger);
@@ -103,11 +104,15 @@ export class InteriorPanel {
         slot.setVisible(false);
         return;
       }
-      const mood = p.asleep ? 'asleep' : p.mood;
+      const mood = p.asleep ? 'asleep' : this.isBlinking(p, t) ? 'blink' : p.mood;
       const key = faceKey(this.scene, p.look, mood);
       const bob = p.type === 'borracho' && p.calm <= 0 ? Math.sin(t * 3 + i) * 2 : 0;
-      slot.setTexture(key).setVisible(true).setScale((this.cell * 0.82) / 16);
-      slot.setPosition(this.origin.x + (i % this.cols) * this.cell + this.cell / 2 + bob, this.origin.y + Math.floor(i / this.cols) * this.cell + this.cell / 2);
+      const faceScale = this.pixel;
+      // respiran: un píxel arriba y abajo, cada uno a su ritmo
+      const breath = Math.round(Math.sin(t * (p.asleep ? 1.2 : 1.8) + p.id) * 0.6) * faceScale * 0.5;
+      slot.setTexture(key).setVisible(true).setScale(faceScale);
+      slot.setPosition(Math.round(this.origin.x + (i % this.cols) * this.cell + this.cell / 2 + bob),
+        Math.round(this.origin.y + Math.floor(i / this.cols) * this.cell + this.cell / 2 + faceScale * 2 + breath));
       const badge = this.badgeFor(p, state);
       if (badge) {
         const bx = slot.x + this.cell * 0.3;
@@ -127,6 +132,20 @@ export class InteriorPanel {
       }
     });
     this.updateBubbles();
+  }
+
+  // Parpadeo: cada pasajero cierra los ojos 0,14 s cada tanto, a destiempo de los demás.
+  isBlinking(p, t) {
+    let next = this.blinks.get(p.id);
+    if (next === undefined) {
+      next = t + 1 + Math.random() * 4;
+      this.blinks.set(p.id, next);
+    }
+    if (t > next + 0.14) {
+      this.blinks.set(p.id, t + 2.5 + Math.random() * 4);
+      return false;
+    }
+    return t > next;
   }
 
   badgeFor(p, state) {

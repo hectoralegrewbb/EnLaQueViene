@@ -97,7 +97,7 @@ export class SummaryScene extends Phaser.Scene {
     drawPanel(this.g, { x: px, y: py, w: pw, h: ph }, ui.panel, ui.border, 6);
     this.title.setFontSize(Math.round(Math.min(u * 1.4, pw / 15))).setPosition(w / 2, py + u * 1.0).setOrigin(0.5, 0).setWordWrapWidth(pw - u * 2);
     this.starsText.setFontSize(Math.round(this.burnout ? u * 0.85 : u * 2)).setOrigin(0.5, 0).setPosition(w / 2, this.title.y + this.title.height + u * 0.4);
-    const bh = u * 3;
+    const bh = u * 3.5;
     const listTop = this.starsText.y + this.starsText.height + u * 1.0;
     const listBottom = py + ph - bh * 2 - u * 4.2;
     const rowH = Math.min(u * 1.9, (listBottom - listTop) / this.rows.length);

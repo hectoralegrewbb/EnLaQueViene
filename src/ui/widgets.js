@@ -1,4 +1,5 @@
 // Piezas de interfaz reutilizables: paneles, textos y botones táctiles con estilo de tablero de colectivo.
+import { dash } from './dashButton.js';
 
 export const ui = {
   ink: 0x0d0b12,
@@ -118,24 +119,31 @@ export class TouchButton {
     return this.visible !== false && px >= r.x - pad && px <= r.x + r.w + pad && py >= r.y - pad && py <= r.y + r.h + pad;
   }
 
+  // Todos los botones comparten el estilo del tablero: plástico oscuro con bisel.
+  // El color pedido solo marca la acción principal (verde) con el borde y la letra en ámbar.
   redraw() {
     const { x, y, w, h } = this.rect;
     const g = this.g;
     g.clear();
     const offset = this.pressed ? 2 : 0;
-    g.fillStyle(ui.ink, 1);
-    g.fillRect(x + 2, y + 4, w - 4, h - 2);
-    const base = this.enabled ? this.color : 0x34303f;
-    drawPanel(g, { x, y: y + offset, w, h: h - 2 }, this.pressed ? lighten(base, 30) : base, ui.ink, 4);
-    g.fillStyle(0xffffff, this.pressed ? 0.05 : 0.12);
-    g.fillRect(x + 4, y + offset + 3, w - 8, 2);
+    const accent = this.color === 0x2f7f4f;
+    g.fillStyle(dash.rim, 1);
+    g.fillRect(x, y, w, h);
+    g.fillStyle(dash.plate, 1);
+    g.fillRect(x + 2, y + 2, w - 4, h - 4);
+    const inset = 4;
+    drawPanel(g, { x: x + inset, y: y + inset + offset, w: w - inset * 2, h: h - inset * 2 - 2 },
+      this.pressed ? dash.bodyPressed : dash.body, accent && this.enabled ? dash.led : dash.rim, 4);
+    g.fillStyle(dash.shine, this.pressed ? 0.3 : 0.8);
+    g.fillRect(x + inset + 5, y + inset + offset + 3, w - inset * 2 - 10, 2);
     if (this.fill > 0) {
       g.fillStyle(0x000000, 0.45);
-      g.fillRect(x + 3, y + offset + 3, (w - 6) * this.fill, h - 8);
+      g.fillRect(x + inset + 3, y + inset + offset + 3, (w - inset * 2 - 6) * this.fill, h - inset * 2 - 8);
     }
+    this.label.setColor(accent || this.pressed ? ui.amberText : ui.white);
     const hasSub = this.sub.text.length > 0;
-    this.label.setPosition(x + w / 2, y + offset + h / 2 - (hasSub ? this.fontSize * 0.38 : 0) - 1);
-    this.sub.setPosition(x + w / 2, y + offset + h / 2 + this.fontSize * 0.58);
+    this.label.setPosition(x + w / 2, y + offset + h / 2 - (hasSub ? this.fontSize * 0.42 : 0) - 1);
+    this.sub.setPosition(x + w / 2, y + offset + h / 2 + this.fontSize * 0.45);
     this.label.setAlpha(this.enabled ? 1 : 0.45);
     this.sub.setAlpha(this.enabled ? 1 : 0.45);
   }

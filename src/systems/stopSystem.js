@@ -4,6 +4,7 @@ import { addStat } from '../core/runState.js';
 import { evaluateFare, sectionPrice } from './fareSystem.js';
 import { sfx } from '../audio/sfx.js';
 import { haptics } from '../core/haptics.js';
+import { walkerKey } from '../art/passengerMaker.js';
 
 // Paradas: frenar, abrir, bajar, subir, cobrar y arrancar. También detecta paradas salteadas.
 export class StopSystem {
@@ -35,7 +36,7 @@ export class StopSystem {
     const y = this.world.stopYs[index];
     const x0 = tuning.world.roadRight + 8;
     this.waitingSprites[index] = queue.map((p, i) => {
-      const key = p.type === 'inspector' ? 'walkerInspector' : p.type === 'borracho' ? 'walkerDrunk' : `walker${p.id % 10}`;
+      const key = walkerKey(this.scene, p.look);
       const sprite = this.scene.add.image(x0 + (i % 2) * 9 + 2, y + 18 - Math.floor(i / 2) * 9, key).setDepth(6);
       if (p.type === 'borracho') {
         this.scene.tweens.add({ targets: sprite, x: sprite.x + 2, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
@@ -174,7 +175,7 @@ export class StopSystem {
       const p = v.alighting.shift();
       if (p) {
         this.passengers.remove(p);
-        this.walkOff(bus);
+        this.walkOff(bus, p);
         if (p.type === 'distraido' && v.isTerminal && p.asleep) gameBus.emit('passengerSays', { passenger: p, text: '¿Terminal? Uh, gracias por despertarme.' });
         v.timer = tuning.boarding.alightTime;
         return;
@@ -388,8 +389,8 @@ export class StopSystem {
     });
   }
 
-  walkOff(bus) {
-    const key = `walker${Phaser.Math.Between(0, 9)}`;
+  walkOff(bus, p) {
+    const key = p && p.look ? walkerKey(this.scene, p.look) : `walker${Phaser.Math.Between(0, 9)}`;
     const sprite = this.scene.add.image(bus.x + 12, bus.y + 8, key).setDepth(6).setAlpha(0.3);
     this.scene.tweens.add({
       targets: sprite, x: tuning.world.roadRight + 20 + Phaser.Math.Between(0, 8), y: bus.y + Phaser.Math.Between(10, 40), alpha: 1,

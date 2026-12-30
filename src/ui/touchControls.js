@@ -1,25 +1,27 @@
-import { TouchButton, ui } from './widgets.js';
+import { ui } from './widgets.js';
 import { SteeringWheel } from './steeringWheel.js';
+import { DashButton } from './dashButton.js';
 import { inputState } from '../core/inputState.js';
 import { gameBus } from '../core/gameBus.js';
 import { haptics } from '../core/haptics.js';
 import { sfx } from '../audio/sfx.js';
 import { radio } from '../audio/radio.js';
 
-// Pedales, volante, bocina y mate en pantalla. Cada cuadro se leen todos los dedos apoyados,
-// así un dedo perdido nunca deja un botón trabado.
+// Tablero en pantalla: volante, pedales y pulsadores, solo con íconos. Cada cuadro se leen
+// todos los dedos apoyados, así un dedo perdido nunca deja un botón trabado.
 export class TouchControls {
   constructor(scene, touch) {
     this.scene = scene;
     this.touch = touch;
     this.wheel = new SteeringWheel(scene, 70);
-    this.brake = new TouchButton(scene, { label: 'FRENO', color: 0x8f3d3d, depth: 70 });
-    this.gas = new TouchButton(scene, { label: 'ACELERAR', color: 0x2f7f4f, depth: 70 });
-    this.honk = new TouchButton(scene, { label: 'BOCINA', color: 0x3d5a8f, depth: 70 });
-    this.mate = new TouchButton(scene, { label: 'MATE', sub: 'parado', color: 0x6a5a2f, depth: 70 });
-    this.auto = new TouchButton(scene, { label: 'AUTO', color: 0x34304a, depth: 70 });
-    this.radio = new TouchButton(scene, { label: 'RADIO', color: 0x34304a, depth: 70 });
-    this.holdButtons = [this.brake, this.gas];
+    this.brake = new DashButton(scene, { icon: 'brake', pedal: true });
+    this.gas = new DashButton(scene, { icon: 'gas', pedal: true });
+    this.honk = new DashButton(scene, { icon: 'horn' });
+    this.mate = new DashButton(scene, { icon: 'mate' });
+    this.auto = new DashButton(scene, { icon: 'auto' });
+    this.radio = new DashButton(scene, { icon: 'radio' });
+    this.pedals = [this.brake, this.gas];
+    this.pushes = [this.honk, this.mate, this.auto, this.radio];
     this.tapButtons = [
       { button: this.honk, action: () => gameBus.emit('action:honk') },
       { button: this.mate, action: () => gameBus.emit('action:mate') },
@@ -34,57 +36,47 @@ export class TouchControls {
     const u = layout.unit;
     const c = layout.controls;
     const gap = u * 0.4;
-    const fs = Math.round(u * 0.95);
     if (!layout.touch) {
-      // En PC solo se muestran bocina y mate; el resto va por teclado.
-      this.holdButtons.forEach((b) => b.setVisible(false));
+      // En PC los pedales y el volante van por teclado: quedan los pulsadores.
+      this.pedals.forEach((b) => b.setVisible(false));
       this.wheel.setVisible(false);
-      const bw = Math.min(u * 5.5, c.w * 0.14);
-      [this.honk, this.mate, this.auto, this.radio].forEach((b, i) => {
-        b.setVisible(true).setRect({ x: c.x + c.w - (bw + gap) * (4 - i), y: c.y + gap, w: bw, h: c.h - gap * 2 }, fs);
+      const bw = Math.min(c.h - gap * 2, c.w * 0.12);
+      this.pushes.forEach((b, i) => {
+        b.setVisible(true).setRect({ x: c.x + c.w - (bw + gap) * (4 - i), y: c.y + gap, w: bw, h: c.h - gap * 2 });
       });
-      this.honk.setLabel('BOCINA', 'espacio');
-      this.mate.setLabel('MATE', 'tecla M');
-      this.auto.setLabel('AUTO', 'tecla T');
-      this.radioSub = 'tecla R';
       this.showKeyboardHint(layout);
       return;
     }
-    this.holdButtons.forEach((b) => b.setVisible(true));
+    this.pedals.forEach((b) => b.setVisible(true));
     this.wheel.setVisible(true);
     if (layout.portrait) {
       const h = c.h - gap * 2;
       const y = c.y + gap;
       const steerW = c.w * 0.42 + gap;
       this.wheel.setRect({ x: c.x + gap, y, w: steerW, h });
+      // pulsadores en una grilla de 2x2, cuadrados
       const midX = c.x + gap * 2 + steerW;
-      const midW = c.w * 0.16;
-      const quarter = (h - gap * 3) / 4;
-      [this.honk, this.mate, this.auto, this.radio].forEach((b, i) => {
-        b.setVisible(true).setRect({ x: midX, y: y + (quarter + gap) * i, w: midW, h: quarter }, Math.round(u * 0.66));
+      const cell = Math.min((h - gap) / 2, c.w * 0.12);
+      this.pushes.forEach((b, i) => {
+        b.setVisible(true).setRect({ x: midX + (i % 2) * (cell + gap), y: y + Math.floor(i / 2) * (cell + gap), w: cell, h: cell });
       });
-      const pedalX = midX + midW + gap;
+      const pedalX = midX + cell * 2 + gap * 2;
       const pedalW = (c.x + c.w - gap - pedalX - gap) / 2;
-      this.brake.setRect({ x: pedalX, y, w: pedalW, h }, fs);
-      this.gas.setRect({ x: pedalX + pedalW + gap, y, w: pedalW, h }, fs);
+      this.brake.setRect({ x: pedalX, y, w: pedalW, h });
+      this.gas.setRect({ x: pedalX + pedalW + gap, y, w: pedalW, h });
     } else {
       const s = layout.steer;
       this.wheel.setRect({ x: s.x + gap, y: s.y + gap, w: s.w - gap * 2, h: s.h - gap * 2 });
       const h = c.h - gap * 2;
-      const smallW = c.w * 0.22;
-      const quarter = (h - gap * 3) / 4;
-      [this.honk, this.mate, this.auto, this.radio].forEach((b, i) => {
-        b.setVisible(true).setRect({ x: c.x + gap, y: c.y + gap + (quarter + gap) * i, w: smallW, h: quarter }, Math.round(u * 0.66));
+      const cell = Math.min((h - gap) / 2, c.w * 0.16);
+      this.pushes.forEach((b, i) => {
+        b.setVisible(true).setRect({ x: c.x + gap + (i % 2) * (cell + gap), y: c.y + gap + Math.floor(i / 2) * (cell + gap), w: cell, h: cell });
       });
-      const pedalX = c.x + gap * 2 + smallW;
+      const pedalX = c.x + gap * 3 + cell * 2;
       const pedalW = (c.x + c.w - gap - pedalX - gap) / 2;
-      this.brake.setRect({ x: pedalX, y: c.y + gap, w: pedalW, h }, fs);
-      this.gas.setRect({ x: pedalX + pedalW + gap, y: c.y + gap, w: pedalW, h }, fs);
+      this.brake.setRect({ x: pedalX, y: c.y + gap, w: pedalW, h });
+      this.gas.setRect({ x: pedalX + pedalW + gap, y: c.y + gap, w: pedalW, h });
     }
-    this.honk.setLabel('BOCINA', '');
-    this.mate.setLabel('MATE', '');
-    this.auto.setLabel('AUTO', '');
-    this.radioSub = '';
   }
 
   showKeyboardHint(layout) {
@@ -94,12 +86,12 @@ export class TouchControls {
       this.hintText = this.scene.add.text(0, 0, '', { fontFamily: 'Tiny5', color: ui.muted }).setDepth(70);
     }
     this.hintText.setFontSize(Math.round(u * 0.62)).setPosition(c.x + u * 0.5, c.y + u * 0.45)
-      .setText('↑ acelerar  ↓ frenar (parado: atrás)  ← → doblar\n1-4 marcar sección · tocá caras para hablar');
+      .setText('↑ acelerar  ↓ frenar (parado: atrás)  ← → doblar\nespacio bocina · M mate · T auto · R radio · 1-4 sección');
   }
 
   update(state, dt = 1 / 60) {
     const pointers = this.scene.input.manager.pointers.filter((p) => p.isDown);
-    const held = (b) => b.visible !== false && pointers.some((p) => b.contains(p.x, p.y));
+    const held = (b) => b.visible && pointers.some((p) => b.contains(p.x, p.y));
     if (this.touch) {
       const was = { gas: inputState.touchGas, brake: inputState.touchBrake };
       const was0 = inputState.touchSteer || 0;
@@ -109,26 +101,17 @@ export class TouchControls {
       inputState.touchGas = held(this.gas);
       if (inputState.touchBrake && !was.brake) haptics.pulse(8);
       if (inputState.touchGas && !was.gas) haptics.pulse(5);
-      this.holdButtons.forEach((b) => b.setPressed(held(b)));
+      this.pedals.forEach((b) => b.setPressed(held(b)));
     }
-    const cooldown = state.mateCooldown / 40;
-    this.mate.setFill(Math.max(0, cooldown));
-    if (this.autoOn !== !!state.autoDrive) {
-      this.autoOn = !!state.autoDrive;
-      this.auto.color = this.autoOn ? 0xb07a1e : 0x34304a;
-      this.auto.redraw();
+    this.mate.setFill(Math.max(0, state.mateCooldown / 40));
+    this.auto.setLit(!!state.autoDrive);
+    this.radio.setLit(!!radio.station);
+    // parado, el freno es también la marcha atrás: el ícono cambia
+    const brakeIcon = state.reversing ? 'reverse' : 'brake';
+    if (this.brakeIcon !== brakeIcon) {
+      this.brakeIcon = brakeIcon;
+      this.brake.setIcon(brakeIcon);
     }
-    const station = radio.station;
-    const radioKey = station ? station.genre : 'apagada';
-    if (this.radioShown !== radioKey) {
-      this.radioShown = radioKey;
-      this.radio.setLabel('RADIO', station ? station.genre : (this.radioSub || ''));
-      this.radio.color = station ? 0x6a3f8f : 0x34304a;
-      this.radio.redraw();
-    }
-    // el pedal de freno avisa que, parado, también es la marcha atrás
-    const reverseLabel = state.reversing ? 'ATRÁS' : 'FRENO';
-    if (this.brake.label.text !== reverseLabel) this.brake.setLabel(reverseLabel, '');
   }
 
   onTap(pointer) {

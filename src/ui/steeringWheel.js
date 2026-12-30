@@ -1,4 +1,5 @@
-import { ui, drawPanel } from './widgets.js';
+import { ui } from './widgets.js';
+import { dash } from './dashButton.js';
 import { tuning } from '../data/tuning.js';
 
 // Volante táctil: apoyás el dedo en la zona y la posición horizontal gira el volante
@@ -65,18 +66,16 @@ export class SteeringWheel {
     const { x, y, w, h } = this.rect;
     const g = this.g;
     g.clear();
-    g.fillStyle(ui.ink, 1);
-    g.fillRect(x + 2, y + 4, w - 4, h - 2);
-    drawPanel(g, { x, y, w, h: h - 2 }, 0x2a2638, ui.ink, 4);
+    g.fillStyle(dash.rim, 1);
+    g.fillRect(x, y, w, h);
+    g.fillStyle(dash.plate, 1);
+    g.fillRect(x + 2, y + 2, w - 4, h - 4);
     // flechas a los costados
     const cy = y + h / 2;
     const a = Math.max(5, Math.round(h * 0.07));
-    g.fillStyle(0x8a84a3, 0.8);
+    g.fillStyle(dash.ledOff, 0.8);
     g.fillTriangle(x + a * 1.4, cy, x + a * 3, cy - a * 1.6, x + a * 3, cy + a * 1.6);
     g.fillTriangle(x + w - a * 1.4, cy, x + w - a * 3, cy - a * 1.6, x + w - a * 3, cy + a * 1.6);
-    // marcas de la zona muerta
-    g.fillStyle(0xffffff, 0.08);
-    g.fillRect(x + w / 2 - w * 0.05, y + 6, w * 0.1, h - 12);
   }
 
   drawWheel() {
@@ -91,20 +90,20 @@ export class SteeringWheel {
     // aro de goma y centro
     g.lineStyle(Math.max(4, Math.round(r * 0.22)), active ? 0x14121c : 0x1a1724, 1);
     g.strokeCircle(cx, cy, r);
-    g.lineStyle(2, active ? 0xffb02e : 0x5a5470, 1);
+    g.lineStyle(2, active ? dash.led : dash.body, 1);
     g.strokeCircle(cx, cy, r + Math.max(2, r * 0.11));
     // rayos: arriba-izquierda, arriba-derecha y abajo (el volante de un colectivo)
-    g.lineStyle(Math.max(3, Math.round(r * 0.14)), 0x3d3858, 1);
+    g.lineStyle(Math.max(3, Math.round(r * 0.14)), dash.body, 1);
     [-1.9, 1.9, Math.PI].forEach((base) => {
       const a = base + angle;
       g.lineBetween(cx, cy, cx + Math.sin(a) * r * 0.92, cy - Math.cos(a) * r * 0.92);
     });
-    g.fillStyle(active ? 0xffb02e : 0x6a6480, 1);
+    g.fillStyle(active ? dash.led : dash.ledOff, 1);
     g.fillCircle(cx, cy, Math.max(4, r * 0.24));
     // marca de arriba para ver el giro
     const mx = cx + Math.sin(angle) * r;
     const my = cy - Math.cos(angle) * r;
-    g.fillStyle(0xffb02e, 1);
+    g.fillStyle(dash.led, 1);
     g.fillRect(Math.round(mx - 3), Math.round(my - 3), 6, 6);
   }
 }

@@ -3,6 +3,7 @@ import { passengerTypes, passengerWeights, firstNames } from '../data/passengerT
 import { placeTags } from '../data/lines.js';
 import { createLook } from '../art/peopleArt.js';
 import { gameBus } from '../core/gameBus.js';
+import { createRng } from '../core/rng.js';
 import { addStat } from '../core/runState.js';
 import { correctSectionIndex, sectionPrice } from './fareSystem.js';
 import { sfx } from '../audio/sfx.js';
@@ -14,6 +15,8 @@ export class PassengerSystem {
   constructor(state, rng, stress) {
     this.state = state;
     this.rng = rng;
+    // azar aparte para las caras: no cambia quién sube ni adónde va
+    this.lookRng = createRng(rng.int(1, 1e9));
     this.stress = stress;
     this.script = this.buildScript();
   }
@@ -29,7 +32,7 @@ export class PassengerSystem {
 
   create(type, boardIndex, destIndex) {
     const def = passengerTypes[type];
-    const look = createLook(this.rng, type);
+    const look = createLook(this.lookRng, type);
     return {
       id: nextId++,
       type,

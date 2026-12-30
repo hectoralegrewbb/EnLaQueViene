@@ -72,7 +72,7 @@ export class GarageScene extends Phaser.Scene {
     this.prev.setRect({ x: u * 0.6, y: this.centerY - u * 1.8, w: arrowW, h: u * 3.6 }, Math.round(u * 1.4));
     this.next.setRect({ x: w - arrowW - u * 0.6, y: this.centerY - u * 1.8, w: arrowW, h: u * 3.6 }, Math.round(u * 1.4));
     const bw = Math.min(w - u * 4, u * 16);
-    this.start.setRect({ x: w / 2 - bw / 2, y: h - u * 4.4, w: bw, h: u * 3.2 }, Math.round(u * 1.4));
+    this.start.setRect({ x: w / 2 - bw / 2, y: h - u * 4.8, w: bw, h: u * 3.8 }, Math.round(u * 1.3));
     this.refreshInfo();
     this.drawFloor();
   }

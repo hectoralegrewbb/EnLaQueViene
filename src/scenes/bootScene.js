@@ -2,6 +2,7 @@ import { makeTrafficTextures, makeDoorTexture, makeLightTextures, makeBusTexture
 import { makeWalkerTextures } from '../art/peopleArt.js';
 import { lineCatalog } from '../data/lines.js';
 import { makeBusSideTexture, makeSideGroundTextures } from '../art/busModelArt.js';
+import { makeIconTextures } from '../art/iconArt.js';
 
 // Genera todas las texturas por código y espera la fuente pixel.
 export class BootScene extends Phaser.Scene {
@@ -19,6 +20,7 @@ export class BootScene extends Phaser.Scene {
       makeBusSideTexture(this, `busSide_${line.id}`, line.livery);
     });
     makeSideGroundTextures(this);
+    makeIconTextures(this);
     const params = new URLSearchParams(location.search);
     const go = () => (params.has('play') || params.has('auto') ? this.scene.start('drive', {}) : this.scene.start(params.get('scene') || 'load'));
     if (document.fonts && document.fonts.load) {
