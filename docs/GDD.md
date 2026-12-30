@@ -341,3 +341,16 @@ Cada parada dice en qué tipo de tramo está (`zone` en `data/routes`); el cambi
 - En la ruta, nuestra mano tiene dos carriles y el tercero es banquina pavimentada: los autos van por los dos de la izquierda y el colectivo para en la banquina.
 - La cámara se queda cerca del centro de la calle para que se vea lo que pasa del otro lado del cantero.
 - Asignación: la 60 es ciudad todo el recorrido; Olivos, Martínez, San Isidro y Carupá son barrio; San Fernando, José C. Paz, Pilar, Derqui y Del Viso son pueblo; Ruta 197, Los Polvorines, Stefani y la 520 entre Lagomarsino y la Ruta 234 son ruta; la Panamericana de la 228, Tortugas y el Hospital Austral de la 203 son colectora.
+
+## 21. Arte flat (rama de prueba `arte-flat`)
+
+Pedido de Hector (30/12/2026): probar un estilo flat en una rama aparte, con referencias de caras sin contorno, colectivos, edificios, botones de mando y árboles, y darle vida al mundo.
+
+- **Dibujo:** las texturas se siguen dibujando por código, pero a 4 veces su tamaño y con suavizado (`artScale` en `src/art/pixelCanvas.js`); el juego mide todo en las mismas unidades de antes. Sin contornos: el volumen sale de un tono claro arriba, uno oscuro abajo y sombras suaves.
+- **Paleta:** colores planos y cálidos, sin negro puro; fondo azul pizarra. Fuente Rubik (OFL) en lugar de las fuentes pixel.
+- **Personajes:** caras geométricas con ojos de punto y sonrisa grande; el armador de pasajeros sigue igual.
+- **Interfaz:** paneles como tarjetas redondeadas con sombra, botones de color pleno, avisos en píldoras que rebotan y globos de diálogo con colita.
+- **Vida en la calle (`src/systems/streetLife.js`):** humo de los escapes (más al arrancar), semáforos en los cruces con onda verde delante del colectivo (los autos frenan en rojo), sombras de nubes, palomas que vuelan cuando pasás o tocás bocina, gente caminando por la vereda y árboles que se mecen.
+- **Garaje y carga:** el colectivo se ve de costado, como en las referencias, con ruedas que giran.
+- **Rendimiento:** sin multisampling (`?aa` lo prende para comparar); las formas ya vienen suavizadas.
+- Publicada aparte en `gh-pages/flat/`; `main` no cambia hasta que Hector decida.

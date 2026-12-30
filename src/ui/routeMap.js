@@ -2,7 +2,7 @@ import { ui, textStyle, drawPanel } from './widgets.js';
 import { makeRouteMapTexture } from '../art/routeMapArt.js';
 import { lineById } from '../data/lines.js';
 
-// Mapa chico del recorrido real en pixel art: el trazado sale de las coordenadas de las paradas
+// Mapa chico del recorrido real en flat: el trazado sale de las coordenadas de las paradas
 // y encima se marcan la próxima parada, el destino del que está pagando y el colectivo.
 export class RouteMap {
   constructor(scene, route) {
@@ -37,7 +37,7 @@ export class RouteMap {
     this.origin = { x: Math.round(r.x + (r.w - tw * this.px) / 2), y: Math.round(r.y + (r.h - th * this.px) / 2) };
     this.img.setTexture(key).setScale(this.px).setPosition(this.origin.x, this.origin.y);
     this.frame.clear();
-    drawPanel(this.frame, r, 0x0d0b12, ui.border, 3);
+    drawPanel(this.frame, r, 0x1d2030, ui.border, 3);
     this.label.setFontSize(Math.round(u * 0.5)).setPosition(r.x + u * 0.35, r.y + u * 0.2);
     this.north.setFontSize(Math.round(u * 0.5)).setPosition(r.x + r.w - u * 0.5, r.y + u * 0.45);
     this.points = this.route.stops.map((s) => this.toScreen(s));
@@ -61,16 +61,16 @@ export class RouteMap {
     const destIndex = state.fareRequest ? state.fareRequest.passenger.destIndex : -1;
     this.points.forEach((p, i) => {
       if (i < next && i !== destIndex) {
-        g.fillStyle(0x6a6580, 1);
-        g.fillRect(p.x - px, p.y - px, px * 2, px * 2);
+        g.fillStyle(0x6a7090, 1);
+        g.fillCircle(p.x, p.y, px * 1.3);
       }
     });
     const blinkSlow = Math.floor(this.scene.time.now / 400) % 2 === 0;
     const mark = (p, color) => {
-      g.fillStyle(0x0d0b12, 1);
-      g.fillRect(p.x - px * 3, p.y - px * 3, px * 6, px * 6);
+      g.fillStyle(0xfbf8f1, 1);
+      g.fillCircle(p.x, p.y, px * 3);
       g.fillStyle(color, 1);
-      g.fillRect(p.x - px * 2, p.y - px * 2, px * 4, px * 4);
+      g.fillCircle(p.x, p.y, px * 2);
     };
     if (blinkSlow) mark(this.points[next], 0xffd166);
     if (destIndex >= 0) mark(this.points[destIndex], ui.amber);
@@ -79,12 +79,15 @@ export class RouteMap {
     const progress = Phaser.Math.Clamp(state.linePos || 0, 0, line.length - 1);
     const i = Math.min(line.length - 2, Math.floor(progress));
     const t = progress - i;
-    const bx = Math.round(line[i].x + (line[i + 1].x - line[i].x) * t);
-    const by = Math.round(line[i].y + (line[i + 1].y - line[i].y) * t);
-    const blink = Math.floor(this.scene.time.now / 300) % 2 === 0;
-    g.fillStyle(0x0d0b12, 1);
-    g.fillRect(bx - px * 3, by - px * 3, px * 6, px * 6);
-    g.fillStyle(blink ? 0xffffff : this.livery.body, 1);
-    g.fillRect(bx - px * 2, by - px * 2, px * 4, px * 4);
+    const bx = line[i].x + (line[i + 1].x - line[i].x) * t;
+    const by = line[i].y + (line[i + 1].y - line[i].y) * t;
+    // el colectivo late como un punto de GPS
+    const pulse = (this.scene.time.now % 1200) / 1200;
+    g.fillStyle(this.livery.body, 0.35 * (1 - pulse));
+    g.fillCircle(bx, by, px * (3 + pulse * 5));
+    g.fillStyle(0xfbf8f1, 1);
+    g.fillCircle(bx, by, px * 3.2);
+    g.fillStyle(this.livery.body, 1);
+    g.fillCircle(bx, by, px * 2.2);
   }
 }

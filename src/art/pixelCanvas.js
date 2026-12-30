@@ -1,4 +1,8 @@
-// Ayudas para dibujar texturas pixel art por código, píxel a píxel, sin suavizado.
+// Ayudas para dibujar las texturas por código en estilo flat: formas limpias, esquinas redondeadas,
+// sin contornos. Cada textura se dibuja a artScale veces su tamaño y se muestra en su tamaño lógico,
+// así el juego sigue midiendo todo en las mismas unidades y las formas se ven nítidas con zoom.
+
+export const artScale = 4;
 
 export function hex(color) {
   return '#' + color.toString(16).padStart(6, '0');
@@ -11,45 +15,147 @@ export function shade(color, amount) {
   return (r << 16) | (g << 8) | b;
 }
 
-export function makeTexture(scene, key, width, height, draw) {
+// Mezcla dos colores (t = 0 da a, t = 1 da b).
+export function mix(a, b, t) {
+  const ch = (s) => Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t);
+  return (ch(16) << 16) | (ch(8) << 8) | ch(0);
+}
+
+// tile: la textura se repite en un tileSprite, que la escala con setTileScale(1 / artScale).
+export function makeTexture(scene, key, width, height, draw, opts = {}) {
   if (scene.textures.exists(key)) scene.textures.remove(key);
-  const canvasTexture = scene.textures.createCanvas(key, width, height);
+  const s = artScale;
+  const canvasTexture = scene.textures.createCanvas(key, width * s, height * s);
   const ctx = canvasTexture.getContext();
-  ctx.imageSmoothingEnabled = false;
-  const pen = createPen(ctx);
-  draw(pen, width, height);
+  ctx.save();
+  ctx.setTransform(s, 0, 0, s, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  draw(createPen(ctx), width, height);
+  ctx.restore();
   canvasTexture.refresh();
+  if (!opts.tile) shrinkFrame(scene, canvasTexture, width, height);
   return key;
 }
 
+// El cuadro de la textura mide lo lógico pero muestra todo el lienzo grande.
+function shrinkFrame(scene, texture, w, h) {
+  const frame = texture.get();
+  frame.setSize(w, h);
+  if (scene.sys.game.renderer.type === Phaser.WEBGL) {
+    frame.updateUVs = fullUVs;
+    frame.updateUVs();
+  } else {
+    frame.cutWidth = w * artScale;
+    frame.cutHeight = h * artScale;
+    frame.data.drawImage.width = w * artScale;
+    frame.data.drawImage.height = h * artScale;
+    frame.source.resolution = artScale;
+  }
+}
+
+function fullUVs() {
+  this.u0 = 0;
+  this.v0 = 0;
+  this.u1 = 1;
+  this.v1 = 1;
+  return this;
+}
+
+// Tamaño lógico de una textura (el lienzo real es artScale veces más grande).
+export function textureSize(scene, key) {
+  const frame = scene.textures.getFrame(key);
+  return { width: frame.realWidth, height: frame.realHeight };
+}
+
+export const tileScale = 1 / artScale;
+
 export function createPen(ctx) {
+  const fill = (color) => {
+    ctx.fillStyle = typeof color === 'string' ? color : hex(color);
+  };
   return {
     ctx,
     rect(color, x, y, w, h) {
-      ctx.fillStyle = typeof color === 'string' ? color : hex(color);
-      ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+      fill(color);
+      ctx.fillRect(x, y, w, h);
     },
     dot(color, x, y) {
       this.rect(color, x, y, 1, 1);
     },
-    // Contorno de 1 px alrededor de un rectángulo.
-    frame(color, x, y, w, h) {
-      this.rect(color, x, y, w, 1);
-      this.rect(color, x, y + h - 1, w, 1);
-      this.rect(color, x, y, 1, h);
-      this.rect(color, x + w - 1, y, 1, h);
+    // Borde fino (líneas de pintura, marcos de cartel).
+    frame(color, x, y, w, h, t = 0.5) {
+      this.rect(color, x, y, w, t);
+      this.rect(color, x, y + h - t, w, t);
+      this.rect(color, x, y, t, h);
+      this.rect(color, x + w - t, y, t, h);
     },
-    // Círculo relleno por filas (sin antialias).
     disc(color, cx, cy, r) {
-      for (let y = -r; y <= r; y++) {
-        const half = Math.floor(Math.sqrt(r * r - y * y) + 0.35);
-        this.rect(color, cx - half, cy + y, half * 2 + 1, 1);
-      }
+      fill(color);
+      ctx.beginPath();
+      ctx.arc(cx + 0.5, cy + 0.5, r + 0.5, 0, Math.PI * 2);
+      ctx.fill();
     },
-    // Rectángulo con esquinas recortadas de 1 px.
+    circle(color, cx, cy, r) {
+      fill(color);
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+    },
+    ellipse(color, cx, cy, rx, ry, rot = 0) {
+      fill(color);
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, Math.max(0.01, rx), Math.max(0.01, ry), rot, 0, Math.PI * 2);
+      ctx.fill();
+    },
+    // Rectángulo con esquinas redondeadas; r puede ser un número o [tl, tr, br, bl].
+    round(color, x, y, w, h, r = 2) {
+      fill(color);
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(x, y, w, h, r);
+      else ctx.rect(x, y, w, h);
+      ctx.fill();
+    },
+    // Compatibilidad con el dibujo viejo: rectángulo apenas redondeado.
     pill(color, x, y, w, h) {
-      this.rect(color, x + 1, y, w - 2, h);
-      this.rect(color, x, y + 1, w, h - 2);
+      this.round(color, x, y, w, h, Math.min(w, h) * 0.22);
+    },
+    poly(color, points) {
+      fill(color);
+      ctx.beginPath();
+      ctx.moveTo(points[0], points[1]);
+      for (let i = 2; i < points.length; i += 2) ctx.lineTo(points[i], points[i + 1]);
+      ctx.closePath();
+      ctx.fill();
+    },
+    line(color, x1, y1, x2, y2, width = 1, cap = 'round') {
+      ctx.strokeStyle = typeof color === 'string' ? color : hex(color);
+      ctx.lineWidth = width;
+      ctx.lineCap = cap;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+    },
+    arc(color, cx, cy, r, a0, a1, width = 1) {
+      ctx.strokeStyle = typeof color === 'string' ? color : hex(color);
+      ctx.lineWidth = width;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, a0, a1);
+      ctx.stroke();
+    },
+    // Sombra suave debajo de un objeto (un óvalo oscuro y translúcido).
+    shadow(cx, cy, rx, ry, alpha = 0.22) {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      this.ellipse(0x10121c, cx, cy, rx, ry);
+      ctx.restore();
+    },
+    alpha(a, drawFn) {
+      ctx.save();
+      ctx.globalAlpha = a;
+      drawFn();
+      ctx.restore();
     },
     clear() {
       ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
@@ -57,30 +163,31 @@ export function createPen(ctx) {
   };
 }
 
+// Paleta flat: colores planos y suaves, sin negro puro.
 export const palette = {
-  ink: 0x14121f,
-  night: 0x1e1b2e,
-  asphalt: 0x3a3a46,
-  asphaltDark: 0x30303b,
-  asphaltLight: 0x45454f,
-  laneWhite: 0xe8e4d8,
-  laneYellow: 0xf2c14e,
-  sidewalk: 0xb9ae9c,
-  sidewalkDark: 0xa39885,
-  curb: 0xd8d0c0,
-  grass: 0x5f9e4b,
-  grassDark: 0x4a8040,
-  tree: 0x3f7f3a,
-  treeLight: 0x5aa04a,
-  treeDark: 0x2c5e2c,
-  roofs: [0x9c6b52, 0x8a8f99, 0xb08a5a, 0x7d6a8a, 0xa45a4a, 0x6f8a86, 0xc2a27a, 0x8e7b6b],
-  glass: 0x2a3550,
-  glassLight: 0x4f6a8f,
-  red: 0xd9482b,
-  yellow: 0xf2c14e,
-  blue: 0x2f6fd6,
-  white: 0xf4f1e8,
-  skin: [0xf1c7a0, 0xd9a47a, 0xb97c55, 0x8a5a3c, 0xf5d6bd],
-  hair: [0x2b1d16, 0x5a3a22, 0x8a6a3a, 0xc9c2b8, 0x1a1a1a, 0xa8452c],
-  shirts: [0x2f6fd6, 0xd9482b, 0x1f8a5b, 0xf2c14e, 0x7a3fb0, 0xe08a1e, 0x3a3a46, 0xe8e4d8, 0x4fa3b8, 0xc94f7c]
+  ink: 0x2a2d3e,
+  night: 0x262a3b,
+  asphalt: 0x4a4f5e,
+  asphaltDark: 0x434856,
+  asphaltLight: 0x535867,
+  laneWhite: 0xf3efe4,
+  laneYellow: 0xf6c453,
+  sidewalk: 0xd9cfbf,
+  sidewalkDark: 0xcbc0ae,
+  curb: 0xeee6d8,
+  grass: 0x7fba6a,
+  grassDark: 0x6aa85a,
+  tree: 0x4f9a5a,
+  treeLight: 0x8cc96a,
+  treeDark: 0x3d7f52,
+  roofs: [0xd9735a, 0x9fb3c8, 0xe0a86b, 0xa38bc0, 0xcf6157, 0x7fb6ad, 0xf0c98a, 0xb79c88],
+  glass: 0x3b4a66,
+  glassLight: 0x7f98b8,
+  red: 0xe8604a,
+  yellow: 0xf6c453,
+  blue: 0x4a86d8,
+  white: 0xfbf8f1,
+  skin: [0xf4c7a6, 0xe3a880, 0xc98a62, 0x9a6346, 0xf8dcc6],
+  hair: [0x2f2430, 0x6b4430, 0xa9773f, 0xe9e4dc, 0x1f2333, 0xc0553a],
+  shirts: [0x4a86d8, 0xe8604a, 0x3aa37a, 0xf6c453, 0x8f63c9, 0xf08a3c, 0x4a4f5e, 0xf3efe4, 0x5fb7c9, 0xd9628f]
 };

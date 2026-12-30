@@ -1,4 +1,5 @@
 import { ui, textStyle, titleStyle, drawPanel } from '../ui/widgets.js';
+import { tileScale, artScale } from '../art/pixelCanvas.js';
 import { lineCatalog } from '../data/lines.js';
 import { haptics } from '../core/haptics.js';
 import { sfx } from '../audio/sfx.js';
@@ -18,8 +19,8 @@ export class LoadScene extends Phaser.Scene {
     this.t = 0;
     this.done = false;
     const line = lineCatalog[0];
-    this.city = this.add.tileSprite(0, 0, 10, 48, 'sideCity').setOrigin(0, 1);
-    this.road = this.add.tileSprite(0, 0, 10, 18, 'sideRoad').setOrigin(0, 0);
+    this.city = this.add.tileSprite(0, 0, 10, 48, 'sideCity').setOrigin(0, 1).setTileScale(tileScale);
+    this.road = this.add.tileSprite(0, 0, 10, 18, 'sideRoad').setOrigin(0, 0).setTileScale(tileScale);
     this.bus = this.add.image(0, 0, `busSide_${line.id}`).setOrigin(0.5, 1);
     this.wheels = [this.add.image(0, 0, 'sideWheel0'), this.add.image(0, 0, 'sideWheel0')];
     this.spin = 0;
@@ -69,16 +70,16 @@ export class LoadScene extends Phaser.Scene {
     const z = this.z;
     // el piso corre rápido y la ciudad atrás más lento (parallax)
     const speed = 90 + pct * 0.6;
-    this.road.tilePositionX += speed * dt;
-    this.city.tilePositionX += speed * 0.25 * dt;
-    const bounce = Math.round(Math.sin(time / 90) * 0.6) * z;
+    this.road.tilePositionX += speed * dt * artScale;
+    this.city.tilePositionX += speed * 0.25 * dt * artScale;
+    const bounce = Math.sin(time / 90) * 0.5 * z;
     const by = this.groundY + 8 * z + bounce;
     this.bus.setPosition(this.busX, by);
     const halfW = 42 * z;
     this.wheels[0].setPosition(this.busX - halfW + 18 * z, this.groundY + z);
     this.wheels[1].setPosition(this.busX + halfW - 26 * z, this.groundY + z);
     this.spin += speed * dt * 0.08;
-    this.wheels.forEach((wh) => wh.setTexture(`sideWheel${Math.floor(this.spin) % 2}`));
+    this.wheels.forEach((wh) => wh.setRotation(this.spin * 1.6));
     this.phrase.setText(phrases[Math.min(phrases.length - 1, Math.floor(this.t / 0.75))]);
     this.drawBar(pct);
     if (pct >= 100 && !this.done) this.finish();
@@ -91,14 +92,14 @@ export class LoadScene extends Phaser.Scene {
     const y = this.barY;
     const hgt = Math.round(u * 1.3);
     g.clear();
-    drawPanel(g, { x, y, w: this.barW, h: hgt }, 0x0d0b12, 0x000000, 4);
-    // barra de LEDs de a bloques, como el cartel del colectivo
-    const cells = 24;
-    const cw = (this.barW - 8) / cells;
-    const lit = Math.floor((pct / 100) * cells + 0.0001);
-    for (let i = 0; i < cells; i++) {
-      g.fillStyle(i < lit ? ui.amber : 0x2a2433, i < lit ? 1 : 0.9);
-      g.fillRect(Math.round(x + 4 + i * cw + 1), y + 4, Math.max(1, Math.round(cw - 2)), hgt - 8);
+    drawPanel(g, { x, y, w: this.barW, h: hgt }, 0x1d2030, 0x000000, 4);
+    // barra redondeada que se llena
+    g.fillStyle(0x3f4562, 1);
+    g.fillRoundedRect(x + 5, y + 5, this.barW - 10, hgt - 10, (hgt - 10) / 2);
+    const fillW = (this.barW - 10) * Math.min(1, pct / 100);
+    if (fillW > hgt - 10) {
+      g.fillStyle(ui.amber, 1);
+      g.fillRoundedRect(x + 5, y + 5, fillW, hgt - 10, (hgt - 10) / 2);
     }
     this.percent.setText(`${Math.floor(pct)} %`).setColor(pct >= 100 ? ui.goodText : ui.amberText);
   }

@@ -1,15 +1,13 @@
-import { makeTexture, shade, palette } from './pixelCanvas.js';
+import { makeTexture, shade } from './pixelCanvas.js';
 
-// Mapa del recorrido en pixel art, dibujado desde las coordenadas reales: río, General Paz,
+// Mapa del recorrido en flat, dibujado desde las coordenadas reales: río, General Paz,
 // Panamericana y rutas como referencia, y encima el trazado de la línea con sus paradas.
-// Todo a píxel entero, sin suavizado. Las referencias son trazos aproximados.
+// Trazos redondeados y colores planos. Las referencias son trazos aproximados.
 
-const land = 0x2a2638;
-const landDot = 0x332f44;
-const water = 0x1e3a5f;
-const waterLight = 0x2f5585;
-const road = 0x5a5470;
-const roadLight = 0x726b8c;
+const land = 0x323750;
+const water = 0x3f6fa8;
+const waterLight = 0x5a88c0;
+const road = 0x5a6182;
 
 // Costa del Río de la Plata y del Delta, de sur a norte (lat, lng). El agua queda al este.
 const coast = [
@@ -48,69 +46,59 @@ export function routeProjection(route, w, h, pad = 7) {
   const scale = Math.min((w - pad * 2) / spanX, (h - pad * 2) / spanY);
   const ox = (minX + maxX) / 2 - w / 2 / scale;
   const oy = (minY + maxY) / 2 - h / 2 / scale;
-  return (lat, lng) => ({ x: Math.round((lng * k - ox) * scale), y: Math.round((-lat - oy) * scale) });
+  return (lat, lng) => ({ x: (lng * k - ox) * scale, y: (-lat - oy) * scale });
 }
 
 export function makeRouteMapTexture(scene, key, route, w, h, livery) {
   const project = routeProjection(route, w, h);
   makeTexture(scene, key, w, h, (p) => {
     p.rect(land, 0, 0, w, h);
-    for (let y = 2; y < h; y += 4) for (let x = (y % 8 === 2 ? 1 : 3); x < w; x += 4) p.dot(landDot, x, y);
     drawWater(p, project, w, h);
-    references.forEach((r) => drawPolyline(p, r.pts.map(([lat, lng]) => project(lat, lng)), r.width, r.width > 1 ? road : shade(road, -10), r.width > 1 ? roadLight : null));
+    references.forEach((r) => drawPolyline(p, r.pts.map(([lat, lng]) => project(lat, lng)), r.width * 1.1, r.width > 1 ? road : shade(road, -8)));
     const line = (route.linePoints || route.stops).map((s) => project(s.lat, s.lng));
-    drawPolyline(p, line, 4, palette.ink, null);
-    drawPolyline(p, line, 2, livery.stripe, null);
+    drawPolyline(p, line, 4, 0xfbf8f1);
+    drawPolyline(p, line, 2.4, livery.stripe);
     route.stops.forEach((s, i) => {
       const { x, y } = project(s.lat, s.lng);
       const terminal = i === 0 || i === route.stops.length - 1;
-      const r = terminal ? 2 : 1;
-      p.rect(palette.ink, x - r - 1, y - r - 1, r * 2 + 3, r * 2 + 3);
-      p.rect(terminal ? livery.body : 0xf4f1e8, x - r, y - r, r * 2 + 1, r * 2 + 1);
+      if (terminal) {
+        p.circle(0xfbf8f1, x, y, 3.4);
+        p.circle(livery.body, x, y, 2.4);
+      } else {
+        p.circle(livery.stripe, x, y, 2);
+        p.circle(0xfbf8f1, x, y, 1.2);
+      }
     });
   });
   return project;
 }
 
-// Agua: escaneo por filas del polígono que forma la costa con el borde este de la textura.
+// Agua: el polígono que forma la costa con el borde este de la textura, con algunas olas.
 function drawWater(p, project, w, h) {
   const poly = coast.map(([lat, lng]) => project(lat, lng));
   poly.push({ x: w + 400, y: poly[poly.length - 1].y - 400 }, { x: w + 400, y: poly[0].y + 400 });
-  for (let y = 0; y < h; y++) {
-    const xs = [];
-    for (let i = 0; i < poly.length; i++) {
-      const a = poly[i];
-      const b = poly[(i + 1) % poly.length];
-      if ((a.y <= y && b.y > y) || (b.y <= y && a.y > y)) xs.push(a.x + ((y - a.y) / (b.y - a.y)) * (b.x - a.x));
-    }
-    xs.sort((m, n) => m - n);
-    for (let i = 0; i + 1 < xs.length; i += 2) {
-      const x0 = Math.max(0, Math.round(xs[i]));
-      const x1 = Math.min(w, Math.round(xs[i + 1]));
-      if (x1 > x0) p.rect(water, x0, y, x1 - x0, 1);
-      if (x1 > x0 && y % 6 === 3) p.rect(waterLight, x0 + 3 + ((y * 7) % 9), y, 2, 1);
-    }
+  p.poly(water, poly.flatMap((q) => [q.x, q.y]));
+  const ctx = p.ctx;
+  ctx.save();
+  ctx.beginPath();
+  poly.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
+  ctx.closePath();
+  ctx.clip();
+  for (let y = 4; y < h; y += 7) {
+    for (let x = (y * 5) % 11; x < w; x += 16) p.round(waterLight, x, y, 5, 1, 0.5);
   }
+  ctx.restore();
 }
 
-// Línea gruesa a píxel entero (Bresenham con un cuadrado de pincel).
-function drawPolyline(p, pts, width, color, highlight) {
-  for (let i = 0; i + 1 < pts.length; i++) {
-    let { x: x0, y: y0 } = pts[i];
-    const { x: x1, y: y1 } = pts[i + 1];
-    const dx = Math.abs(x1 - x0);
-    const dy = -Math.abs(y1 - y0);
-    const sx = x0 < x1 ? 1 : -1;
-    const sy = y0 < y1 ? 1 : -1;
-    let err = dx + dy;
-    const off = Math.floor(width / 2);
-    for (;;) {
-      p.rect(color, x0 - off, y0 - off, width, width);
-      if (highlight) p.dot(highlight, x0 - off, y0 - off);
-      if (x0 === x1 && y0 === y1) break;
-      const e2 = 2 * err;
-      if (e2 >= dy) { err += dy; x0 += sx; }
-      if (e2 <= dx) { err += dx; y0 += sy; }
-    }
-  }
+// Línea redondeada que une los puntos.
+function drawPolyline(p, pts, width, color) {
+  if (pts.length < 2) return;
+  const ctx = p.ctx;
+  ctx.strokeStyle = '#' + color.toString(16).padStart(6, '0');
+  ctx.lineWidth = width;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  pts.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
+  ctx.stroke();
 }

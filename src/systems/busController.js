@@ -17,7 +17,7 @@ export class BusController {
     this.halfW = cfg.width / 2;
     this.halfL = cfg.length / 2;
 
-    this.shadow = scene.add.rectangle(x + 2, y + 3, cfg.width, cfg.length, 0x000000, 0.3).setDepth(4);
+    this.shadow = scene.add.rectangle(x + 2, y + 3, cfg.width, cfg.length, 0x10121c, 0.25).setDepth(4);
     this.sprite = scene.add.image(x, y, 'bus').setDepth(5);
     this.doors = scene.add.image(x + this.halfW + 1, y, 'busDoors').setDepth(5).setVisible(false);
     this.brakeGlow = scene.add.image(x, y + this.halfL - 2, 'brakeGlow').setDepth(6).setVisible(false);

@@ -71,9 +71,9 @@ export class TrafficSystem {
         const s = world.path.sAt(y);
         if (world.isNearCrossing(y, 40) || world.path.nearCorner(s, 40) || !world.zoneAt(y).parked) continue;
         const key = rng.pick(keys);
-        const tex = this.scene.textures.get(key).getSourceImage();
+        const tex = this.scene.textures.getFrame(key);
         const sprite = this.scene.add.image(cfg.x, y, key).setDepth(4);
-        this.parked.push({ x: cfg.x, y, w: tex.width, h: tex.height, speed: 0, parked: true, sprite });
+        this.parked.push({ x: cfg.x, y, w: tex.realWidth, h: tex.realHeight, speed: 0, parked: true, sprite });
       }
     }
   }
@@ -101,10 +101,10 @@ export class TrafficSystem {
     let speed = this.rng.range(tuning.traffic.speedMin, tuning.traffic.speedMax) * (key === 'moto' ? 1.25 : 1);
     if (behind) speed = Math.max(speed, 175);
     const sprite = this.scene.add.image(lane, y, key).setDepth(5);
-    const tex = this.scene.textures.get(key).getSourceImage();
+    const tex = this.scene.textures.getFrame(key);
     this.cars.push({
       x: lane, y, lane: laneIndex, targetX: lane, speed, cruise: speed, key, sprite,
-      w: tex.width, h: tex.height, behavior, used: false, stunned: 0, brakeTimer: 0, zig: this.rng.range(0, 6), honked: 0
+      w: tex.realWidth, h: tex.realHeight, behavior, used: false, stunned: 0, brakeTimer: 0, zig: this.rng.range(0, 6), honked: 0
     });
   }
 
@@ -126,6 +126,14 @@ export class TrafficSystem {
     const path = this.world.path;
     const sCar = path.sAt(car.y);
     if (path.curvatureAt(sCar) !== 0 || path.curvatureAt(sCar + 90) !== 0) desired = Math.min(desired, tuning.corners.safeSpeed - 10);
+    // semáforo en rojo adelante: frena antes de la línea
+    const lineY = this.world.lights ? this.world.lights.stopLineAhead(car.y - car.h / 2) : null;
+    if (lineY !== null) {
+      const gap = car.y - car.h / 2 - lineY;
+      const stopDist = (car.speed * car.speed) / (2 * 220) + 4;
+      if (gap < 5) desired = 0;
+      else if (gap < stopDist + 26) desired = Math.min(desired, Math.max(0, (gap - 4) * 2.2));
+    }
     // Mal conductor: se mete adelante del colectivo.
     const dyBus = bus.y - car.y;
     const cutTo = Phaser.Math.Clamp(bus.x > car.x ? car.x + 32 : car.x - 32, lanes[0], lanes[2]);

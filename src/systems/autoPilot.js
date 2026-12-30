@@ -83,7 +83,7 @@ export class AutoPilot {
 
   handlePeople() {
     const s = this.scene.state;
-    this.thinkTimer -= 1 / 60;
+    this.thinkTimer -= this.scene.stepDt || 1 / 60;
     if (this.thinkTimer > 0) return;
     this.thinkTimer = 0.6;
     const req = s.fareRequest;
