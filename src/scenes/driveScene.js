@@ -54,7 +54,11 @@ export class DriveScene extends Phaser.Scene {
     this.state = createRunState(route, this.carry);
     this.registry.set('run', this.state);
     const line = lineCatalog.find((l) => l.id === route.lineId);
-    makeBusTexture(this, 'bus', line.livery);
+    // líneas con más de una empresa: cada partida sale con uno de sus colectivos (la vuelta repite el de la ida)
+    const lv = (this.carry && this.carry.livery) || (line.altLiveries && this.rng.chance(0.5) ? this.rng.pick(line.altLiveries) : line.livery);
+    this.state.livery = lv;
+    route.livery = lv;
+    makeBusTexture(this, 'bus', lv);
     makeCityTextures(this, createRng(1234));
     makeZoneTextures(this, createRng(4321));
 
