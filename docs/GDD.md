@@ -363,5 +363,5 @@ Pedido de Hector (30/12/2026): "un sistema de clima, día, noche, lluvia, sol, q
 - **Cielo:** sol, nublado o lluvia. La lluvia puede empezar o parar a mitad del recorrido, con aviso.
 - **Manejo con lluvia:** el freno rinde un 28 % menos y el volante un 15 % menos; los autos van más despacio. La guía de frenado y el manejo automático ya cuentan el piso mojado.
 - **Ánimo:** con lluvia sube un 30 % más de gente y 3 de cada 10 suben de mal humor; la paciencia del chofer vuelve más lento. Con sol de día la paciencia vuelve un 30 % más rápido y 2 de cada 10 suben contentos.
-- **Noche:** menos gente y menos tránsito, más borrachos. La calle se oscurece y se ve con los faros del colectivo y de los autos y con los faroles de la vereda.
+- **Noche:** menos gente y menos tránsito, más borrachos. La calle se oscurece y se ve con los faros del colectivo y de los autos y con los faroles de la vereda. Como manda el reglamento, todos llevan las luces traseras rojas prendidas, y al frenar se intensifican (pedido de Hector). Los autos estacionados van apagados.
 - **Pantalla:** el clima se ve en una pastilla debajo del estrés. `?clima=sol|nublado|lluvia|atardecer|noche|noche-lluvia` elige uno para probar.
