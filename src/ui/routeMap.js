@@ -15,6 +15,7 @@ export class RouteMap {
 
   layout(layout) {
     const u = layout.unit;
+    this.portrait = layout.portrait;
     if (layout.portrait) {
       const size = Math.min(layout.road.w * 0.3, u * 7);
       this.rect = { x: layout.road.x + layout.road.w - size - u * 0.4, y: layout.road.y + u * 2.2, w: size, h: size * 1.1 };
@@ -48,7 +49,8 @@ export class RouteMap {
   }
 
   update(state, hidden) {
-    const visible = !hidden;
+    // en vertical el recorrido ya se ve en la tira de paradas de arriba: el mapa sobra
+    const visible = !hidden && !this.portrait;
     this.g.setVisible(visible);
     this.label.setVisible(visible);
     this.north.setVisible(visible);

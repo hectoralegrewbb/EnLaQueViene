@@ -63,7 +63,7 @@ export class StopSystem {
     const cfg = tuning.bus;
     // Se puede parar un poco antes o después: lo que cuenta es no pasarse de largo.
     const inRange = Math.abs(dy) < cfg.dockWindow;
-    s.docked = inRange && bus.speed < cfg.dockSpeed;
+    s.docked = inRange && Math.abs(bus.speed) < cfg.dockSpeed;
     s.nearStop = Math.abs(dy) < 260 && dy > -cfg.dockWindow;
     s.stopHint = inRange && !s.docked ? (bus.x < cfg.dockMinX ? 'arrimate' : 'frena') : null;
     s.nextStopNeeded = this.needsStop(index);
@@ -119,7 +119,7 @@ export class StopSystem {
     const offBy = Math.abs(bus.y - this.world.stopYs[index]);
     const offMark = offBy > cfg.dockRange;
     if (!farFromCurb && !offMark) {
-      if (offBy <= cfg.perfectRange && bus.sinceHardBrake > 2.5) this.perfectStop();
+      if (offBy <= cfg.perfectRange && bus.sinceHardBrake > 2.5 && !s.autoDrive) this.perfectStop();
       else s.perfectStreak = 0;
       return;
     }
@@ -153,7 +153,7 @@ export class StopSystem {
     const v = this.visit;
     const s = this.state;
     const cfg = tuning.bus;
-    const left = bus.speed > cfg.dockSpeed + 6 || Math.abs(bus.y - v.dockY) > 24;
+    const left = Math.abs(bus.speed) > cfg.dockSpeed + 6 || Math.abs(bus.y - v.dockY) > 24;
     if (left && !v.isTerminal) {
       this.depart(bus);
       return;

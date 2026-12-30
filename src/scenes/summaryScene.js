@@ -1,3 +1,4 @@
+import { tuning } from '../data/tuning.js';
 import { loadSave, writeSave, levelFromXp, rankName } from '../core/saveData.js';
 import { formatTime } from '../ui/hud.js';
 import { ui, textStyle, titleStyle, drawPanel, TouchButton } from '../ui/widgets.js';
@@ -20,7 +21,10 @@ export class SummaryScene extends Phaser.Scene {
     const s = this.run;
     const st = s.stats;
     this.stars = this.burnout ? 0 : this.computeStars(s);
-    const xpGain = this.burnout ? 40 : 120 + this.stars * 60 + st.cleanInspections * 40;
+    const baseXp = this.burnout ? 40 : 120 + this.stars * 60 + st.cleanInspections * 40;
+    // el manejo automático rinde menos experiencia, en proporción al tiempo que estuvo prendido
+    const autoShare = Math.min(1, (st.autoSeconds || 0) / Math.max(1, s.elapsed));
+    const xpGain = Math.round(baseXp * (1 - autoShare * tuning.autoDrive.xpPenalty));
     const save = loadSave();
     const before = levelFromXp(save.xp);
     save.xp += xpGain;
@@ -41,6 +45,7 @@ export class SummaryScene extends Phaser.Scene {
       ['Paradas salteadas', st.skippedStops],
       ['Llegada a la terminal', s.lateSeconds > 0 ? `${s.lateSeconds} s tarde (-${formatMoney(st.lateFines)})` : 'en horario'],
       ['Choques', st.collisions],
+      ['Manejo automático', `${Math.round(autoShare * 100)} % del tiempo`],
       ['Paradas perfectas', `${st.perfectStops || 0} (racha ${st.bestStreak || 0})`],
       ['Mal estacionado', st.badParking || 0],
       ['Peleas con pasajeros', st.fights || 0],

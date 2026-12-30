@@ -49,6 +49,12 @@ function noise({ dur = 0.2, vol = 0.2, delay = 0, high = false }) {
   src.start(t);
 }
 
+// Para la música y la radio: comparten el mismo contexto de audio y el volumen general.
+export function audioOut() {
+  if (!ensure()) return null;
+  return { ctx, master, muted };
+}
+
 export const sfx = {
   unlock() {
     if (!ensure()) return;
@@ -136,6 +142,9 @@ export const sfx = {
     tone({ freq: 523, type: 'triangle', dur: 0.15, vol: 0.1 });
     tone({ freq: 659, type: 'triangle', dur: 0.15, vol: 0.1, delay: 0.12 });
     tone({ freq: 784, type: 'triangle', dur: 0.25, vol: 0.1, delay: 0.24 });
+  },
+  reverse() {
+    tone({ freq: 1500, type: 'square', dur: 0.14, vol: 0.06 });
   },
   heartbeat() {
     tone({ freq: 70, type: 'sine', dur: 0.1, vol: 0.25 });

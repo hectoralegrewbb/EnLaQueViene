@@ -5,6 +5,7 @@ import { haptics } from '../core/haptics.js';
 import { sfx } from '../audio/sfx.js';
 import { ui, textStyle, titleStyle, drawPanel, TouchButton } from '../ui/widgets.js';
 import { MenuBackdrop } from '../ui/menuBackdrop.js';
+import { radio } from '../audio/radio.js';
 
 // Menú de inicio: cartel con el nombre y tres botones. Nada más.
 export class TitleScene extends Phaser.Scene {
@@ -17,6 +18,7 @@ export class TitleScene extends Phaser.Scene {
     sfx.setMuted(!save.sound);
     haptics.enabled = save.haptics;
     makeCityTextures(this, createRng(1234));
+    radio.off();
     this.backdrop = new MenuBackdrop(this);
     this.g = this.add.graphics().setDepth(3);
     this.title = this.add.text(0, 0, 'EN LA QUE VIENE', titleStyle(32)).setOrigin(0.5).setDepth(4);

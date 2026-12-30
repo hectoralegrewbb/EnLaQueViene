@@ -1,8 +1,8 @@
-# En La Que Viene · Documento de diseño (v0.5)
+# En La Que Viene · Documento de diseño (v0.6)
 
 Juego de manejo, gestión y algo de RPG. Sos chofer de colectivo en Buenos Aires y sacás el colectivo de la base y completás el recorrido de ida y vuelta sin perder la paciencia: frenar en todas las paradas, cobrar bien, no olvidarte de nadie, esquivar a los que manejan mal y bancarte a los pasajeros difíciles.
 
-Estado: prototipo jugable del primer recorrido (Línea 60, Constitución ↔ Puente Saavedra) en la rama `prototipo-recorrido-1`, publicado para pruebas desde `gh-pages`. v0.2 (29/12/2026) incorpora las decisiones de Hector: paradas opcionales contra reloj, cobro con SUBE, recorrido y precio reales, 520 de Pilar. v0.3 (29/12/2026, después de probarlo): giros reales en las esquinas con la cámara girando en 2.5D, tránsito alrededor todo el tiempo y estrés que baja solo si no pasa nada. v0.4 (29/12/2026): manejo más fluido, autos que no se enciman, salida desde la base sin pasajeros, sin paciencia no se pierde (te peleás) y estacionar mal se cobra. v0.5 (29/12/2026, pedido de Hector: "volvamos atrás, con el colectivo yendo hacia delante, mejoremos los controles y el gameplay" y "saca el doblar"): avenida derecha sin esquinas, volante táctil analógico, asistencia de carril, guía de frenado, paradas perfectas con racha y seguir de largo sin castigo si la parada está vacía. Se dejó de lado el mapa estilo Google Maps. Lo marcado con **[validar]** sigue abierto.
+Estado: prototipo jugable del primer recorrido (Línea 60, Constitución ↔ Puente Saavedra) en la rama `prototipo-recorrido-1`, publicado para pruebas desde `gh-pages`. v0.2 (29/12/2026) incorpora las decisiones de Hector: paradas opcionales contra reloj, cobro con SUBE, recorrido y precio reales, 520 de Pilar. v0.3 (29/12/2026, después de probarlo): giros reales en las esquinas con la cámara girando en 2.5D, tránsito alrededor todo el tiempo y estrés que baja solo si no pasa nada. v0.4 (29/12/2026): manejo más fluido, autos que no se enciman, salida desde la base sin pasajeros, sin paciencia no se pierde (te peleás) y estacionar mal se cobra. v0.5 (29/12/2026, pedido de Hector: "volvamos atrás, con el colectivo yendo hacia delante, mejoremos los controles y el gameplay" y "saca el doblar"): avenida derecha sin esquinas, volante táctil analógico, asistencia de carril, guía de frenado, paradas perfectas con racha y seguir de largo sin castigo si la parada está vacía. Se dejó de lado el mapa estilo Google Maps. v0.6 (30/12/2026, pedido de Hector por partes): pantalla de carga, menú limpio, selector de líneas en carrusel con el colectivo en pseudo 3D, juego menos cargado, manejo automático, autos estacionados, marcha atrás, música chiptune y radio con noticias (sección 17). Lo marcado con **[validar]** sigue abierto.
 
 ---
 
@@ -232,6 +232,9 @@ Propuesta para después **[validar]**:
 |---|---|---|
 | Acelerar / frenar | Pedales a la derecha | ↑ / ↓ o W / S |
 | Doblar | Volante a la izquierda (arrastrar) | ← / → o A / D |
+| Marcha atrás | Parado, mantener FRENO (dice ATRÁS) | Parado, mantener ↓ |
+| Manejo automático | Botón AUTO | T |
+| Radio | Botón RADIO | R |
 | Marcar sección | Botones de sección (0-3 km … 12-27 km) | Teclas 1-4 |
 | Hablar con un pasajero | Tocar su cara | Clic en su cara |
 | Bocina / Mate | Botones del medio | Espacio / M |
@@ -274,3 +277,19 @@ Abiertas:
 - **Tarifa social y boleto estudiantil** como tipos de pasajero.
 - **Tono de los pasajeros difíciles:** humor con cariño; el depresivo como personaje para ayudar, no para reírse.
 
+
+
+## 17. Menús, radio y música (v0.6)
+
+Pedido de Hector (30/12/2026), por partes.
+
+- **Pantalla de carga:** colectivo de la 60 de costado, con ruedas que giran, sobre una calle y una ciudad que pasan (parallax). La barra de LEDs llega rápido al 90 % (0,6 s) y el último 10 % tarda 2 s, con frases cortas ("Cargando la SUBE..."). Al llegar: "¡Listo! Arriba." y pasa al menú.
+- **Menú:** cartel LED con el nombre y tres botones: Jugar, Opciones (sonido y vibración) y FAQ (preguntas cortas). Sin cuadros de diálogo.
+- **Selector de línea:** carrusel. El colectivo elegido gira en pseudo 3D sobre una plataforma con foco (capas apiladas, "sprite stacking", dibujadas a 1x y agrandadas para que el pixel art quede nítido). Los de las otras líneas esperan a los costados, más chicos. Flechas, teclado o deslizar. Abajo: cartel con el número, terminales y una frase con humor ácido por línea (por ejemplo la 365: "Pasa una vez al año, como dice su número."). Las no jugables dicen PRONTO.
+- **Juego menos cargado:** en vertical no está el mapa chico (la tira de paradas ya muestra el recorrido); el estrés chico aparece solo como número al lado de la barra y con motivo solo desde 6 puntos; máximo dos avisos a la vez y más cortos; el nombre de la parada ya no sale como aviso (está en el cartel).
+- **Manejo automático (AUTO / T):** el colectivo maneja solo, frena en las paradas que hace falta y sigue de largo en las vacías. El jugador cobra y atiende a los pasajeros. Mientras está prendido, todo lo que calma rinde la mitad, no hay paradas perfectas y la experiencia baja hasta 40 % según el tiempo que estuvo prendido (el resumen muestra el porcentaje).
+- **Autos estacionados:** en la mano derecha, entre parada y parada (75 % de los tramos, de 2 a 4 autos), nunca en la parada ni en los cruces. Hay que cambiar de carril para pasarlos; chocarlos es choque. El tránsito también los esquiva. La cámara muestra un poco más de calle adelante cuanto más rápido vas.
+- **Marcha atrás:** parado, mantener el freno 0,45 s: el colectivo retrocede hasta ~11 km/h, con pitido y luces. Sirve si te pasaste un poco de la parada. No funciona con las puertas abiertas.
+- **Música:** motor chiptune de Iluminary (chipSong + chipPlayer). Tres temas originales: cumbia (96 bpm, güiro y bajo), cuarteto (124 bpm, "tunga-tunga" de piano) y rock (144 bpm, guitarras saturadas).
+- **Radio (RADIO / R):** apagada > FM Bondi 98.1 (cumbia) > Radio Fernet 102.3 (cuarteto) > Rock del Puente 95.5 (rock). Se prende sola la primera vez que salís a la calle. Con la radio prendida, cada 32 a 50 s el locutor tira una noticia o frase al azar, sin repetir en la partida: aumentos y calor estresan y enojan al pasaje, cortes y paros traen más tránsito o más gente en las paradas por 40 s, y las buenas (ganó la Selección, fin de semana largo) calman a todos.
+- **Horario:** 20 s por parada + 20 s (3:40 la ida, 4:00 la vuelta), por los estacionados y las noticias de tránsito.

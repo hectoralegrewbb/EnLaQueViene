@@ -17,7 +17,10 @@ export const tuning = {
     width: 26,
     length: 66,
     maxSpeed: 240,
-    reverseSpeed: 0,
+    // marcha atrás: mantener el freno parado
+    reverseSpeed: 45,
+    reverseAccel: 60,
+    reverseDelay: 0.45,
     accel: 78,
     brake: 230,
     drag: 16,
@@ -122,6 +125,19 @@ export const tuning = {
     secondsPerTurn: 3,
     announceAhead: 520
   },
+  // Manejo automático: maneja solo, pero lo que calma y la experiencia rinden menos.
+  autoDrive: {
+    reliefFactor: 0.5,
+    xpPenalty: 0.4
+  },
+  // Autos estacionados en la mano derecha entre paradas: obligan a cambiar de carril.
+  parked: {
+    chance: 0.75,
+    groupMin: 2,
+    groupMax: 4,
+    gap: 36,
+    x: 150
+  },
   traffic: {
     spawnAhead: 760,
     despawnBehind: 420,
@@ -135,7 +151,7 @@ export const tuning = {
     secondsPerStop: 26,
     secondsPerBoarding: 2.2,
     // Horario de llegada a la terminal: segundos por parada más un margen.
-    deadlinePerStop: 18,
+    deadlinePerStop: 20,
     deadlineBase: 20,
     lateFinePer10s: 500
   }

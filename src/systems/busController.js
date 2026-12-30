@@ -39,7 +39,14 @@ export class BusController {
     this.brakeHeld = input.brake ? (this.brakeHeld || 0) + dt : 0;
     const brakePower = Math.min(1, 0.4 + this.brakeHeld * 1.1);
     const top = (this.speedCap || cfg.maxSpeed) * (1 + stressRatio * 0.08);
-    if (input.brake) {
+    // Marcha atrás: parado, si mantenés el freno un momento, el colectivo retrocede despacio.
+    this.stillTime = this.speed <= 0.5 && input.brake ? (this.stillTime || 0) + dt : 0;
+    this.reversing = this.speed < -0.5 || (input.brake && this.canReverse !== false && this.stillTime > cfg.reverseDelay);
+    if (this.speed < 0 || this.reversing) {
+      if (input.gas) this.speed = Math.min(0, this.speed + cfg.brake * dt);
+      else if (input.brake) this.speed = Math.max(-cfg.reverseSpeed, this.speed - cfg.reverseAccel * dt);
+      else this.speed = Math.min(0, this.speed + cfg.drag * 3 * dt);
+    } else if (input.brake) {
       this.speed = Math.max(0, this.speed - cfg.brake * brakePower * dt);
     } else {
       const push = cfg.accel * this.throttleLevel * Math.max(0, 1 - this.speed / (top * 1.25)) * 1.6;
@@ -55,7 +62,7 @@ export class BusController {
     const steerInput = analog !== 0 ? Phaser.Math.Clamp(analog, -1, 1) : digital;
     const steerSpeed = steerInput === 0 ? 5 : analog !== 0 ? 9 : 3.4;
     this.wheel = approach(this.wheel || 0, steerInput, dt * steerSpeed);
-    const grip = Math.min(1, 0.12 + this.speed / 140);
+    const grip = Math.min(1, 0.12 + Math.abs(this.speed) / 140);
     let target = this.wheel * cfg.steerRate * grip;
     // Asistencia de carril: con el volante suelto, el colectivo se acomoda solo al carril más cercano.
     if (this.assistX != null && Math.abs(this.wheel) < 0.08 && this.speed > 12) {
@@ -87,7 +94,7 @@ export class BusController {
 
     this.y -= this.speed * dt;
     // el colectivo apunta hacia donde va: ángulo según el desplazamiento lateral y la velocidad
-    const heading = Math.atan2(this.lateral, Math.max(60, this.speed)) * 0.9;
+    const heading = Math.atan2(this.lateral, Math.max(60, Math.abs(this.speed))) * 0.9 * Math.sign(this.speed || 1);
     this.tilt = Phaser.Math.Linear(this.tilt, heading, Math.min(1, dt * 7));
     this.bump = Math.max(0, this.bump - dt * 3);
     this.blinkTimer += dt;
@@ -100,6 +107,7 @@ export class BusController {
   stoppingDistance() {
     const cfg = tuning.bus;
     const step = 1 / 60;
+    if (this.speed <= 0) return 0;
     let v = this.speed;
     let held = this.braking ? this.brakeHeld || 0 : 0;
     let d = 0;
@@ -122,7 +130,8 @@ export class BusController {
     at(this.sprite, 0, 0);
     at(this.shadow, 2, 3);
     at(this.doors, this.halfW + 1, 0);
-    at(this.brakeGlow, 0, this.halfL - 2).setVisible(this.braking && this.speed > 1);
+    at(this.brakeGlow, 0, this.halfL - 2).setVisible((this.braking && this.speed > 1) || this.speed < -0.5);
+    if (this.speed < -0.5) this.brakeGlow.setTint(0xfff3b0); else this.brakeGlow.clearTint();
     const blinkOn = Math.floor(this.blinkTimer * 3) % 2 === 0;
     const signal = this.turnSignal || 0;
     at(this.blinkerL, -this.halfW + 1, -this.halfL + 3).setVisible((steerInput < -0.3 || signal < 0) && blinkOn);

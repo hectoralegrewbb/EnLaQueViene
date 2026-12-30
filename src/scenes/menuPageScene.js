@@ -10,6 +10,9 @@ const faq = [
   ['¿Cómo cobro?', 'El pasajero dice adónde va. Marcás la sección según los kilómetros y apoya la SUBE.'],
   ['¿Y si me quedo sin paciencia?', 'No perdés, pero te peleás con cualquiera. Un mate con el colectivo parado ayuda.'],
   ['¿Cómo manejo en el celular?', 'Volante a la izquierda: apoyá el dedo y corrélo. Pedales a la derecha.'],
+  ['¿Y si me paso de la parada?', 'Con el colectivo parado, mantené el freno: pone marcha atrás.'],
+  ['¿Para qué sirve AUTO?', 'Maneja solo y vos atendés a los pasajeros. La calma y la experiencia rinden menos.'],
+  ['¿Y la radio?', 'Cambia entre cumbia, cuarteto y rock. El locutor tira noticias que cambian el humor de todos.'],
   ['¿Las paradas son de verdad?', 'Sí. Recorridos, lugares y precios de la SUBE son reales. Las distancias están achicadas.']
 ];
 

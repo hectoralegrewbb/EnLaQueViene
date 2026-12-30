@@ -4,9 +4,11 @@ import { correctSectionIndex } from './fareSystem.js';
 
 // Piloto automático para pruebas (?auto). Maneja, para en cada parada y cobra bien.
 export class AutoPilot {
-  constructor(scene) {
+  // handlePeople: false para el manejo automático del jugador (los pasajeros los atiende él).
+  constructor(scene, { handlePeople = true } = {}) {
     this.scene = scene;
     this.thinkTimer = 0;
+    this.people = handlePeople;
   }
 
   input() {
@@ -14,12 +16,12 @@ export class AutoPilot {
     const s = sc.state;
     const bus = sc.bus;
     const out = { gas: false, brake: false, left: false, right: false };
-    this.handlePeople();
+    if (this.people) this.handlePeople();
     if (s.phase === 'base') return this.leaveBase(bus, out);
     const nextIndex = s.nextStopIndex;
     const stopY = nextIndex < sc.world.stopYs.length ? sc.world.stopYs[nextIndex] : null;
     let targetX = tuning.world.laneCenters[2] - 4;
-    const blocker = this.carAhead(bus.x, 150);
+    const blocker = this.carAhead(bus.x, 150 + Math.max(0, bus.speed));
     if (blocker && (stopY === null || bus.y - stopY > 260)) targetX = tuning.world.laneCenters[1];
     // no cambia de carril si hay un auto al lado en el carril de destino: se queda en el suyo
     const hereLane = sc.nearestLane(bus.x);
@@ -38,9 +40,11 @@ export class AutoPilot {
     if (stopY !== null) {
       const dist = bus.y - stopY;
       // usa la misma cuenta que la guía de frenado: frena cuando la silueta llega al cartel
-      wantStop = dist > -20 && (bus.braking || dist < 400) && bus.stoppingDistance() >= dist - 3;
+      // en manejo automático sigue de largo si nadie espera ni baja
+      const needed = this.people || s.nextStopNeeded !== false;
+      wantStop = needed && dist > -20 && (bus.braking || dist < 400) && bus.stoppingDistance() >= dist - 3;
     }
-    const near = this.carAhead(bus.x, 70);
+    const near = this.carAhead(bus.x, 70 + bus.stoppingDistance());
     out.brake = wantStop || (near && near.speed < bus.speed + 10) || this.slowForCorner(bus);
     out.gas = !out.brake && bus.speed < tuning.bus.maxSpeed * 0.8;
     return out;
@@ -69,12 +73,12 @@ export class AutoPilot {
 
   laneBusy(laneX) {
     const bus = this.scene.bus;
-    return this.scene.traffic.cars.some((c) => Math.abs(c.x - laneX) < 16 && c.y - bus.y < bus.halfL * 2 + 60 && bus.y - c.y < bus.halfL * 2 + 30);
+    return this.scene.traffic.obstacles().some((c) => Math.abs(c.x - laneX) < 16 && c.y - bus.y < bus.halfL * 2 + 60 && bus.y - c.y < bus.halfL * 2 + 30);
   }
 
   carAhead(x, range) {
     const bus = this.scene.bus;
-    return this.scene.traffic.cars.find((c) => Math.abs(c.x - x) < 20 && bus.y - c.y > 20 && bus.y - c.y < range);
+    return this.scene.traffic.obstacles().find((c) => Math.abs(c.x - x) < 20 && bus.y - c.y > 20 && bus.y - c.y < range);
   }
 
   handlePeople() {

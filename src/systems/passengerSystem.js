@@ -83,7 +83,7 @@ export class PassengerSystem {
       aggressive = Math.max(aggressive, t.aggressive || 0);
     });
     const room = tuning.bus.capacity - this.state.onboard.length;
-    const count = Math.max(0, Math.min(room, Math.round(this.rng.range(1.5, 3.4) * crowd)));
+    const count = Math.max(0, Math.min(room, Math.round(this.rng.range(1.5, 3.4) * crowd * (this.state.crowdBoost || 1))));
     const queue = [];
     for (let i = 0; i < count; i++) {
       const weights = { ...passengerWeights, borracho: drunk * 20, agresivo: passengerWeights.agresivo + aggressive * 30 };

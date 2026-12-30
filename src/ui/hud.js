@@ -91,7 +91,7 @@ export class Hud {
     const isTerminal = state.nextStopIndex >= stops.length - 1;
     this.signTitle.setText(state.doorsOpen ? 'PARADA' : isTerminal ? 'TERMINAL' : 'PRÓXIMA');
     this.signText.setText((state.doorsOpen ? stops[state.stopIndex].name : next.name).toUpperCase());
-    this.streetText.setText(`${state.street || ''} · ${state.speedKmh || 0} km/h`);
+    this.streetText.setText(`${state.street || ''} · ${state.reversing ? 'R' : `${state.speedKmh || 0} km/h`}${state.autoDrive ? ' · AUTO' : ''}`);
     this.streetText.setPosition(this.sign.x + this.sign.w - u * 0.4 - this.streetText.width, this.sign.y + u * 0.2);
     this.moneyText.setText(formatMoney(state.money));
     // Horario de llegada a la terminal: cuenta regresiva, en rojo si ya estás tarde.
@@ -201,6 +201,7 @@ export class Hud {
     if (state.nearStop && !state.doorsOpen && state.brakeGuide === 'perfect') { text = 'Si frenás ahora, queda justo'; color = ui.goodText; }
     if (state.stopHint === 'frena') { text = 'Frená en la parada'; color = ui.amberText; }
     if (state.stopHint === 'arrimate') { text = 'Arrimate al cordón →'; color = ui.amberText; }
+    if (state.reversing) { text = 'Marcha atrás'; color = ui.warnText; }
     if (state.doorsOpen && !state.boardingDone) { text = 'Puertas abiertas'; color = ui.warnText; }
     if (state.doorsOpen && state.boardingDone) { text = '¡Listo! Arrancá'; color = ui.goodText; }
     this.hintText.setText(text).setColor(color).setVisible(text.length > 0);

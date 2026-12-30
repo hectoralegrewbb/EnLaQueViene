@@ -87,6 +87,8 @@ export class UiScene extends Phaser.Scene {
         : this.showBanner(`MULTA: ${r.count} SIN PAGAR`, `-${formatMoney(r.fine)}. Se bajan en la próxima.`, 0x8f3d3d, 2.8),
       mate: () => this.toast('Un mate y a seguir', 'good'),
       perfectStop: ({ streak }) => this.showBanner(streak > 1 ? `¡PARADA PERFECTA x${streak}!` : '¡PARADA PERFECTA!', streak > 2 ? 'Los pasajeros te aplauden' : 'Justo en el cartel', 0x2f7f4f, 1.6),
+      radio: ({ station }) => this.toast(station ? `${station.name} · ${station.genre}` : 'Radio apagada', 'info', true),
+      radioNews: (n) => this.showTicker(n),
       noPatience: () => this.showBanner('SIN PACIENCIA', 'Ahora saltás por cualquier cosa.', 0x8f3d3d, 3)
     };
     Object.entries(this.handlers).forEach(([e, fn]) => gameBus.on(e, fn));
@@ -112,9 +114,10 @@ export class UiScene extends Phaser.Scene {
 
   // Al llegar: nombre de la parada y, en vertical, el dato del lugar (en apaisado lo muestra la tarjeta).
   arrived(stop, isTerminal) {
-    this.toast(isTerminal ? `Terminal: ${stop.name}` : stop.name, 'info');
+    // el nombre ya está en el cartel de arriba: solo se avisa la terminal y el dato del lugar
+    if (isTerminal) this.toast(`Terminal: ${stop.name}`, 'info');
     const note = stop.places.map((p) => p.note).find(Boolean);
-    if (note && this.layout.portrait) this.time.delayedCall(1400, () => this.toast(note, 'info'));
+    if (note && this.layout.portrait) this.time.delayedCall(900, () => this.toast(note, 'info'));
   }
 
   // En vertical no hay tarjeta de próxima parada: el dato del lugar sale como aviso.
@@ -134,15 +137,23 @@ export class UiScene extends Phaser.Scene {
       backgroundColor: small ? undefined : '#0d0b12cc', padding: { x: 8, y: 4 }, align: 'center', wordWrap: { width: road.w * 0.85 }
     })).setOrigin(0.5).setDepth(45).setAlpha(0);
     if (small) t.setPosition(road.x + road.w * 0.7, road.y + road.h * 0.62);
-    t.life = small ? 1.1 : 2.4;
+    t.life = small ? 1.1 : 2.1;
     t.total = t.life;
     this.toasts.push(t);
     t.small = small;
+    return t;
   }
 
+  // Cambios chicos de estrés: solo el número al lado de la barra. Los grandes, con su motivo.
   floatStress(delta, reason) {
     const sign = delta > 0 ? '+' : '';
-    this.toast(`${reason}  ${sign}${Math.round(delta)} estrés`, delta > 0 ? 'bad' : 'good');
+    if (Math.abs(delta) >= 6) {
+      this.toast(`${reason}  ${sign}${Math.round(delta)}`, delta > 0 ? 'bad' : 'good');
+      return;
+    }
+    const r = this.hud.stressRect;
+    const t = this.toast(`${sign}${Math.round(delta)}`, delta > 0 ? 'bad' : 'good', true);
+    t.setPosition(r.x + r.w + this.layout.unit * 1.2, r.y + r.h / 2);
   }
 
   updateToasts(dt) {
@@ -161,7 +172,7 @@ export class UiScene extends Phaser.Scene {
       if (t.life <= 0) { t.destroy(); return false; }
       return true;
     });
-    while (this.toasts.filter((t) => !t.small).length > 3) {
+    while (this.toasts.filter((t) => !t.small).length > 2) {
       const oldest = this.toasts.find((t) => !t.small);
       oldest.destroy();
       this.toasts.splice(this.toasts.indexOf(oldest), 1);
@@ -184,6 +195,32 @@ export class UiScene extends Phaser.Scene {
     this.banner.setPosition(0, 0);
     this.tweens.add({ targets: this.banner, alpha: { from: 0, to: 1 }, duration: 160 });
     this.tweens.add({ targets: this.banner, alpha: 0, delay: seconds * 1000, duration: 300, onComplete: () => this.banner.setVisible(false) });
+  }
+
+  // Cartel de la radio: el locutor dice algo, aparece arriba de la calle unos segundos.
+  showTicker({ station, text, tone }) {
+    const u = this.layout.unit;
+    const road = this.layout.road;
+    if (!this.ticker) {
+      this.tickerG = this.add.graphics().setDepth(46);
+      this.tickerName = this.add.text(0, 0, '', textStyle(10, ui.amberText)).setDepth(47);
+      this.tickerText = this.add.text(0, 0, '', textStyle(12, ui.white, false, { lineSpacing: 2 })).setDepth(47);
+      this.ticker = [this.tickerG, this.tickerName, this.tickerText];
+    }
+    const w = Math.min(road.w - u, u * 24);
+    const x = road.x + (road.w - w) / 2;
+    const y = road.y + u * 2.2;
+    const colors = { good: ui.goodText, bad: ui.badText, info: ui.white };
+    this.tickerName.setText(`RADIO · ${station.name}`).setFontSize(Math.round(u * 0.6)).setPosition(x + u * 0.5, y + u * 0.35);
+    this.tickerText.setText(text).setFontSize(Math.round(u * 0.78)).setColor(colors[tone] || ui.white).setWordWrapWidth(w - u)
+      .setPosition(x + u * 0.5, y + u * 1.1);
+    const h = this.tickerText.height + u * 1.6;
+    this.tickerG.clear();
+    drawPanel(this.tickerG, { x, y, w, h }, 0x241a33, ui.ink, 4);
+    this.tweens.killTweensOf(this.ticker);
+    this.ticker.forEach((o) => o.setVisible(true).setAlpha(1));
+    this.tweens.add({ targets: this.ticker, alpha: 0, delay: 6500, duration: 400, onComplete: () => this.ticker.forEach((o) => o.setVisible(false)) });
+    haptics.pulse(6);
   }
 
   flash(color) {

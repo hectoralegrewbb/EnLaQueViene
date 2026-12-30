@@ -78,6 +78,7 @@ export class RoadWorld {
     this.placeBase(reserved);
     this.placeStops(reserved);
     const crossings = this.placeCrossings(reserved);
+    this.crossingYs = [...crossings, ...this.path.corners.map((c) => this.startY - c.s)];
     this.fillBuildings(reserved.left, 20);
     this.fillBuildings(reserved.right, tuning.world.roadRight + 44);
     this.fillBuildings(reserved.farLeft, -26);
@@ -391,6 +392,10 @@ export class RoadWorld {
       padding: { x: 3, y: 1 }
     }).setOrigin(originX, 0.5).setDepth(14).setScale(0.5).setResolution(2);
     return label;
+  }
+
+  isNearCrossing(y, margin) {
+    return (this.crossingYs || []).some((cy) => Math.abs(cy - y) < margin);
   }
 
   isQuiet(y) {
