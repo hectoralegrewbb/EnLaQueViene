@@ -32,7 +32,7 @@ export class Pedestrians {
         // de frente es culpa del chofer; si el peatón se lleva puesto el costado, solo se asusta
         const byFront = p.y < front + 16;
         if (touching && Math.abs(bus.speed) > 4) {
-          if (byFront) events.hit = p;
+          if (byFront && bus.speed > 25) events.hit = p;
           this.dodge(p, bus);
         } else if (!p.scared && !p.done && bus.speed > 60 && Math.abs(p.x - bus.x) < bus.halfW - 2 && front - p.y > 0 && front - p.y < 16) {
           events.nearMiss = p;
@@ -124,11 +124,23 @@ export class Pedestrians {
       p.pauseLeft = p.pause;
     }
     if (p.pauseLeft > 0) { p.pauseLeft -= dt; speed = 0; }
+    // mira antes de pisar el carril siguiente: si viene un auto cerca, espera en la línea
+    if (!p.dodging && speed > 0 && !this.laneClear(p)) speed = 0;
     p.x += p.dir * speed * dt;
     p.y += p.vy * dt * (speed > 0 ? 1 : 0);
     if ((p.dir > 0 && p.x > w.roadRight + 8) || (p.dir < 0 && p.x < w.roadLeft - 8)) p.done = true;
     p.step += dt * speed * 0.6;
     p.img.setPosition(p.x, p.y).setScale(1 + Math.sin(p.step) * 0.05, 1 - Math.abs(Math.sin(p.step)) * 0.06);
+  }
+
+  // ¿Puede pisar el próximo carril? Mira los autos que vienen (el colectivo lo tiene que ver el chofer).
+  laneClear(p) {
+    const lanes = tuning.world.laneCenters;
+    const nextX = p.x + p.dir * 7;
+    const lane = lanes.find((l) => Math.abs(l - nextX) < 16);
+    if (lane === undefined || Math.abs(lane - p.x) < 15) return true;
+    const cars = this.scene.traffic ? this.scene.traffic.cars : [];
+    return !cars.some((c) => c.speed > 15 && Math.abs(c.x - lane) < 14 && c.y > p.y - 6 && (c.y - p.y - c.h / 2) / Math.max(20, c.speed) < 1.4);
   }
 
   // Se asusta y vuelve corriendo a la vereda más cercana.
@@ -198,7 +210,8 @@ export class Pedestrians {
 
   checkRed(dt, bus, front, events) {
     for (const l of this.life.lights) {
-      const lineY = l.y + 27;
+      // se cuenta cuando la trompa ya entró a la senda, no por pasarse un poquito de la línea
+      const lineY = l.y + 14;
       l.redFor = l.state === 'r' ? (l.redFor || 0) + dt : 0;
       if (l.state === 'r' && l.redFor <= dt) l.canStop = front - lineY > bus.stoppingDistance() + 6;
       const was = l.busBefore;

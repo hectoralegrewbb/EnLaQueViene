@@ -1,3 +1,4 @@
+import { missionReward, careerGoals } from '../data/missions.js';
 import { tuning } from '../data/tuning.js';
 import { loadSave, writeSave, levelFromXp, rankName } from '../core/saveData.js';
 import { formatTime } from '../ui/hud.js';
@@ -24,8 +25,12 @@ export class SummaryScene extends Phaser.Scene {
     const baseXp = this.burnout ? 40 : 120 + this.stars * 60 + st.cleanInspections * 40;
     // el manejo automático rinde menos experiencia, en proporción al tiempo que estuvo prendido
     const autoShare = Math.min(1, (st.autoSeconds || 0) / Math.max(1, s.elapsed));
-    const xpGain = Math.round(baseXp * (1 - autoShare * tuning.autoDrive.xpPenalty));
+    this.goalLine = '';
+    const missions = s.missions || [];
+    const missionsDone = this.burnout ? 0 : missions.filter((m) => m.done).length;
     const save = loadSave();
+    const goalXp = this.burnout ? 0 : this.updateCareer(save, s, missionsDone);
+    const xpGain = Math.round((baseXp + missionsDone * missionReward.xp) * (1 - autoShare * tuning.autoDrive.xpPenalty)) + goalXp;
     const before = levelFromXp(save.xp);
     save.xp += xpGain;
     if (!this.burnout && s.leg === 'vuelta') save.best[s.route.lineId] = Math.max(save.best[s.route.lineId] || 0, this.stars);
@@ -37,6 +42,7 @@ export class SummaryScene extends Phaser.Scene {
     this.title = this.add.text(0, 0, title, { ...titleStyle(26, this.burnout ? ui.badText : ui.amberText), align: 'center' }).setOrigin(0.5);
     this.starsText = this.add.text(0, 0, this.burnout ? 'Dejaste el colectivo y saliste a tomar aire.' : '★'.repeat(this.stars) + '☆'.repeat(3 - this.stars), textStyle(28, ui.amberText, true)).setOrigin(0.5);
     const rows = [
+      ...missions.map((m) => [`${m.done ? '✓' : '✗'} ${m.text}`, m.done ? `+${formatMoney(missionReward.money)}` : '—']),
       ['Pasajeros llevados', st.carried],
       ['Recaudación', formatMoney(s.money)],
       ['Evasiones', st.evasions],
@@ -58,7 +64,7 @@ export class SummaryScene extends Phaser.Scene {
       this.add.text(0, 0, k, textStyle(13, ui.muted)),
       this.add.text(0, 0, String(v), textStyle(13, ui.white, true)).setOrigin(1, 0)
     ]);
-    this.xpText = this.add.text(0, 0, `+${xpGain} XP · ${rankName(after.level)} (nivel ${after.level})${this.levelUp ? '  ¡SUBISTE DE NIVEL!' : ''}`, textStyle(13, ui.goodText, true, { align: 'center' })).setOrigin(0.5);
+    this.xpText = this.add.text(0, 0, `+${xpGain} XP · ${rankName(after.level)} (nivel ${after.level})${this.levelUp ? '  ¡SUBISTE DE NIVEL!' : ''}\n${this.goalLine}`, textStyle(13, ui.goodText, true, { align: 'center' })).setOrigin(0.5);
     const nextLeg = !this.burnout && s.leg === 'ida';
     this.primary = new TouchButton(this, { label: nextLeg ? 'ARRANCAR LA VUELTA' : 'OTRA VUELTA', sub: nextLeg ? `${s.route.to} > ${s.route.from}` : `desde ${s.leg === 'ida' ? s.route.from : s.route.to}`, color: 0x2f7f4f });
     this.secondary = new TouchButton(this, { label: 'MENÚ', color: 0x34304a });
@@ -112,6 +118,33 @@ export class SummaryScene extends Phaser.Scene {
     this.xpText.setFontSize(Math.round(u * 0.85)).setPosition(w / 2, y + u * 1.0).setWordWrapWidth(pw - u * 2);
     this.primary.setRect({ x: px + u, y: py + ph - bh * 2 - u * 1.4, w: pw - u * 2, h: bh }, Math.round(u * 1.1));
     this.secondary.setRect({ x: px + u, y: py + ph - bh - u * 0.8, w: pw - u * 2, h: bh * 0.8 }, Math.round(u * 0.9));
+  }
+
+  // Metas de carrera: avanzan con cada tramo y dan experiencia al cumplirse.
+  updateCareer(save, s, missionsDone) {
+    const c = save.career || { lines: [], missions: 0, perfect: 0, carried: 0, done: [] };
+    const st = s.stats;
+    const start = s.legStart || { perfectStops: 0, carried: 0 };
+    if (!c.lines.includes(s.route.lineId)) c.lines.push(s.route.lineId);
+    c.missions += missionsDone;
+    c.perfect += (st.perfectStops || 0) - start.perfectStops;
+    c.carried += (st.carried || 0) - start.carried;
+    const value = { lines: c.lines.length, missions: c.missions, perfect: c.perfect, carried: c.carried };
+    let xp = 0;
+    const reached = [];
+    careerGoals.forEach((g) => {
+      if (!c.done.includes(g.id) && value[g.id] >= g.target) {
+        c.done.push(g.id);
+        xp += g.xp;
+        reached.push(g.text);
+      }
+    });
+    save.career = c;
+    // la meta que muestra: la recién cumplida o la más cerca de cumplirse
+    const open = careerGoals.filter((g) => !c.done.includes(g.id)).sort((a, b) => value[b.id] / b.target - value[a.id] / a.target);
+    this.goalLine = reached.length ? `¡Meta cumplida: ${reached[0]}! +${xp} XP`
+      : open.length ? `Meta: ${open[0].text} (${Math.min(value[open[0].id], open[0].target)}/${open[0].target})` : 'Cumpliste todas las metas';
+    return xp;
   }
 
   next(nextLeg) {

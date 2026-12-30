@@ -1,6 +1,7 @@
 import { WeatherSystem } from '../systems/weatherSystem.js';
 import { StreetLife } from '../systems/streetLife.js';
 import { Pedestrians } from '../systems/pedestrians.js';
+import { MissionSystem } from '../systems/missionSystem.js';
 import { makeZoneTextures } from '../art/zoneArt.js';
 import { SideTraffic } from '../systems/sideTraffic.js';
 import { tuning } from '../data/tuning.js';
@@ -71,6 +72,8 @@ export class DriveScene extends Phaser.Scene {
     this.setupRouteLine(route);
     this.stress = new StressSystem(this.state);
     this.passengers = new PassengerSystem(this.state, this.rng, this.stress);
+    this.state.legStart = { perfectStops: this.state.stats.perfectStops || 0, carried: this.state.stats.carried || 0 };
+    this.missions = new MissionSystem(this.state, createRng(this.rng.int(1, 1e9)));
     this.inspection = new InspectionSystem(this.state, this.passengers, this.stress);
     this.stops = new StopSystem(this, this.state, this.world, this.passengers, this.stress, this.inspection);
     // flota de autos nueva en cada tramo: modelos, colores y detalles al azar
@@ -200,7 +203,11 @@ export class DriveScene extends Phaser.Scene {
       'action:passenger': (p) => this.passengers.interact(p, {
         doorsOpen: this.state.doorsOpen, stopIndex: this.state.stopIndex, requestAlight: (pp) => this.stops.requestAlight(pp)
       }),
-      legComplete: () => { this.chargeLateness(); this.time.delayedCall(900, () => this.finish(false)); }
+      legComplete: () => {
+        this.chargeLateness();
+        this.missions.finish();
+        this.time.delayedCall(900, () => this.finish(false));
+      }
     };
     Object.entries(this.busHandlers).forEach(([event, fn]) => gameBus.on(event, fn));
     this.events.on('trafficEvent', (e) => {
@@ -217,6 +224,7 @@ export class DriveScene extends Phaser.Scene {
     const now = this.time.now / 1000;
     this.state.honkLog = this.state.honkLog.filter((t) => now - t < 8);
     this.state.honkLog.push(now);
+    if (this.state.phase === 'route') addStat(this.state, 'honks');
     if (this.world.isQuiet(this.bus.y)) {
       this.stress.add(tuning.stress.honkInQuiet, 'Bocina en zona de hospital');
       return;
@@ -332,13 +340,15 @@ export class DriveScene extends Phaser.Scene {
     this.scrapeCooldown = Math.max(0, (this.scrapeCooldown || 0) - dt);
 
     const trafficEvents = this.traffic.update(dt, this.bus);
+    this.bus.render(this.bus.steerShown || 0);
     this.life.update(dt, this.bus, this.traffic);
     this.handlePedestrians(this.peds.update(dt, this.bus));
     this.weather.update(dt, this.bus, this.traffic, this.world);
     this.sideTraffic.update(dt, this.bus);
-    if (trafficEvents.crash) this.crash();
+    if (trafficEvents.crash) this.crash(trafficEvents.strength);
 
     this.stops.update(dt, this.bus);
+    this.missions.update();
     this.inspection.update(dt);
     this.passengers.update(dt);
     if (s.fareRequest) s.fareRequest.waited += dt;
@@ -406,6 +416,7 @@ export class DriveScene extends Phaser.Scene {
       bus.limits = null;
       bus.speedCap = null;
       gameBus.emit('toast', { text: '¡Arrancamos! Empieza el recorrido.', tone: 'good' });
+      this.time.delayedCall(1400, () => gameBus.emit('missionsShow'));
       // la radio se prende sola al salir a la calle la primera vez (después la maneja el jugador)
       if (!radio.station && !radio.touched) {
         radio.touched = true;
@@ -458,15 +469,26 @@ export class DriveScene extends Phaser.Scene {
     if (e.redAhead) gameBus.emit('toast', { text: 'Semáforo en rojo: frená antes de la senda', tone: 'info' });
   }
 
-  crash() {
+  // Choque según la fuerza: un toque suave es un raspón; uno fuerte, choque con todo.
+  crash(strength = 80) {
     const s = this.state;
+    if (strength < 40) {
+      sfx.scrape();
+      haptics.pulse(30);
+      this.bus.bump = Math.max(this.bus.bump, 0.35);
+      this.stress.add(tuning.stress.curbScrape, 'Lo tocaste');
+      return;
+    }
+    const k = Math.min(1.3, strength / 110);
     addStat(s, 'collisions');
-    this.bus.hit(1);
+    this.bus.bump = Math.min(1, 0.5 + k * 0.5);
     sfx.crash();
     haptics.pattern([80, 30, 60]);
-    this.cameras.main.flash(120, 255, 200, 180);
-    this.stress.add(tuning.stress.collision, '¡Choque!');
-    this.passengers.onCrash();
+    this.cameras.main.flash(100, 255, 200, 180);
+    this.cameras.main.shake(160, 0.004 * k);
+    this.life.debris(this.bus.x, this.bus.y - this.bus.halfL, k);
+    this.stress.add(Math.round(tuning.stress.collision * Math.max(0.6, k)), '¡Choque!');
+    if (s.onboard.length > 0) this.passengers.onCrash();
   }
 
   finish(burnout) {

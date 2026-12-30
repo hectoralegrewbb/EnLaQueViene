@@ -322,6 +322,7 @@ export class PassengerSystem {
       sfx.calm();
       gameBus.emit('passengerSays', { passenger: p, text: this.rng.pick(p.quirk.calmed || ['Perdón.']) });
       this.stress.relieve(1, 'Le pediste que pare');
+      addStat(this.state, 'calmed');
       return true;
     }
     if (p.type === 'distraido' && p.asleep) {
@@ -342,6 +343,7 @@ export class PassengerSystem {
         : ['Bueno, está bien. Perdón.', 'Ok, ok. Es que vengo de un día largo.'];
       gameBus.emit('passengerSays', { passenger: p, text: this.rng.pick(lines) });
       this.stress.relieve(2, 'Lo calmaste');
+      addStat(this.state, 'calmed');
       return true;
     }
     return false;
