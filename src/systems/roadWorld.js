@@ -1,3 +1,4 @@
+import { zoneOf } from '../data/zones.js';
 import { tuning } from '../data/tuning.js';
 import { palette } from '../art/pixelCanvas.js';
 import { RoutePath } from './routePath.js';
@@ -11,6 +12,8 @@ const placeTexture = {
 };
 const overTexture = { railBridge: 'over_railBridge', chinaArch: 'over_chinaArch', highwayBridge: 'over_highwayBridge' };
 const wallTint = 0x3a3646;
+const leftNearX = 20;
+const leftFarX = -26;
 
 // Arma la ciudad de un tramo sobre el trazado real: calles, esquinas, veredas, terrazas con altura,
 // cruces, paradas y lugares. Todo se dibuja en "espacio de calle" y se dobla con RoutePath.
@@ -28,6 +31,7 @@ export class RoadWorld {
     this.decor = [];
     const stopS = this.stopYs.map((y) => this.startY - y);
     this.path = new RoutePath(route, stopS, this.stopGaps(), this.startY);
+    this.stopZones = route.stops.map((stop) => zoneOf(stop));
     this.build();
     this.decor.sort((a, b) => a.s - b.s);
   }
@@ -80,10 +84,10 @@ export class RoadWorld {
     this.placeStops(reserved);
     const crossings = this.placeCrossings(reserved);
     this.crossingYs = [...crossings, ...this.path.corners.map((c) => this.startY - c.s)];
-    this.fillBuildings(reserved.left, 20);
-    this.fillBuildings(reserved.right, tuning.world.roadRight + 44);
-    this.fillBuildings(reserved.farLeft, -26);
-    this.fillBuildings(reserved.farRight, tuning.world.width + 26);
+    this.fillBuildings(reserved.left, leftNearX, 'nearLeft');
+    this.fillBuildings(reserved.right, tuning.world.roadRight + 44, 'near');
+    this.fillBuildings(reserved.farLeft, leftFarX, 'far');
+    this.fillBuildings(reserved.farRight, tuning.world.width + 26, 'far');
     this.placeTrees(crossings);
     this.fillCornerBlocks();
   }
@@ -133,29 +137,52 @@ export class RoadWorld {
     const w = tuning.world;
     const from = -500;
     const to = this.length + 700;
+    const breaks = this.zoneBreaks();
     this.path.pieces.forEach((piece) => {
       if (piece.type !== 'line') return;
       const a = Math.max(from, piece.s0);
       const b = Math.min(to, piece.s1);
-      for (let s0 = a; s0 < b; s0 += 1600) {
-        const s1 = Math.min(b, s0 + 1600);
-        const len = s1 - s0;
-        if (len < 2) continue;
-        const y = this.startY - (s0 + s1) / 2;
-        const tile = (x, width, key, depth) => {
-          const t = s.add.tileSprite(x, y, width, len, key).setDepth(depth).setTilePosition(0, -s1);
-          const p = this.path.toWorld(x, y);
-          t.setPosition(p.x, p.y).setRotation(p.h);
-          t.__fixed = true;
-        };
-        tile(w.roadLeft + 48, 96, 'roadTile', -4);
-        tile(w.roadLeft - 12, 24, 'sidewalkTile', -4);
-        tile(w.roadRight + 12, 24, 'sidewalkTile', -4);
-        tile(w.roadLeft - 1, 2, 'curbTile', -3);
-        tile(w.roadRight + 1, 2, 'curbTile', -3);
+      const cuts = [a, ...breaks.filter((x) => x > a && x < b), b];
+      for (let c = 0; c + 1 < cuts.length; c++) {
+        for (let s0 = cuts[c]; s0 < cuts[c + 1]; s0 += 1600) {
+          const s1 = Math.min(cuts[c + 1], s0 + 1600);
+          const len = s1 - s0;
+          if (len < 2) continue;
+          const y = this.startY - (s0 + s1) / 2;
+          const tile = (x, width, key, depth) => {
+            const tl = s.add.tileSprite(x, y, width, len, key).setDepth(depth).setTilePosition(0, -s1);
+            const p = this.path.toWorld(x, y);
+            tl.setPosition(p.x, p.y).setRotation(p.h);
+            tl.__fixed = true;
+          };
+          this.drawZoneGround(this.zoneAt(y), tile, w);
+        }
       }
     });
     this.path.corners.forEach((c) => this.drawCorner(c));
+  }
+
+  // Piso de un tramo: avenida siempre igual; a los costados vereda, banquina o carriles.
+  drawZoneGround(zone, tile, w) {
+    if (zone !== this.cityZone()) tile(w.width / 2, w.width + 260, 'grassTile', -5);
+    tile(w.roadLeft + 48, 96, zone.road || 'roadTile', -4);
+    if (zone.leftRoad) {
+      tile(26, 52, zone.leftRoad, -4);
+      tile(w.roadLeft - 6, 12, zone.divider, -4);
+    } else {
+      tile(w.roadLeft - 12, 24, zone.leftGround, -4);
+      tile(w.roadLeft - 1, 2, 'curbTile', -3);
+    }
+    if (zone.rightGround === 'gravel') {
+      tile(w.roadRight + 6, 12, 'gravelTile', -4);
+    } else {
+      tile(w.roadRight + 12, 24, zone.rightGround, -4);
+      tile(w.roadRight + 1, 2, 'curbTile', -3);
+    }
+  }
+
+  cityZone() {
+    return zoneOf({});
   }
 
   drawCorner(c) {
@@ -271,7 +298,7 @@ export class RoadWorld {
     wall(b.x0 + 2, yOf(b.sFrom + sideLen / 2), 4, sideLen);
     // colectivos de la línea guardados
     [b.busS + 40, b.busS + 160].forEach((sv) => this.place(s.add.image(b.parkedX, yOf(sv), 'bus').setDepth(4), 0.15));
-    const name = this.route.leg === 'vuelta' ? 'PLAYÓN PUENTE SAAVEDRA' : 'BASE LÍNEA 60';
+    const name = this.route.leg === 'vuelta' ? `PLAYÓN ${this.route.from.toUpperCase()}` : `BASE LÍNEA ${this.route.lineId}`;
     this.place(this.addLabel(cx, yOf(b.sTo) + 14, name, '#14121f', '#f2c14e', 12), 0.5);
     this.place(this.addLabel(b.x0 + 10, yOf(b.gateFrom + gateLen / 2), '← SALIDA', '#f4f1e8', '#d9482b', 11), 0.3);
     const from = yOf(b.sFrom - 20);
@@ -320,12 +347,13 @@ export class RoadWorld {
         const frame = s.textures.get(key).getSourceImage();
         const ph = frame.height;
         const side = place.side;
-        const baseX = side === 'left' ? 20 : w.roadRight + 44;
+        const pushed = side === 'left' && this.zoneAt(y).leftRoad;
+        const baseX = side === 'left' ? (pushed ? leftFarX : leftNearX) : w.roadRight + 44;
         const cursor = side === 'left' ? leftCursor : rightCursor;
         const py = cursor - ph / 2;
         this.place(s.add.image(baseX, py, key).setDepth(1), 0.8, true);
-        this.place(this.addLabel(side === 'left' ? 2 : w.width - 2, py - ph / 2 + 8, place.label, '#14121f', '#f4f1e8', 11, side === 'left' ? 0 : 1), 0.8);
-        reserved[side].push({ from: cursor, to: cursor - ph });
+        this.place(this.addLabel(side === 'left' ? baseX - 18 : w.width - 2, py - ph / 2 + 8, place.label, '#14121f', '#f4f1e8', 11, side === 'left' ? 0 : 1), 0.8);
+        reserved[pushed ? 'farLeft' : side].push({ from: cursor, to: cursor - ph });
         if (side === 'left') leftCursor -= ph + 6; else rightCursor -= ph + 6;
       });
     });
@@ -340,7 +368,7 @@ export class RoadWorld {
       const blocked = [...reserved.left, ...reserved.right].some((r) => y + 20 > r.to && y - 20 < r.from);
       const sy = this.startY - y;
       const inBase = sy > this.baseZone.from && sy < this.baseZone.to;
-      if (nearStop || blocked || inBase || this.path.nearCorner(sy, this.path.radius + 140)) continue;
+      if (nearStop || blocked || inBase || !this.zoneAt(y).crossings || this.path.nearCorner(sy, this.path.radius + 140)) continue;
       crossings.push(y);
       this.place(s.add.rectangle(w.width / 2, y, w.width + 140, 26, 0x3a3a46).setDepth(-3));
       this.place(s.add.image(w.roadLeft + 48, y + 19, 'zebra').setDepth(-2));
@@ -351,18 +379,30 @@ export class RoadWorld {
     return crossings;
   }
 
-  fillBuildings(reservedList, cx) {
+  // Edificios del tramo en una franja. En la ruta y la autopista la franja izquierda cercana
+  // queda libre: ahí van los carriles.
+  fillBuildings(reservedList, cx, strip) {
     const s = this.scene;
+    const rng = this.rng;
     const intervals = [...reservedList].sort((a, b) => b.from - a.from);
     let cursor = this.startY + 300;
     const fillGap = (from, to) => {
       let y = from;
       while (y - to > 8) {
-        const key = `roof${this.rng.int(0, 9)}`;
+        const zone = this.zoneAt(y);
+        if (strip === 'nearLeft' && zone.leftRoad) {
+          y -= 40;
+          continue;
+        }
+        const spec = strip === 'far' ? zone.far : zone.near;
+        if (spec.gap && rng.chance(spec.gap)) {
+          y -= rng.int(16, 36);
+          continue;
+        }
+        const { key, h } = this.pickBuilding(spec);
         const img = s.textures.get(key).getSourceImage();
         if (img.height > y - to) break;
-        const h = 0.7 + this.rng.next() * 0.7;
-        this.place(s.add.image(cx, y - img.height / 2, key).setDepth(0), h, true, true);
+        this.place(s.add.image(cx, y - img.height / 2, key).setDepth(0), h, h > 0, true);
         y -= img.height;
       }
     };
@@ -373,17 +413,33 @@ export class RoadWorld {
     fillGap(cursor, this.endY - 400);
   }
 
+  pickBuilding(spec) {
+    const rng = this.rng;
+    for (const [prefix, count, chance] of spec.extra || []) {
+      if (rng.chance(chance)) {
+        const key = count > 1 ? `${prefix}${rng.int(0, count - 1)}` : prefix;
+        return { key, h: prefix === 'galpon' ? rng.range(0.4, 0.6) : 0.3 };
+      }
+    }
+    const key = `${spec.keys}${rng.int(0, spec.count - 1)}`;
+    return { key, h: spec.h[0] + rng.next() * (spec.h[1] - spec.h[0]) };
+  }
+
   placeTrees(crossings) {
     const s = this.scene;
     const w = tuning.world;
     for (let y = this.startY; y > this.endY; y -= this.rng.int(46, 70)) {
+      const zone = this.zoneAt(y);
       const nearStop = this.stopYs.some((sy) => Math.abs(sy - y) < 70);
       const nearCross = crossings.some((cy) => Math.abs(cy - y) < 24);
       if (nearCross || this.path.nearCorner(this.startY - y)) continue;
-      if (this.rng.chance(0.75)) this.place(s.add.image(w.roadLeft - 12, y, 'tree').setDepth(11).setAlpha(0.95), 0.5, false, true);
+      // en la ruta los árboles van del otro lado de la mano contraria
+      const leftX = zone.leftRoad ? -6 : w.roadLeft - 12;
+      if (this.rng.chance(zone.trees)) this.place(s.add.image(leftX, y, zone.treeKey).setDepth(11).setAlpha(0.95), 0.5, false, true);
       const sy = this.startY - y;
       const atGate = sy > tuning.base.gateFrom - 20 && sy < tuning.base.gateTo + 20;
-      if (!nearStop && !atGate && this.rng.chance(0.6)) this.place(s.add.image(w.roadRight + 13, y, 'tree').setDepth(11).setAlpha(0.95), 0.5, false, true);
+      const rightX = zone.rightGround === 'gravel' ? w.roadRight + 20 : w.roadRight + 13;
+      if (!nearStop && !atGate && this.rng.chance(zone.trees * 0.8)) this.place(s.add.image(rightX, y, zone.treeKey).setDepth(11).setAlpha(0.95), 0.5, false, true);
     }
   }
 
@@ -393,6 +449,24 @@ export class RoadWorld {
       padding: { x: 3, y: 1 }
     }).setOrigin(originX, 0.5).setDepth(14).setScale(0.5).setResolution(2);
     return label;
+  }
+
+  // Tramo del escenario en una altura de calle: el de la parada más cercana.
+  zoneAt(y) {
+    let best = 0;
+    for (let i = 1; i < this.stopYs.length; i++) {
+      if (Math.abs(this.stopYs[i] - y) < Math.abs(this.stopYs[best] - y)) best = i;
+    }
+    return this.stopZones[best];
+  }
+
+  // Cortes de tramo en espacio de calle (s), a mitad de camino entre paradas que cambian de tramo.
+  zoneBreaks() {
+    const out = [];
+    for (let i = 1; i < this.stopYs.length; i++) {
+      if (this.stopZones[i] !== this.stopZones[i - 1]) out.push(this.startY - (this.stopYs[i] + this.stopYs[i - 1]) / 2);
+    }
+    return out;
   }
 
   isNearCrossing(y, margin) {

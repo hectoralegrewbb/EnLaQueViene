@@ -1,3 +1,4 @@
+import { tuning } from '../data/tuning.js';
 // Cámara 2.5D: dobla todo lo que se mueve desde el espacio de calle al mapa justo antes de dibujar,
 // gira la cámara con el rumbo del colectivo y levanta las terrazas según la distancia al centro.
 const heightFactor = 0.07;
@@ -74,7 +75,10 @@ export class WorldView {
     const settled = this.angle === target;
     const fx = Math.sin(this.angle);
     const fy = -Math.cos(this.angle);
-    const tx = here.x + fx * this.lookAhead;
+    // de costado la cámara se queda cerca del centro de la calle: así se ve la mano contraria
+    // de la ruta o la autopista de al lado, y el colectivo no arrastra la vista de un lado al otro
+    const mid = this.path.toWorld(tuning.world.width / 2, bus.y);
+    const tx = here.x + (mid.x - here.x) * 0.7 + fx * this.lookAhead;
     const ty = here.y + fy * this.lookAhead;
     if (!this.smooth) this.smooth = { x: tx, y: ty };
     const k = Math.min(1, this.dt * 12);

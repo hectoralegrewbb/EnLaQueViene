@@ -1,3 +1,5 @@
+import { makeZoneTextures } from '../art/zoneArt.js';
+import { SideTraffic } from '../systems/sideTraffic.js';
 import { tuning } from '../data/tuning.js';
 import { getRouteForLeg, lineCatalog } from '../data/lines.js';
 import { useFareTable } from '../systems/fareSystem.js';
@@ -50,6 +52,7 @@ export class DriveScene extends Phaser.Scene {
     const line = lineCatalog.find((l) => l.id === route.lineId);
     makeBusTexture(this, 'bus', line.livery);
     makeCityTextures(this, createRng(1234));
+    makeZoneTextures(this, createRng(4321));
 
     this.world = new RoadWorld(this, route, createRng(99 + (this.leg === 'vuelta' ? 1 : 0)));
     // Se arranca vacío en el playón de la línea: hay que sacar el colectivo a la calle.
@@ -63,6 +66,7 @@ export class DriveScene extends Phaser.Scene {
     this.inspection = new InspectionSystem(this.state, this.passengers, this.stress);
     this.stops = new StopSystem(this, this.state, this.world, this.passengers, this.stress, this.inspection);
     this.traffic = new TrafficSystem(this, this.rng, this.world);
+    this.sideTraffic = new SideTraffic(this, this.world, createRng(seedFromUrl() + 31));
     this.traffic.placeParked(createRng(seedFromUrl() * 3 + (this.leg === 'vuelta' ? 5 : 0)));
     this.temper = new TemperSystem(this.state, this.rng);
     this.brakeGuide = new BrakeGuide(this);
@@ -308,6 +312,7 @@ export class DriveScene extends Phaser.Scene {
     this.scrapeCooldown = Math.max(0, (this.scrapeCooldown || 0) - dt);
 
     const trafficEvents = this.traffic.update(dt, this.bus);
+    this.sideTraffic.update(dt, this.bus);
     if (trafficEvents.crash) this.crash();
 
     this.stops.update(dt, this.bus);

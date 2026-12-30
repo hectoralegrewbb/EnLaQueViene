@@ -49,8 +49,8 @@ export const lineCatalog = [
     id: '520',
     tagline: 'De Pilar a Derqui. Si llegás, contalo.',
     playable: true,
-    // colores de La Central de Escobar sin confirmar: se mantienen los del prototipo
-    livery: { body: 0xe08a1e, stripe: 0x1e2a44, roof: 0xf6e7cf },
+    // azul con verde, según Hector (30/12/2026)
+    livery: { body: 0x2f5fb8, stripe: 0x2f9e5a, roof: 0xdde6f2 },
     terminals: ['Estación Pilar', 'Estación Derqui'],
     corridor: 'Nazarre, Vergani, Lagomarsino (Ruta 8), Av. Perón y Av. de Mayo',
     note: 'Línea municipal de Pilar, recorrido 1.'

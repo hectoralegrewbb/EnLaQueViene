@@ -1,8 +1,8 @@
-# En La Que Viene · Documento de diseño (v0.8)
+# En La Que Viene · Documento de diseño (v0.9)
 
 Juego de manejo, gestión y algo de RPG. Sos chofer de colectivo en Buenos Aires y sacás el colectivo de la base y completás el recorrido de ida y vuelta sin perder la paciencia: frenar en todas las paradas, cobrar bien, no olvidarte de nadie, esquivar a los que manejan mal y bancarte a los pasajeros difíciles.
 
-Estado: prototipo jugable del primer recorrido (Línea 60, Constitución ↔ Puente Saavedra) en la rama `prototipo-recorrido-1`, publicado para pruebas desde `gh-pages`. v0.2 (29/12/2026) incorpora las decisiones de Hector: paradas opcionales contra reloj, cobro con SUBE, recorrido y precio reales, 520 de Pilar. v0.3 (29/12/2026, después de probarlo): giros reales en las esquinas con la cámara girando en 2.5D, tránsito alrededor todo el tiempo y estrés que baja solo si no pasa nada. v0.4 (29/12/2026): manejo más fluido, autos que no se enciman, salida desde la base sin pasajeros, sin paciencia no se pierde (te peleás) y estacionar mal se cobra. v0.5 (29/12/2026, pedido de Hector: "volvamos atrás, con el colectivo yendo hacia delante, mejoremos los controles y el gameplay" y "saca el doblar"): avenida derecha sin esquinas, volante táctil analógico, asistencia de carril, guía de frenado, paradas perfectas con racha y seguir de largo sin castigo si la parada está vacía. Se dejó de lado el mapa estilo Google Maps. v0.6 (30/12/2026, pedido de Hector por partes): pantalla de carga, menú limpio, selector de líneas en carrusel con el colectivo en pseudo 3D, juego menos cargado, manejo automático, autos estacionados, marcha atrás, música chiptune y radio con noticias (sección 17). v0.7 (30/12/2026, pedido de Hector): botones solo con íconos y un único estilo de tablero, asientos curvos con personalidad y un armador de pasajeros (sección 18). v0.8 (30/12/2026, pedido de Hector): las cinco líneas jugables con ida y vuelta, colores reales y mapa de cada recorrido en pixel art (sección 19). Lo marcado con **[validar]** sigue abierto.
+Estado: prototipo jugable del primer recorrido (Línea 60, Constitución ↔ Puente Saavedra) en la rama `prototipo-recorrido-1`, publicado para pruebas desde `gh-pages`. v0.2 (29/12/2026) incorpora las decisiones de Hector: paradas opcionales contra reloj, cobro con SUBE, recorrido y precio reales, 520 de Pilar. v0.3 (29/12/2026, después de probarlo): giros reales en las esquinas con la cámara girando en 2.5D, tránsito alrededor todo el tiempo y estrés que baja solo si no pasa nada. v0.4 (29/12/2026): manejo más fluido, autos que no se enciman, salida desde la base sin pasajeros, sin paciencia no se pierde (te peleás) y estacionar mal se cobra. v0.5 (29/12/2026, pedido de Hector: "volvamos atrás, con el colectivo yendo hacia delante, mejoremos los controles y el gameplay" y "saca el doblar"): avenida derecha sin esquinas, volante táctil analógico, asistencia de carril, guía de frenado, paradas perfectas con racha y seguir de largo sin castigo si la parada está vacía. Se dejó de lado el mapa estilo Google Maps. v0.6 (30/12/2026, pedido de Hector por partes): pantalla de carga, menú limpio, selector de líneas en carrusel con el colectivo en pseudo 3D, juego menos cargado, manejo automático, autos estacionados, marcha atrás, música chiptune y radio con noticias (sección 17). v0.7 (30/12/2026, pedido de Hector): botones solo con íconos y un único estilo de tablero, asientos curvos con personalidad y un armador de pasajeros (sección 18). v0.8 (30/12/2026, pedido de Hector): las cinco líneas jugables con ida y vuelta, colores reales y mapa de cada recorrido en pixel art (sección 19). v0.9 (30/12/2026, pedido de Hector): escenario por tramo, con ruta de cuatro carriles, colectora de autopista, barrios y pueblos (sección 20); la 520 es azul con verde. Lo marcado con **[validar]** sigue abierto.
 
 ---
 
@@ -322,6 +322,22 @@ Colores:
 - **60:** amarillo crema abajo, franja roja y techo azul noche (BusARG; Wikipedia lo llama "viejo corte" y menciona un "nuevo corte" rojo y blanco sin fecha) **[validar]**.
 - **365 y 228 (Metropol):** blancos con la rosa en los costados, desde 2021 (Revista Colectibondi).
 - **203 (Azul S.A.T.A.):** se usan los de La Independencia, la empresa anterior (los de la 60 invertidos, según BusARG); los actuales no se encontraron **[validar]**.
-- **520 (La Central de Escobar):** sin fuente; quedan los del prototipo **[validar]**.
+- **520 (La Central de Escobar):** azul con verde, según Hector (30/12/2026).
 
 Mapa en pixel art (`art/routeMapArt.js`): se dibuja desde las coordenadas, a píxel entero, con el río y la costa, la General Paz, la Panamericana con sus ramales y las rutas 197, 8 y 24 como referencia, y encima el trazado de la línea en su color con las paradas. Se ve en el selector de líneas (debajo de la frase, o a la derecha en apaisado) y en el panel del mapa durante el viaje, con la próxima parada, el destino del pasajero que paga y el colectivo moviéndose.
+
+## 20. Escenario por tramo (v0.9)
+
+Cada parada dice en qué tipo de tramo está (`zone` en `data/routes`); el cambio se hace a mitad de camino entre dos paradas. Los tipos están en `data/zones.js` y las texturas en `art/zoneArt.js`.
+
+| Tramo | Costado izquierdo | Costado derecho | Edificios | Cruces | Tránsito extra |
+|---|---|---|---|---|---|
+| Ciudad | vereda | vereda | terrazas altas | sendas peatonales | estacionados |
+| Barrio | vereda con pasto | vereda con pasto | casas con techo de tejas o chapa, jardín, pileta, auto en la entrada | sí | estacionados |
+| Pueblo | vereda | vereda | locales bajos con toldos y casas atrás | sí | estacionados |
+| Ruta de 4 carriles | mano contraria (dos carriles) y cantero central | banquina de ripio | campos (soja, trigo, pasto con vacas, arado), galpones, estación de servicio, eucaliptos | no | autos de frente en la mano contraria |
+| Colectora de autopista | autopista con guardarraíl | vereda | galpones, locales, estación de servicio | no | autos más rápidos en la autopista |
+
+- En la ruta, nuestra mano tiene dos carriles y el tercero es banquina pavimentada: los autos van por los dos de la izquierda y el colectivo para en la banquina.
+- La cámara se queda cerca del centro de la calle para que se vea lo que pasa del otro lado del cantero.
+- Asignación: la 60 es ciudad todo el recorrido; Olivos, Martínez, San Isidro y Carupá son barrio; San Fernando, José C. Paz, Pilar, Derqui y Del Viso son pueblo; Ruta 197, Los Polvorines, Stefani y la 520 entre Lagomarsino y la Ruta 234 son ruta; la Panamericana de la 228, Tortugas y el Hospital Austral de la 203 son colectora.

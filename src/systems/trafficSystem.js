@@ -69,7 +69,7 @@ export class TrafficSystem {
       let y = rng.range(to + count * cfg.gap, from);
       for (let k = 0; k < count && y > to; k++, y -= cfg.gap + rng.range(0, 10)) {
         const s = world.path.sAt(y);
-        if (world.isNearCrossing(y, 40) || world.path.nearCorner(s, 40)) continue;
+        if (world.isNearCrossing(y, 40) || world.path.nearCorner(s, 40) || !world.zoneAt(y).parked) continue;
         const key = rng.pick(keys);
         const tex = this.scene.textures.get(key).getSourceImage();
         const sprite = this.scene.add.image(cfg.x, y, key).setDepth(4);
@@ -85,7 +85,8 @@ export class TrafficSystem {
 
   spawn(y, behind = false) {
     const lanes = tuning.world.laneCenters;
-    const laneIndex = this.rng.int(0, 2);
+    // en la ruta el tercer carril es banquina: los autos van por los dos de la izquierda
+    const laneIndex = this.rng.int(0, this.world.zoneAt(y).road ? 1 : 2);
     const lane = lanes[laneIndex];
     if (this.obstacles().some((c) => Math.abs(c.y - y) < 60 && Math.abs(c.x - lane) < 16)) return;
     if (this.world.path.nearCorner(this.world.path.sAt(y))) return;

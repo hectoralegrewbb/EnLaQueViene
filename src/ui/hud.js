@@ -34,8 +34,12 @@ export class Hud {
     this.livery = line.livery;
     const row1H = Math.round(u * 2.6);
     this.row1H = row1H;
-    this.badge.setFontSize(Math.round(u * 1.1)).setPosition(u * 1.6, top.y + row1H * 0.42);
-    this.legText.setFontSize(Math.round(u * 0.7)).setText(state.leg === 'vuelta' ? 'VUELTA' : 'IDA').setPosition(u * 1.6, top.y + row1H * 0.84);
+    // número de la línea sobre su color: letra oscura si la carrocería es clara (Metropol)
+    const body = line.livery.body;
+    const light = ((body >> 16) & 255) * 0.3 + ((body >> 8) & 255) * 0.59 + (body & 255) * 0.11 > 160;
+    this.badge.setText(line.id).setColor(light ? '#14121f' : ui.white)
+      .setFontSize(Math.round(u * (line.id.length > 2 ? 0.75 : 1.1))).setPosition(u * 1.6, top.y + row1H * 0.42);
+    this.legText.setColor(light ? '#14121f' : ui.white).setFontSize(Math.round(u * 0.7)).setText(state.leg === 'vuelta' ? 'VUELTA' : 'IDA').setPosition(u * 1.6, top.y + row1H * 0.84);
     const signX = u * 3.3;
     const signW = top.w - signX - u * 6.2;
     this.sign = { x: signX, y: top.y + u * 0.3, w: signW, h: row1H - u * 0.4 };

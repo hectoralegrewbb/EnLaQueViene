@@ -9,6 +9,7 @@ import { reverseLeg } from './legTools.js';
 const idaStops = [
   {
     id: 'pilar520', name: 'Estación Pilar', street: 'Nazarre', lat: -34.4585, lng: -58.9140,
+    zone: 'town',
     tags: ['terminal', 'station'],
     places: [
       { kind: 'station', label: 'Estación Pilar', side: 'left', note: 'Estación Pilar, del San Martín.' },
@@ -17,11 +18,13 @@ const idaStops = [
   },
   {
     id: 'pilarCentro', name: 'Pilar centro', street: 'Víctor Vergani', lat: -34.4560, lng: -58.9070,
+    zone: 'town',
     tags: ['shops'],
     places: [{ kind: 'shop', label: 'Comercios del centro', side: 'right' }]
   },
   {
     id: 'lagomarsino', name: 'Lagomarsino y Panamericana', street: 'Av. Lagomarsino', lat: -34.4505, lng: -58.8905,
+    zone: 'route',
     tags: ['bridge', 'shops'],
     places: [
       { kind: 'highwayBridge', label: 'Panamericana', side: 'over', note: 'Lagomarsino es la vieja Ruta 8 y cruza la Panamericana en el kilómetro 50.' }
@@ -29,6 +32,7 @@ const idaStops = [
   },
   {
     id: 'austral520', name: 'Hospital Austral', street: 'Av. Pte. Perón', lat: -34.4560, lng: -58.8640,
+    zone: 'route',
     tags: ['hospital'],
     places: [
       { kind: 'hospital', label: 'Hospital Universitario Austral', side: 'left', note: 'El Hospital Austral queda entre Pilar y Derqui.' }
@@ -36,11 +40,13 @@ const idaStops = [
   },
   {
     id: 'ruta234', name: 'Perón y Ruta 234', street: 'Av. Pte. Perón', lat: -34.4745, lng: -58.8530,
+    zone: 'route',
     tags: ['shops'],
     places: [{ kind: 'kiosco', label: 'Kiosco', side: 'right' }]
   },
   {
     id: 'derqui', name: 'Estación Pte. Derqui', street: 'Av. de Mayo', lat: -34.4925, lng: -58.8435,
+    zone: 'town',
     tags: ['terminal', 'station'],
     places: [
       { kind: 'station', label: 'Estación Presidente Derqui', side: 'left', note: 'Derqui tiene estación del San Martín.' }

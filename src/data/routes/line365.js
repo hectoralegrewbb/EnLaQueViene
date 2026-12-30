@@ -13,6 +13,7 @@ const idaStops = [
   sanIsidro,
   {
     id: 'carupa', name: 'Carupá', street: 'Av. Pte. Perón', lat: -34.4452, lng: -58.5868,
+    zone: 'suburb',
     tags: ['station'],
     places: [
       { kind: 'station', label: 'Estación Carupá', side: 'left', note: 'Carupá es una estación del Mitre, ramal Tigre, que da nombre a este ramal.' }
@@ -21,6 +22,7 @@ const idaStops = [
   ruta197Panamericana,
   {
     id: 'losPolvorines', name: 'Los Polvorines', street: 'Ruta 197', lat: -34.5002, lng: -58.6955,
+    zone: 'route',
     tags: ['station', 'shops'],
     places: [
       { kind: 'station', label: 'Estación Los Polvorines', side: 'right', note: 'Los Polvorines tiene estación del Belgrano Norte.' },
@@ -29,6 +31,7 @@ const idaStops = [
   },
   {
     id: 'joseCPaz', name: 'José C. Paz', street: 'Av. Hipólito Yrigoyen', lat: -34.5150, lng: -58.7680,
+    zone: 'town',
     tags: ['station', 'shops'],
     places: [
       { kind: 'station', label: 'Estación José C. Paz', side: 'left', note: 'José C. Paz: estación del San Martín y centro comercial del partido.' },
@@ -37,6 +40,7 @@ const idaStops = [
   },
   {
     id: 'stefani', name: 'Stefani', street: 'Ruta 24', lat: -34.5470, lng: -58.7915,
+    zone: 'route',
     tags: ['terminal'],
     places: [
       { kind: 'kiosco', label: 'Kiosco de la cabecera', side: 'right', note: 'Cabecera Stefani, en José C. Paz.' }

@@ -11,11 +11,13 @@ const idaStops = [
   { ...puenteSaavedraNorte, street: 'Zufriategui' },
   {
     id: 'panamericanaMelo', name: 'Panamericana y Melo', street: 'Panamericana', lat: -34.5268, lng: -58.4930,
+    zone: 'highway',
     tags: ['shops'],
     places: [{ kind: 'shop', label: 'Colectora de Florida', side: 'right' }]
   },
   {
     id: 'unicenter', name: 'Unicenter', street: 'Panamericana', lat: -34.5088, lng: -58.5236,
+    zone: 'highway',
     tags: ['shops'],
     places: [
       { kind: 'mall', label: 'Unicenter', side: 'right', note: 'Unicenter, sobre la Panamericana en Martínez, es de los shoppings más grandes del país.' }
@@ -23,6 +25,7 @@ const idaStops = [
   },
   {
     id: 'fondoLegua', name: 'Fondo de la Legua', street: 'Panamericana', lat: -34.4928, lng: -58.5525,
+    zone: 'highway',
     tags: ['bridge'],
     places: [
       { kind: 'highwayBridge', label: 'Puente Fondo de la Legua', side: 'over', note: 'Fondo de la Legua cruza la Panamericana entre San Isidro y Boulogne.' }
@@ -30,13 +33,15 @@ const idaStops = [
   },
   {
     id: 'ruta202', name: 'Panamericana y Ruta 202', street: 'Panamericana', lat: -34.4755, lng: -58.6195,
+    zone: 'highway',
     tags: ['shops'],
     places: [{ kind: 'kiosco', label: 'Kiosco de la colectora', side: 'right' }]
   },
-  ruta197Panamericana,
+  { ...ruta197Panamericana, street: 'Panamericana', zone: 'highway' },
   tortugas,
   {
     id: 'delViso', name: 'Del Viso', street: 'Av. Constituyentes', lat: -34.4385, lng: -58.7860,
+    zone: 'town',
     tags: ['terminal', 'station'],
     places: [
       { kind: 'station', label: 'Estación Del Viso', side: 'left', note: 'Del Viso tiene estación del Belgrano Norte.' },

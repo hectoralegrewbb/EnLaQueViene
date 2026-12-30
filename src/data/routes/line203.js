@@ -13,6 +13,7 @@ const idaStops = [
   sanIsidro,
   {
     id: 'sanFernando', name: 'San Fernando', street: 'Av. Pte. Perón', lat: -34.4428, lng: -58.5585,
+    zone: 'town',
     tags: ['station', 'shops'],
     places: [
       { kind: 'station', label: 'Estación San Fernando', side: 'left', note: 'San Fernando: la estación del Mitre y el río a pocas cuadras.' },
@@ -23,6 +24,7 @@ const idaStops = [
   tortugas,
   {
     id: 'hospitalAustral', name: 'Hospital Austral', street: 'Panamericana ramal Pilar', lat: -34.4560, lng: -58.8640,
+    zone: 'highway',
     tags: ['hospital'],
     places: [
       { kind: 'hospital', label: 'Hospital Universitario Austral', side: 'right', note: 'El Hospital Austral queda entre Pilar y Derqui.' }
@@ -30,6 +32,7 @@ const idaStops = [
   },
   {
     id: 'estacionPilar', name: 'Estación Pilar', street: 'Nazarre', lat: -34.4585, lng: -58.9140,
+    zone: 'town',
     tags: ['terminal', 'station'],
     places: [
       { kind: 'station', label: 'Estación Pilar', side: 'left', note: 'Estación Pilar, del San Martín: acá termina el viaje largo.' },
