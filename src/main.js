@@ -1,5 +1,8 @@
 import { BootScene } from './scenes/bootScene.js';
 import { TitleScene } from './scenes/titleScene.js';
+import { LoadScene } from './scenes/loadScene.js';
+import { MenuPageScene } from './scenes/menuPageScene.js';
+import { GarageScene } from './scenes/garageScene.js';
 import { DriveScene } from './scenes/driveScene.js';
 import { UiScene } from './scenes/uiScene.js';
 import { SummaryScene } from './scenes/summaryScene.js';
@@ -21,7 +24,7 @@ const game = new Phaser.Game({
     height: window.innerHeight
   },
   input: { activePointers: 5 },
-  scene: [BootScene, TitleScene, DriveScene, UiScene, SummaryScene]
+  scene: [BootScene, LoadScene, TitleScene, MenuPageScene, GarageScene, DriveScene, UiScene, SummaryScene]
 });
 
 if (params.has('debug')) window.game = game;

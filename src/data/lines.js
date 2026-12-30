@@ -7,6 +7,7 @@ import { idaCorners, vueltaCorners } from './routeCorners.js';
 export const lineCatalog = [
   {
     id: '60',
+    tagline: 'Tantos ramales que ni el chofer sabe adónde va.',
     playable: true,
     livery: { body: 0x2f6fd6, stripe: 0xf2c14e, roof: 0xdfe7f2 },
     terminals: ['Constitución', 'Tigre / Escobar'],
@@ -15,6 +16,7 @@ export const lineCatalog = [
   },
   {
     id: '203',
+    tagline: 'La Panamericana te espera. Y te espera. Y te espera.',
     playable: false,
     livery: { body: 0x1f8a5b, stripe: 0xf4f1de, roof: 0xd8eadf },
     terminals: ['Puente Saavedra', 'Moreno / Pilar'],
@@ -23,6 +25,7 @@ export const lineCatalog = [
   },
   {
     id: '365',
+    tagline: 'Pasa una vez al año, como dice su número.',
     playable: false,
     livery: { body: 0xd9482b, stripe: 0xfaf3dd, roof: 0xf1dcd5 },
     terminals: ['Puente Saavedra', 'José C. Paz / Stefani'],
@@ -31,6 +34,7 @@ export const lineCatalog = [
   },
   {
     id: '228',
+    tagline: 'Hasta Del Viso, que queda más lejos que el aguinaldo.',
     playable: false,
     livery: { body: 0x7a3fb0, stripe: 0xffd166, roof: 0xe6dcef },
     terminals: ['Puente Saavedra', 'Del Viso / Estación Toro'],
@@ -39,9 +43,10 @@ export const lineCatalog = [
   },
   {
     id: '520',
+    tagline: 'De Pilar a Derqui. Si llegás, contalo.',
     playable: false,
     livery: { body: 0xe08a1e, stripe: 0x1e2a44, roof: 0xf6e7cf },
-    terminals: ['Derqui', 'Zelaya'],
+    terminals: ['Terminal Pilar', 'Terminal Derqui'],
     corridor: 'Línea municipal de Pilar',
     note: 'Pronto'
   }
