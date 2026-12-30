@@ -201,10 +201,23 @@ export class Hud {
     const calming = state.calming && state.stress > 0.5;
     if (this.stressLabel.text !== (calming ? 'SE CALMA' : 'ESTRÉS')) this.stressLabel.setText(calming ? 'SE CALMA' : 'ESTRÉS');
     this.stressLabel.setColor(calming ? '#7fe08f' : ui.white);
-    const faces = ['(:', '(-_-)', '(ò_ó)', '(>_<)'];
-    this.stressFace.setText(ratio < 0.3 ? '(^_^)' : ratio < 0.55 ? faces[1] : ratio < 0.8 ? faces[2] : faces[3]);
-    this.stressFace.setColor(ratio < 0.7 ? ui.white : ui.badText);
-    this.stressFace.setFontSize(Math.round(u * 0.6));
+    // carita flat del chofer: verde tranquilo, ámbar tenso, rojo a punto de explotar
+    this.stressFace.setVisible(false);
+    const fx = r.x + u * 1.4;
+    const fy = r.y + r.h / 2;
+    const fr = r.h * 0.36;
+    g.fillStyle(ratio < 0.4 ? ui.good : ratio < 0.7 ? 0xffc04d : ui.bad, 1);
+    g.fillCircle(fx, fy, fr);
+    g.fillStyle(0x2a2d3e, 1);
+    g.fillCircle(fx - fr * 0.36, fy - fr * 0.18, fr * 0.12);
+    g.fillCircle(fx + fr * 0.36, fy - fr * 0.18, fr * 0.12);
+    g.lineStyle(Math.max(1.5, fr * 0.13), 0x2a2d3e, 1);
+    g.beginPath();
+    if (ratio < 0.3) g.arc(fx, fy + fr * 0.08, fr * 0.42, 0.35, Math.PI - 0.35, false);
+    else if (ratio < 0.55) { g.moveTo(fx - fr * 0.35, fy + fr * 0.38); g.lineTo(fx + fr * 0.35, fy + fr * 0.38); }
+    else if (ratio < 0.8) g.arc(fx, fy + fr * 0.78, fr * 0.42, Math.PI + 0.45, -0.45, false);
+    else { g.moveTo(fx - fr * 0.4, fy + fr * 0.42); g.lineTo(fx - fr * 0.13, fy + fr * 0.28); g.lineTo(fx + fr * 0.13, fy + fr * 0.46); g.lineTo(fx + fr * 0.4, fy + fr * 0.3); }
+    g.strokePath();
     // viñeta roja con estrés alto
     const v = this.vignette;
     v.clear();

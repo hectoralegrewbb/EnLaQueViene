@@ -57,7 +57,10 @@ export function makeRouteMapTexture(scene, key, route, w, h, livery) {
     references.forEach((r) => drawPolyline(p, r.pts.map(([lat, lng]) => project(lat, lng)), r.width * 1.1, r.width > 1 ? road : shade(road, -8)));
     const line = (route.linePoints || route.stops).map((s) => project(s.lat, s.lng));
     drawPolyline(p, line, 4, 0xfbf8f1);
-    drawPolyline(p, line, 2.4, livery.stripe);
+    // la línea del color de la franja, salvo que sea muy clara: ahí va el color de la carrocería
+    const lum = (c) => ((c >> 16) & 255) * 0.3 + ((c >> 8) & 255) * 0.59 + (c & 255) * 0.11;
+    const ink = lum(livery.stripe) > 190 ? livery.body : livery.stripe;
+    drawPolyline(p, line, 2.4, ink);
     route.stops.forEach((s, i) => {
       const { x, y } = project(s.lat, s.lng);
       const terminal = i === 0 || i === route.stops.length - 1;
@@ -65,7 +68,7 @@ export function makeRouteMapTexture(scene, key, route, w, h, livery) {
         p.circle(0xfbf8f1, x, y, 3.4);
         p.circle(livery.body, x, y, 2.4);
       } else {
-        p.circle(livery.stripe, x, y, 2);
+        p.circle(ink, x, y, 2);
         p.circle(0xfbf8f1, x, y, 1.2);
       }
     });
