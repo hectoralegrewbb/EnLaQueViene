@@ -1,4 +1,5 @@
-import { lineCatalog } from '../data/lines.js';
+import { lineCatalog, getRouteForLeg } from '../data/lines.js';
+import { RouteMapCard } from '../ui/routeMapCard.js';
 import { loadSave, levelFromXp, rankName } from '../core/saveData.js';
 import { haptics } from '../core/haptics.js';
 import { sfx } from '../audio/sfx.js';
@@ -26,6 +27,7 @@ export class GarageScene extends Phaser.Scene {
     this.terminals = this.add.text(0, 0, '', textStyle(13, ui.white, false, { align: 'center' })).setOrigin(0.5, 0).setDepth(9);
     this.tagline = this.add.text(0, 0, '', textStyle(12, ui.amberText, false, { align: 'center' })).setOrigin(0.5, 0).setDepth(9);
     this.best = this.add.text(0, 0, '', textStyle(12, ui.amberText)).setOrigin(0.5, 0).setDepth(9);
+    this.mapCard = new RouteMapCard(this, 9);
     this.prev = new TouchButton(this, { label: '◀', color: 0x34304a, depth: 10 });
     this.next = new TouchButton(this, { label: '▶', color: 0x34304a, depth: 10 });
     this.start = new TouchButton(this, { label: 'ARRANCAR', color: 0x2f7f4f, depth: 10 });
@@ -107,8 +109,10 @@ export class GarageScene extends Phaser.Scene {
     this.tagline.setText(`“${line.tagline}”`).setPosition(w / 2, this.terminals.y + this.terminals.height + u * 0.6);
     const stars = this.save.best[line.id];
     this.best.setText(stars ? `Mejor nota ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}` : '').setPosition(w / 2, this.tagline.y + this.tagline.height + u * 0.5);
-    this.start.setLabel(line.playable ? 'ARRANCAR' : 'PRONTO', line.playable ? 'Constitución > Puente Saavedra' : '');
+    const ida = line.playable ? getRouteForLeg(line.id, 'ida') : null;
+    this.start.setLabel(line.playable ? 'ARRANCAR' : 'PRONTO', ida ? `${ida.from} > ${ida.to}` : '');
     this.start.setEnabled(line.playable);
+    this.showMap(line, ida);
     this.prev.setEnabled(this.index > 0);
     this.next.setEnabled(this.index < lineCatalog.length - 1);
     const g = this.g;
@@ -159,7 +163,28 @@ export class GarageScene extends Phaser.Scene {
     haptics.pulse(20);
     this.start.setPressed(true);
     this.cameras.main.fadeOut(250, 20, 18, 31);
-    this.time.delayedCall(260, () => this.scene.start('drive', { leg: 'ida' }));
+    this.time.delayedCall(260, () => this.scene.start('drive', { leg: 'ida', line: line.id }));
+  }
+
+  // Mapa del recorrido entre la frase y el botón, si entra.
+  showMap(line, ida) {
+    const u = this.u;
+    const w = this.scale.width;
+    if (!ida) return this.mapCard.setVisible(false);
+    const h = this.scale.height;
+    let rect;
+    if (h >= w) {
+      const top = Math.round((this.best.text ? this.best.y + this.best.height : this.tagline.y + this.tagline.height) + u * 0.8);
+      const bottom = Math.round(this.start.rect.y - u * 0.8);
+      const mw = Math.min(w - u * 4, u * 22);
+      rect = { x: w / 2 - mw / 2, y: top, w: mw, h: bottom - top };
+    } else {
+      // apaisado: abajo a la derecha, al lado del cartel de la línea
+      const x = Math.round(w * 0.68);
+      rect = { x, y: Math.round(this.infoY + u * 0.6), w: w - x - u, h: Math.round(h - this.infoY - u * 1.6) };
+    }
+    const px = Math.max(2, Math.floor(Math.min(rect.w, rect.h) / 70));
+    return this.mapCard.show(ida, line.livery, rect, px, Math.round(u * 0.62));
   }
 
   leave() {

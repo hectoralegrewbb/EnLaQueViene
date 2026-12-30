@@ -1,16 +1,19 @@
 import { ui, textStyle, drawPanel } from './widgets.js';
+import { makeRouteMapTexture } from '../art/routeMapArt.js';
+import { lineById } from '../data/lines.js';
 
-// Mapa chico del recorrido real: las paradas en su posición geográfica, la línea y el colectivo.
+// Mapa chico del recorrido real en pixel art: el trazado sale de las coordenadas de las paradas
+// y encima se marcan la próxima parada, el destino del que está pagando y el colectivo.
 export class RouteMap {
   constructor(scene, route) {
     this.scene = scene;
     this.route = route;
-    this.g = scene.add.graphics().setDepth(32);
-    this.label = scene.add.text(0, 0, 'MAPA', textStyle(9, ui.muted)).setDepth(33);
-    this.north = scene.add.text(0, 0, 'N', textStyle(9, ui.muted)).setOrigin(0.5).setDepth(33);
-    const lats = route.stops.map((s) => s.lat);
-    const lngs = route.stops.map((s) => s.lng);
-    this.bounds = { minLat: Math.min(...lats), maxLat: Math.max(...lats), minLng: Math.min(...lngs), maxLng: Math.max(...lngs) };
+    this.livery = lineById(route.lineId).livery;
+    this.frame = scene.add.graphics().setDepth(32);
+    this.img = scene.add.image(0, 0, '__WHITE').setOrigin(0).setDepth(32).setVisible(false);
+    this.g = scene.add.graphics().setDepth(33);
+    this.label = scene.add.text(0, 0, 'MAPA', textStyle(9, ui.muted)).setDepth(34);
+    this.north = scene.add.text(0, 0, 'N', textStyle(9, ui.muted)).setOrigin(0.5).setDepth(34);
   }
 
   layout(layout) {
@@ -24,65 +27,64 @@ export class RouteMap {
       const size = Math.min(info.h - u * 1.6, info.w * 0.36);
       this.rect = { x: info.x + info.w - size - u * 0.9, y: info.y + u * 0.8, w: size, h: info.h - u * 1.6 };
     }
-    this.u = u;
-    this.label.setFontSize(Math.round(u * 0.5)).setPosition(this.rect.x + u * 0.35, this.rect.y + u * 0.2);
-    this.north.setFontSize(Math.round(u * 0.5)).setPosition(this.rect.x + this.rect.w - u * 0.5, this.rect.y + u * 0.45);
-    this.points = this.project(this.route.stops);
-    this.linePts = this.project(this.route.linePoints || this.route.stops);
+    const r = this.rect;
+    // escala entera para que los píxeles del mapa queden parejos
+    this.px = Math.max(1, Math.floor(Math.min(r.w, r.h) / 70));
+    const tw = Math.floor((r.w - 4) / this.px);
+    const th = Math.floor((r.h - 4) / this.px);
+    const key = `routeMap_${this.route.lineId}_${this.route.leg}_${tw}x${th}`;
+    this.project = makeRouteMapTexture(this.scene, key, this.route, tw, th, this.livery);
+    this.origin = { x: Math.round(r.x + (r.w - tw * this.px) / 2), y: Math.round(r.y + (r.h - th * this.px) / 2) };
+    this.img.setTexture(key).setScale(this.px).setPosition(this.origin.x, this.origin.y);
+    this.frame.clear();
+    drawPanel(this.frame, r, 0x0d0b12, ui.border, 3);
+    this.label.setFontSize(Math.round(u * 0.5)).setPosition(r.x + u * 0.35, r.y + u * 0.2);
+    this.north.setFontSize(Math.round(u * 0.5)).setPosition(r.x + r.w - u * 0.5, r.y + u * 0.45);
+    this.points = this.route.stops.map((s) => this.toScreen(s));
+    this.linePts = (this.route.linePoints || this.route.stops).map((s) => this.toScreen(s));
   }
 
-  // Proyección simple: longitud a x, latitud a y, corrigiendo por el coseno de la latitud.
-  project(list) {
-    const r = this.rect;
-    const pad = this.u * 0.9;
-    const b = this.bounds;
-    const k = Math.cos((b.minLat * Math.PI) / 180);
-    const spanX = (b.maxLng - b.minLng) * k || 0.001;
-    const spanY = b.maxLat - b.minLat || 0.001;
-    const scale = Math.min((r.w - pad * 2) / spanX, (r.h - pad * 2) / spanY);
-    const offX = r.x + (r.w - spanX * scale) / 2;
-    const offY = r.y + (r.h - spanY * scale) / 2;
-    return list.map((s) => ({
-      x: offX + (s.lng - b.minLng) * k * scale,
-      y: offY + (b.maxLat - s.lat) * scale
-    }));
+  toScreen(s) {
+    const p = this.project(s.lat, s.lng);
+    return { x: this.origin.x + p.x * this.px + this.px / 2, y: this.origin.y + p.y * this.px + this.px / 2 };
   }
 
   update(state, hidden) {
     // en vertical el recorrido ya se ve en la tira de paradas de arriba: el mapa sobra
     const visible = !hidden && !this.portrait;
-    this.g.setVisible(visible);
-    this.label.setVisible(visible);
-    this.north.setVisible(visible);
+    [this.frame, this.img, this.g, this.label, this.north].forEach((o) => o.setVisible(visible));
     if (!visible || !this.points) return;
     const g = this.g;
-    const pts = this.points;
+    const px = this.px;
     g.clear();
-    drawPanel(g, this.rect, 0x0d0b12, ui.border, 3);
-    g.lineStyle(3, 0x2f6fd6, 1);
-    g.beginPath();
-    this.linePts.forEach((p, i) => (i === 0 ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y)));
-    g.strokePath();
-    const next = Math.min(state.nextStopIndex, pts.length - 1);
-    pts.forEach((p, i) => {
-      const terminal = i === 0 || i === pts.length - 1;
-      const dest = state.fareRequest && state.fareRequest.passenger.destIndex === i;
-      g.fillStyle(0x0d0b12, 1);
-      g.fillCircle(p.x, p.y, terminal ? 4 : 3);
-      g.fillStyle(dest ? ui.amber : i === next ? 0xffd166 : i < next ? 0x6a6580 : 0xf4f1e8, 1);
-      g.fillCircle(p.x, p.y, terminal ? 3 : 2);
+    const next = Math.min(state.nextStopIndex, this.points.length - 1);
+    const destIndex = state.fareRequest ? state.fareRequest.passenger.destIndex : -1;
+    this.points.forEach((p, i) => {
+      if (i < next && i !== destIndex) {
+        g.fillStyle(0x6a6580, 1);
+        g.fillRect(p.x - px, p.y - px, px * 2, px * 2);
+      }
     });
-    // colectivo sobre la línea del recorrido (paradas y esquinas) según el avance
+    const blinkSlow = Math.floor(this.scene.time.now / 400) % 2 === 0;
+    const mark = (p, color) => {
+      g.fillStyle(0x0d0b12, 1);
+      g.fillRect(p.x - px * 3, p.y - px * 3, px * 6, px * 6);
+      g.fillStyle(color, 1);
+      g.fillRect(p.x - px * 2, p.y - px * 2, px * 4, px * 4);
+    };
+    if (blinkSlow) mark(this.points[next], 0xffd166);
+    if (destIndex >= 0) mark(this.points[destIndex], ui.amber);
+    // colectivo sobre la línea del recorrido según el avance
     const line = this.linePts;
     const progress = Phaser.Math.Clamp(state.linePos || 0, 0, line.length - 1);
     const i = Math.min(line.length - 2, Math.floor(progress));
     const t = progress - i;
-    const bx = line[i].x + (line[i + 1].x - line[i].x) * t;
-    const by = line[i].y + (line[i + 1].y - line[i].y) * t;
+    const bx = Math.round(line[i].x + (line[i + 1].x - line[i].x) * t);
+    const by = Math.round(line[i].y + (line[i + 1].y - line[i].y) * t);
     const blink = Math.floor(this.scene.time.now / 300) % 2 === 0;
     g.fillStyle(0x0d0b12, 1);
-    g.fillRect(bx - 4, by - 4, 8, 8);
-    g.fillStyle(blink ? 0xffffff : 0x2f6fd6, 1);
-    g.fillRect(bx - 3, by - 3, 6, 6);
+    g.fillRect(bx - px * 3, by - px * 3, px * 6, px * 6);
+    g.fillStyle(blink ? 0xffffff : this.livery.body, 1);
+    g.fillRect(bx - px * 2, by - px * 2, px * 4, px * 4);
   }
 }

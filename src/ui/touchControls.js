@@ -86,7 +86,7 @@ export class TouchControls {
       this.hintText = this.scene.add.text(0, 0, '', { fontFamily: 'Tiny5', color: ui.muted }).setDepth(70);
     }
     this.hintText.setFontSize(Math.round(u * 0.62)).setPosition(c.x + u * 0.5, c.y + u * 0.45)
-      .setText('↑ acelerar  ↓ frenar (parado: atrás)  ← → doblar\nespacio bocina · M mate · T auto · R radio · 1-4 sección');
+      .setText('↑ acelerar  ↓ frenar (parado: atrás)  ← → doblar\nespacio bocina · M mate · T auto · R radio · 1-5 sección');
   }
 
   update(state, dt = 1 / 60) {

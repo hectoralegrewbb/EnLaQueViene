@@ -48,14 +48,26 @@ export const tuning = {
     doorOpenDelay: 0.25
   },
   fare: {
-    // Secciones reales de las líneas nacionales del AMBA con SUBE registrada
-    // (argentina.gob.ar/redsube, vigente en diciembre de 2026). Sin registrar se paga el doble.
-    sections: [
-      { id: '0-3 km', maxKm: 3, price: 742.81 },
-      { id: '3-6 km', maxKm: 6, price: 861.66 },
-      { id: '6-12 km', maxKm: 12, price: 1002.80 },
-      { id: '12-27 km', maxKm: 27, price: 1151.36 }
-    ],
+    // Secciones reales con SUBE registrada (argentina.gob.ar/redsube, diciembre de 2026).
+    // Las líneas nacionales (60) y las de la provincia (203, 365, 228) tienen cuadros distintos;
+    // la página no trae un cuadro municipal aparte, así que la 520 usa el provincial.
+    // Sin registrar se paga el doble.
+    tables: {
+      national: [
+        { id: '0-3 km', maxKm: 3, price: 742.81 },
+        { id: '3-6 km', maxKm: 6, price: 861.66 },
+        { id: '6-12 km', maxKm: 12, price: 1002.80 },
+        { id: '12-27 km', maxKm: 27, price: 1151.36 },
+        { id: '+27 km', maxKm: 999, price: 1337.06 }
+      ],
+      provincial: [
+        { id: '0-3 km', maxKm: 3, price: 1348.71 },
+        { id: '3-6 km', maxKm: 6, price: 1517.29 },
+        { id: '6-12 km', maxKm: 12, price: 1685.88 },
+        { id: '12-27 km', maxKm: 27, price: 2023.06 },
+        { id: '+27 km', maxKm: 999, price: 2378.46 }
+      ]
+    },
     unregisteredMultiplier: 2,
     unregisteredChance: 0.15,
     fine: 3000,

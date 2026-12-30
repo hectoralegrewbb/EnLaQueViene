@@ -3,7 +3,7 @@ import { faceKey } from '../art/peopleArt.js';
 import { makeTexture } from '../art/pixelCanvas.js';
 import { gameBus } from '../core/gameBus.js';
 import { tuning } from '../data/tuning.js';
-import { formatMoney, sectionPrice } from '../systems/fareSystem.js';
+import { formatMoney, sectionPrice, fareSections } from '../systems/fareSystem.js';
 
 const altOptions = {
   noBalance: [{ value: 'pass', label: 'Pasá igual', sub: 'evasión', color: 0x3d5a8f }, { value: 'out', label: 'Bajate', sub: 'se enoja', color: 0x8f3d3d }],
@@ -22,8 +22,8 @@ export class FarePanel {
     this.machine = scene.add.image(0, 0, 'subeMachine').setDepth(61);
     this.screen = scene.add.text(0, 0, '', textStyle(10, ui.amberText, false, { align: 'center' })).setOrigin(0.5).setDepth(62);
     this.card = scene.add.image(0, 0, 'subeCard').setDepth(63).setVisible(false);
-    this.sectionButtons = tuning.fare.sections.map((section, i) => new TouchButton(scene, {
-      label: section.id, sub: formatMoney(section.price), color: 0x2f4f7f, depth: 62,
+    this.sectionButtons = [0, 1, 2, 3, 4].map((i) => new TouchButton(scene, {
+      label: '', sub: '', color: 0x2f4f7f, depth: 62,
       onPress: () => this.choose(i)
     }));
     this.altButtons = [0, 1].map(() => new TouchButton(scene, { label: '', sub: '', depth: 62 }));
@@ -84,11 +84,14 @@ export class FarePanel {
     const gap = u * 0.4;
     const fs = Math.round(u * 0.95);
     if (request.mode === 'sections') {
-      const n = this.sectionButtons.length;
+      const sections = fareSections();
+      const n = sections.length;
       const bw = (panel.w - u * 1.2 - gap * (n - 1)) / n;
+      const sectionFs = n > 4 ? Math.round(fs * 0.82) : fs;
       this.sectionButtons.forEach((b, i) => {
-        b.setVisible(true).setRect({ x: panel.x + u * 0.6 + i * (bw + gap), y: btnTop, w: bw, h: btnH }, fs);
-        b.setLabel(tuning.fare.sections[i].id, formatMoney(sectionPrice(i, p.unregistered)));
+        if (i >= n) return;
+        b.setVisible(true).setRect({ x: panel.x + u * 0.6 + i * (bw + gap), y: btnTop, w: bw, h: btnH }, sectionFs);
+        b.setLabel(sections[i].id, formatMoney(sectionPrice(i, p.unregistered)));
       });
     } else {
       const options = altOptions[request.mode];
@@ -153,7 +156,7 @@ export class FarePanel {
   key(index) {
     if (!this.request) return;
     if (this.request.mode === 'sections') {
-      if (this.sectionButtons[index]) this.press(this.sectionButtons[index], index);
+      if (index < fareSections().length) this.press(this.sectionButtons[index], index);
     } else if (index < 2) {
       this.press(this.altButtons[index], this.altButtons[index].value);
     }

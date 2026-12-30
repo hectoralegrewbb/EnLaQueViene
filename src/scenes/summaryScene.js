@@ -28,7 +28,7 @@ export class SummaryScene extends Phaser.Scene {
     const save = loadSave();
     const before = levelFromXp(save.xp);
     save.xp += xpGain;
-    if (!this.burnout && s.leg === 'vuelta') save.best['60'] = Math.max(save.best['60'] || 0, this.stars);
+    if (!this.burnout && s.leg === 'vuelta') save.best[s.route.lineId] = Math.max(save.best[s.route.lineId] || 0, this.stars);
     writeSave(save);
     const after = levelFromXp(save.xp);
     this.levelUp = after.level > before.level;
@@ -59,7 +59,7 @@ export class SummaryScene extends Phaser.Scene {
     ]);
     this.xpText = this.add.text(0, 0, `+${xpGain} XP · ${rankName(after.level)} (nivel ${after.level})${this.levelUp ? '  ¡SUBISTE DE NIVEL!' : ''}`, textStyle(13, ui.goodText, true, { align: 'center' })).setOrigin(0.5);
     const nextLeg = !this.burnout && s.leg === 'ida';
-    this.primary = new TouchButton(this, { label: nextLeg ? 'ARRANCAR LA VUELTA' : 'OTRA VUELTA', sub: nextLeg ? `${s.route.to} > ${s.route.from}` : 'desde Constitución', color: 0x2f7f4f });
+    this.primary = new TouchButton(this, { label: nextLeg ? 'ARRANCAR LA VUELTA' : 'OTRA VUELTA', sub: nextLeg ? `${s.route.to} > ${s.route.from}` : `desde ${s.leg === 'ida' ? s.route.from : s.route.to}`, color: 0x2f7f4f });
     this.secondary = new TouchButton(this, { label: 'MENÚ', color: 0x34304a });
     this.input.on('pointerdown', (p) => {
       if (this.primary.contains(p.x, p.y)) this.next(nextLeg);
@@ -115,7 +115,8 @@ export class SummaryScene extends Phaser.Scene {
 
   next(nextLeg) {
     sfx.unlock();
-    if (nextLeg) this.scene.start('drive', { leg: 'vuelta', carry: this.run });
-    else this.scene.start('drive', { leg: 'ida' });
+    const line = this.run.route.lineId;
+    if (nextLeg) this.scene.start('drive', { leg: 'vuelta', line, carry: this.run });
+    else this.scene.start('drive', { leg: 'ida', line });
   }
 }

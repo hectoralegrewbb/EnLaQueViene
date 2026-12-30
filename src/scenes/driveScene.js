@@ -1,5 +1,6 @@
 import { tuning } from '../data/tuning.js';
 import { getRouteForLeg, lineCatalog } from '../data/lines.js';
+import { useFareTable } from '../systems/fareSystem.js';
 import { gameBus } from '../core/gameBus.js';
 import { inputState, isTouchDevice } from '../core/inputState.js';
 import { createRng, seedFromUrl } from '../core/rng.js';
@@ -30,7 +31,9 @@ export class DriveScene extends Phaser.Scene {
   }
 
   init(data) {
-    this.leg = data.leg || new URLSearchParams(location.search).get('leg') || 'ida';
+    const params = new URLSearchParams(location.search);
+    this.leg = data.leg || params.get('leg') || 'ida';
+    this.lineId = data.line || params.get('line') || '60';
     this.carry = data.carry || null;
   }
 
@@ -40,7 +43,8 @@ export class DriveScene extends Phaser.Scene {
     this.hardBrakeCooldown = 0;
     this.scrapeCooldown = 0;
     this.rng = createRng(seedFromUrl() + (this.leg === 'vuelta' ? 7 : 0));
-    const route = getRouteForLeg(this.leg);
+    const route = getRouteForLeg(this.lineId, this.leg);
+    useFareTable(route.fare);
     this.state = createRunState(route, this.carry);
     this.registry.set('run', this.state);
     const line = lineCatalog.find((l) => l.id === route.lineId);
@@ -155,13 +159,13 @@ export class DriveScene extends Phaser.Scene {
 
   setupKeys() {
     const k = this.input.keyboard;
-    this.keys = k.addKeys('UP,DOWN,LEFT,RIGHT,W,A,S,D,SPACE,H,M,ONE,TWO,THREE,FOUR,ESC');
+    this.keys = k.addKeys('UP,DOWN,LEFT,RIGHT,W,A,S,D,SPACE,H,M,ONE,TWO,THREE,FOUR,FIVE,ESC');
     k.on('keydown-SPACE', () => this.honk());
     k.on('keydown-H', () => this.honk());
     k.on('keydown-M', () => this.mate());
     k.on('keydown-T', () => this.toggleAutoDrive());
     k.on('keydown-R', () => this.nextStation());
-    ['ONE', 'TWO', 'THREE', 'FOUR'].forEach((name, i) => k.on(`keydown-${name}`, () => gameBus.emit('fareKey', i)));
+    ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE'].forEach((name, i) => k.on(`keydown-${name}`, () => gameBus.emit('fareKey', i)));
     k.on('keydown', () => sfx.unlock());
   }
 

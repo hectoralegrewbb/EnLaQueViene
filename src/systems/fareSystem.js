@@ -2,14 +2,25 @@ import { tuning } from '../data/tuning.js';
 
 // Cobro como en la realidad: el chofer marca la sección según los kilómetros que viaja
 // cada uno y el pasajero apoya la SUBE.
+let activeTable = tuning.fare.tables.national;
+
+// Cada línea cobra con el cuadro de su jurisdicción.
+export function useFareTable(name) {
+  activeTable = tuning.fare.tables[name] || tuning.fare.tables.national;
+}
+
+export function fareSections() {
+  return activeTable;
+}
+
 export function correctSectionIndex(km) {
-  const sections = tuning.fare.sections;
+  const sections = activeTable;
   const index = sections.findIndex((s) => km <= s.maxKm);
   return index < 0 ? sections.length - 1 : index;
 }
 
 export function sectionPrice(index, unregistered = false) {
-  const base = tuning.fare.sections[index].price;
+  const base = activeTable[index].price;
   return unregistered ? base * tuning.fare.unregisteredMultiplier : base;
 }
 

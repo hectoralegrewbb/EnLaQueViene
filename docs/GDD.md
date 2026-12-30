@@ -1,8 +1,8 @@
-# En La Que Viene · Documento de diseño (v0.7)
+# En La Que Viene · Documento de diseño (v0.8)
 
 Juego de manejo, gestión y algo de RPG. Sos chofer de colectivo en Buenos Aires y sacás el colectivo de la base y completás el recorrido de ida y vuelta sin perder la paciencia: frenar en todas las paradas, cobrar bien, no olvidarte de nadie, esquivar a los que manejan mal y bancarte a los pasajeros difíciles.
 
-Estado: prototipo jugable del primer recorrido (Línea 60, Constitución ↔ Puente Saavedra) en la rama `prototipo-recorrido-1`, publicado para pruebas desde `gh-pages`. v0.2 (29/12/2026) incorpora las decisiones de Hector: paradas opcionales contra reloj, cobro con SUBE, recorrido y precio reales, 520 de Pilar. v0.3 (29/12/2026, después de probarlo): giros reales en las esquinas con la cámara girando en 2.5D, tránsito alrededor todo el tiempo y estrés que baja solo si no pasa nada. v0.4 (29/12/2026): manejo más fluido, autos que no se enciman, salida desde la base sin pasajeros, sin paciencia no se pierde (te peleás) y estacionar mal se cobra. v0.5 (29/12/2026, pedido de Hector: "volvamos atrás, con el colectivo yendo hacia delante, mejoremos los controles y el gameplay" y "saca el doblar"): avenida derecha sin esquinas, volante táctil analógico, asistencia de carril, guía de frenado, paradas perfectas con racha y seguir de largo sin castigo si la parada está vacía. Se dejó de lado el mapa estilo Google Maps. v0.6 (30/12/2026, pedido de Hector por partes): pantalla de carga, menú limpio, selector de líneas en carrusel con el colectivo en pseudo 3D, juego menos cargado, manejo automático, autos estacionados, marcha atrás, música chiptune y radio con noticias (sección 17). v0.7 (30/12/2026, pedido de Hector): botones solo con íconos y un único estilo de tablero, asientos curvos con personalidad y un armador de pasajeros (sección 18). Lo marcado con **[validar]** sigue abierto.
+Estado: prototipo jugable del primer recorrido (Línea 60, Constitución ↔ Puente Saavedra) en la rama `prototipo-recorrido-1`, publicado para pruebas desde `gh-pages`. v0.2 (29/12/2026) incorpora las decisiones de Hector: paradas opcionales contra reloj, cobro con SUBE, recorrido y precio reales, 520 de Pilar. v0.3 (29/12/2026, después de probarlo): giros reales en las esquinas con la cámara girando en 2.5D, tránsito alrededor todo el tiempo y estrés que baja solo si no pasa nada. v0.4 (29/12/2026): manejo más fluido, autos que no se enciman, salida desde la base sin pasajeros, sin paciencia no se pierde (te peleás) y estacionar mal se cobra. v0.5 (29/12/2026, pedido de Hector: "volvamos atrás, con el colectivo yendo hacia delante, mejoremos los controles y el gameplay" y "saca el doblar"): avenida derecha sin esquinas, volante táctil analógico, asistencia de carril, guía de frenado, paradas perfectas con racha y seguir de largo sin castigo si la parada está vacía. Se dejó de lado el mapa estilo Google Maps. v0.6 (30/12/2026, pedido de Hector por partes): pantalla de carga, menú limpio, selector de líneas en carrusel con el colectivo en pseudo 3D, juego menos cargado, manejo automático, autos estacionados, marcha atrás, música chiptune y radio con noticias (sección 17). v0.7 (30/12/2026, pedido de Hector): botones solo con íconos y un único estilo de tablero, asientos curvos con personalidad y un armador de pasajeros (sección 18). v0.8 (30/12/2026, pedido de Hector): las cinco líneas jugables con ida y vuelta, colores reales y mapa de cada recorrido en pixel art (sección 19). Lo marcado con **[validar]** sigue abierto.
 
 ---
 
@@ -300,3 +300,28 @@ Pedido de Hector (30/12/2026), por partes.
 - **Asientos:** 20x20, respaldo curvo con manija cromada y almohadón. Cada partida elige una tela de colectivo (zigzag, rombos, lunares, rayas) y cada asiento tiene su desgaste fijo: parche, cinta, chicle, tajo o calcomanía. Los lugares para ir parado son caño con agarradera.
 - **Armador de pasajeros** (`src/art/passengerMaker.js`): cada pasajero combina cabeza (4 formas), 6 tonos de piel, 11 peinados, color de pelo (natural, canas o teñido), ropa (remera, camisa, buzo, rayas, campera), gorra o gorro, anteojos o lentes de sol, bigote o barba, pecas, cachetes y aro. El azar usa la semilla de la partida, así que cada partida trae gente nueva, y va aparte del azar del juego (no cambia quién sube ni adónde va). Cada tipo conserva su señal: el inspector con gorra y placa, el colado con la capucha puesta, el borracho colorado, el distraído con auriculares. La figura en la vereda sale del mismo armador.
 - **Expresión:** ojos de un píxel, cejas y boca. Ánimos: normal, contento, molesto, enojado, dormido. Parpadean cada tanto a destiempo y respiran un píxel.
+
+## 19. Las cinco líneas, sus colores y el mapa (v0.8)
+
+Recorridos (relevados el 30/12/2026; las paradas son una selección para el juego y las coordenadas son aproximadas):
+
+| Línea | Tramo jugable | Corredor | Fuente | Tarifa |
+|---|---|---|---|---|
+| 60 | Constitución ↔ Puente Saavedra | Callao, Las Heras, Santa Fe, Luis M. Campos, Juramento, Cabildo | Transit, Revista Colectibondi, OSM | nacional |
+| 203 | Puente Saavedra ↔ Estación Pilar | Maipú, Santa Fe (Martínez), Centenario, San Fernando, Ruta 197, Panamericana ramal Pilar | Transit, OSM (tracestrack) | provincial |
+| 365 | Puente Saavedra ↔ Stefani x Carupá | Maipú, Santa Fe, Centenario, Carupá, Ruta 197, Hipólito Yrigoyen, Ruta 24 | Transit, OSM (tracestrack) | provincial |
+| 228 | Puente Saavedra ↔ Del Viso | Zufriategui, Panamericana (Melo, Unicenter, Fondo de la Legua, Ruta 202, Ruta 197), Tortugas Open Mall, Constituyentes | Transit | provincial |
+| 520 | Estación Pilar ↔ Estación Pte. Derqui | Nazarre, Vergani, Lagomarsino (Ruta 8), Av. Perón, Av. de Mayo | Decreto 1799/19 de Pilar (SIBOM), recorrido 1 | provincial |
+
+- La vuelta de 203, 365, 228 y 520 se arma con las mismas paradas al revés (`data/routes/legTools.js`); la 60 tiene su vuelta real distinta.
+- **[validar]** 228: El Cronista (22/04/2025) contó que dejó de funcionar el servicio hasta Zárate; Transit sigue mostrando la línea. 520: La Izquierda Diario (29/03/2024) contó un corte en barrios de Derqui.
+- Tarifas con SUBE registrada (argentina.gob.ar/redsube, diciembre 2026): nacional 742,81 / 861,66 / 1.002,80 / 1.151,36 / 1.337,06; provincial 1.348,71 / 1.517,29 / 1.685,88 / 2.023,06 / 2.378,46 (secciones 0-3, 3-6, 6-12, 12-27 y más de 27 km). La página no trae cuadro municipal: la 520 usa el provincial **[validar]**.
+
+Colores:
+
+- **60:** amarillo crema abajo, franja roja y techo azul noche (BusARG; Wikipedia lo llama "viejo corte" y menciona un "nuevo corte" rojo y blanco sin fecha) **[validar]**.
+- **365 y 228 (Metropol):** blancos con la rosa en los costados, desde 2021 (Revista Colectibondi).
+- **203 (Azul S.A.T.A.):** se usan los de La Independencia, la empresa anterior (los de la 60 invertidos, según BusARG); los actuales no se encontraron **[validar]**.
+- **520 (La Central de Escobar):** sin fuente; quedan los del prototipo **[validar]**.
+
+Mapa en pixel art (`art/routeMapArt.js`): se dibuja desde las coordenadas, a píxel entero, con el río y la costa, la General Paz, la Panamericana con sus ramales y las rutas 197, 8 y 24 como referencia, y encima el trazado de la línea en su color con las paradas. Se ve en el selector de líneas (debajo de la frase, o a la derecha en apaisado) y en el panel del mapa durante el viaje, con la próxima parada, el destino del pasajero que paga y el colectivo moviéndose.
