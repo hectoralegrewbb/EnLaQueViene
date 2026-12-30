@@ -35,11 +35,11 @@ export class Hud {
     const u = layout.unit;
     const top = layout.top;
     const line = lineCatalog.find((x) => x.id === state.route.lineId);
-    this.livery = line.livery;
+    this.livery = state.route.livery || line.livery;
     const row1H = Math.round(u * 2.6);
     this.row1H = row1H;
     // número de la línea sobre su color: letra oscura si la carrocería es clara (Metropol)
-    const body = line.livery.body;
+    const body = this.livery.body;
     const light = ((body >> 16) & 255) * 0.3 + ((body >> 8) & 255) * 0.59 + (body & 255) * 0.11 > 160;
     this.badge.setText(line.id).setColor(light ? '#262a3b' : ui.white)
       .setFontSize(Math.round(u * (line.id.length > 2 ? 0.75 : 1.1))).setPosition(u * 1.6, top.y + row1H * 0.42);

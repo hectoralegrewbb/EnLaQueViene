@@ -59,8 +59,8 @@ export const lineCatalog = [
     id: '57',
     tagline: 'Diecinueve ramales y vos justo agarraste el que no era.',
     playable: true,
-    // sin foto de referencia: colores a confirmar con Hector
-    livery: { body: 0xf1f0ea, stripe: 0xc8322a, roof: 0x2c5aa0 },
+    // Pilar Express: blanca con franjas azules y rojas (foto de Hector; eligió esta versión y no la de Atlántida, 30/12/2026)
+    livery: { body: 0xf1f0ea, stripe: 0x2f5fb8, roof: 0xe9eaec, ac: 0xd8322e },
     terminals: ['Plaza Italia', 'Luján'],
     corridor: 'Av. San Martín, Balbín, Camino del Buen Ayre, San Miguel, Ruta 23, Moreno, Gral. Rodríguez y Ruta 7',
     note: 'Recorrido D: Plaza Italia - Terminal de Luján.'
@@ -69,8 +69,8 @@ export const lineCatalog = [
     id: '510',
     tagline: 'Al Parque Industrial, con el turno de las seis encima.',
     playable: true,
-    // sin foto de referencia: colores a confirmar con Hector
-    livery: { body: 0x2f9a5c, stripe: 0xf1f0ea, roof: 0xf2c21c },
+    // Pilar Bus: blanca con detalles bordó (foto de Hector, 30/12/2026)
+    livery: { body: 0xf1f0ea, stripe: 0xa8243a, roof: 0xe9eaec, ac: 0xa8243a },
     terminals: ['Estación Pilar', 'Parque Industrial'],
     corridor: 'Tomás Márquez, Gamboa, San Martín, Ferrarotti, Ruta 8 y Arturo Frondizi',
     note: 'Ramal 1: Estación Pilar - Parque Industrial por Ruta 8.'
@@ -79,8 +79,8 @@ export const lineCatalog = [
     id: '90',
     tagline: 'Ahora le dicen 151, pero para el barrio sigue siendo la 90.',
     playable: true,
-    // sin foto de referencia: colores a confirmar con Hector
-    livery: { body: 0x7a4fb8, stripe: 0xf2c21c, roof: 0xe9eaec },
+    // Metropol: blanca con franja gris oscura y la rosa (foto de Hector, 30/12/2026)
+    livery: { body: 0xf1f0ea, stripe: 0x4a4f5e, roof: 0xe9eaec },
     terminals: ['Barrio 21-24', 'Vicente López'],
     corridor: 'Osvaldo Cruz, Caseros, Brasil, Entre Ríos, Av. de Mayo, Córdoba, Elcano, García del Río y Cabildo',
     note: 'Desde agosto de 2025 sigue como 151 ramal B.'
@@ -89,8 +89,8 @@ export const lineCatalog = [
     id: '325',
     tagline: 'Ruta 3: el bache viene incluido en el boleto.',
     playable: true,
-    // sin foto de referencia: colores a confirmar con Hector
-    livery: { body: 0xe8722c, stripe: 0x1c1c22, roof: 0xf1f0ea },
+    // blanca con franja roja arriba y faldón azul con franja roja (foto de Hector, 30/12/2026)
+    livery: { body: 0x2f5fb8, stripe: 0xd8322e, roof: 0xf1f0ea },
     terminals: ['Don Juan', 'Liniers'],
     corridor: 'Av. Luro, El Mirador, Ruta 3 (Metrobús), San Justo, Ramos Mejía y Rivadavia',
     note: 'Don Juan - Liniers por El Mirador y Ruta 3.'

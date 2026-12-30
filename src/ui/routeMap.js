@@ -8,7 +8,7 @@ export class RouteMap {
   constructor(scene, route) {
     this.scene = scene;
     this.route = route;
-    this.livery = lineById(route.lineId).livery;
+    this.livery = route.livery || lineById(route.lineId).livery;
     this.frame = scene.add.graphics().setDepth(32);
     this.img = scene.add.image(0, 0, '__WHITE').setOrigin(0).setDepth(32).setVisible(false);
     this.g = scene.add.graphics().setDepth(33);
