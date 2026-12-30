@@ -54,6 +54,46 @@ export const lineCatalog = [
     terminals: ['Estación Pilar', 'Estación Derqui'],
     corridor: 'Nazarre, Vergani, Lagomarsino (Ruta 8), Av. Perón y Av. de Mayo',
     note: 'Línea municipal de Pilar, recorrido 1.'
+  },
+  {
+    id: '57',
+    tagline: 'Diecinueve ramales y vos justo agarraste el que no era.',
+    playable: true,
+    // sin foto de referencia: colores a confirmar con Hector
+    livery: { body: 0xf1f0ea, stripe: 0xc8322a, roof: 0x2c5aa0 },
+    terminals: ['Plaza Italia', 'Luján'],
+    corridor: 'Av. San Martín, Balbín, Camino del Buen Ayre, San Miguel, Ruta 23, Moreno, Gral. Rodríguez y Ruta 7',
+    note: 'Recorrido D: Plaza Italia - Terminal de Luján.'
+  },
+  {
+    id: '510',
+    tagline: 'Al Parque Industrial, con el turno de las seis encima.',
+    playable: true,
+    // sin foto de referencia: colores a confirmar con Hector
+    livery: { body: 0x2f9a5c, stripe: 0xf1f0ea, roof: 0xf2c21c },
+    terminals: ['Estación Pilar', 'Parque Industrial'],
+    corridor: 'Tomás Márquez, Gamboa, San Martín, Ferrarotti, Ruta 8 y Arturo Frondizi',
+    note: 'Ramal 1: Estación Pilar - Parque Industrial por Ruta 8.'
+  },
+  {
+    id: '90',
+    tagline: 'Ahora le dicen 151, pero para el barrio sigue siendo la 90.',
+    playable: true,
+    // sin foto de referencia: colores a confirmar con Hector
+    livery: { body: 0x7a4fb8, stripe: 0xf2c21c, roof: 0xe9eaec },
+    terminals: ['Barrio 21-24', 'Vicente López'],
+    corridor: 'Osvaldo Cruz, Caseros, Brasil, Entre Ríos, Av. de Mayo, Córdoba, Elcano, García del Río y Cabildo',
+    note: 'Desde agosto de 2025 sigue como 151 ramal B.'
+  },
+  {
+    id: '325',
+    tagline: 'Ruta 3: el bache viene incluido en el boleto.',
+    playable: true,
+    // sin foto de referencia: colores a confirmar con Hector
+    livery: { body: 0xe8722c, stripe: 0x1c1c22, roof: 0xf1f0ea },
+    terminals: ['Don Juan', 'Liniers'],
+    corridor: 'Av. Luro, El Mirador, Ruta 3 (Metrobús), San Justo, Ramos Mejía y Rivadavia',
+    note: 'Don Juan - Liniers por El Mirador y Ruta 3.'
   }
 ];
 
@@ -68,6 +108,7 @@ export const placeTags = {
   plaza: { crowd: 1.1, aggressive: 0.25, label: 'Plaza del Congreso', hint: 'Gente apurada y con poca paciencia.' },
   subway: { crowd: 1.4, label: 'Subte', hint: 'Combinación con el subte.' },
   terminal: { crowd: 1.5, label: 'Cabecera', hint: 'Cabecera del recorrido.' },
+  industrial: { crowd: 1.5, label: 'Parque Industrial', hint: 'Cambio de turno: los operarios suben todos juntos y con sueño.' },
   tourism: { crowd: 1.1, label: 'Turismo', hint: 'Turistas que preguntan si este va para donde ellos van.' }
 };
 

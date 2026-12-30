@@ -5,6 +5,7 @@ import { haptics } from '../core/haptics.js';
 import { sfx } from '../audio/sfx.js';
 import { ui, textStyle, titleStyle, drawPanel, TouchButton } from '../ui/widgets.js';
 import { MenuBackdrop } from '../ui/menuBackdrop.js';
+import { FuzzyDice } from '../ui/fuzzyDice.js';
 import { radio } from '../audio/radio.js';
 
 // Menú de inicio: cartel con el nombre y tres botones. Nada más.
@@ -20,7 +21,8 @@ export class TitleScene extends Phaser.Scene {
     makeCityTextures(this, createRng(1234));
     radio.off();
     this.backdrop = new MenuBackdrop(this);
-    this.g = this.add.graphics().setDepth(3);
+    this.dice = new FuzzyDice(this, 3.5);
+    this.g = this.add.graphics().setDepth(3.6);
     this.title = this.add.text(0, 0, 'EN LA QUE VIENE', titleStyle(32)).setOrigin(0.5).setDepth(4);
     this.subtitle = this.add.text(0, 0, 'Chofer de colectivo', textStyle(14, ui.white)).setOrigin(0.5).setDepth(4);
     this.buttons = [
@@ -61,6 +63,9 @@ export class TitleScene extends Phaser.Scene {
     const bw = Math.min(w - u * 4, u * 18);
     const bh = u * 3.4;
     const top = Math.max(signY + signH + u * 3, h * 0.48);
+    // los dados cuelgan del cartel, en el hueco hasta los botones
+    const gap = top - (signY + signH);
+    this.dice.layout(w / 2, signY + signH - u * 0.3, Math.max(u * 2, Math.min(u * 6, gap * 0.34)), gap);
     this.buttons.forEach(({ btn }, i) => {
       btn.setRect({ x: w / 2 - bw / 2, y: top + i * (bh + u * 0.9), w: bw, h: bh }, Math.round(u * (i === 0 ? 1.5 : 1.15)));
     });
@@ -82,5 +87,6 @@ export class TitleScene extends Phaser.Scene {
 
   update(time, delta) {
     this.backdrop.update(delta);
+    this.dice.update(delta);
   }
 }

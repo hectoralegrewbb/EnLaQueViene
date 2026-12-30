@@ -1,5 +1,7 @@
 import { tuning } from '../data/tuning.js';
-import { passengerTypes, passengerWeights, firstNames } from '../data/passengerTypes.js';
+import { passengerTypes, passengerWeights } from '../data/passengerTypes.js';
+import { quirks } from '../data/passengerTraits.js';
+import { createProfile, boardingLine, reasonBias } from './passengerProfile.js';
 import { placeTags } from '../data/lines.js';
 import { createLook } from '../art/peopleArt.js';
 import { gameBus } from '../core/gameBus.js';
@@ -18,53 +20,78 @@ export class PassengerSystem {
     // azar aparte para las caras: no cambia quién sube ni adónde va
     this.lookRng = createRng(rng.int(1, 1e9));
     this.stress = stress;
+    // Cada partida tiene su propio humor de ciudad: más o menos gente, más o menos problemas.
+    const r = this.rng;
+    this.cityWeights = {
+      normal: passengerWeights.normal * r.range(0.8, 1.2),
+      distraido: passengerWeights.distraido * r.range(0.4, 1.8),
+      agresivo: passengerWeights.agresivo * r.range(0.3, 2.2)
+    };
+    this.cityCrowd = r.range(0.8, 1.25);
     this.script = this.buildScript();
   }
 
-  // Eventos garantizados para que el primer recorrido muestre cada sistema.
+  // Eventos especiales al azar: puede haber inspector o no, y el colado o el borracho suben en cualquier parada.
   buildScript() {
     const last = this.state.route.stops.length - 1;
-    if (this.state.leg === 'ida') {
-      return { agresivo: 1, borracho: 2, colado: 5, inspector: this.rng.int(6, 8) };
-    }
-    return { colado: 1, borracho: this.rng.int(2, 3), agresivo: this.rng.int(4, 5), inspector: this.rng.int(5, Math.min(7, last - 1)) };
+    const r = this.rng;
+    const script = {};
+    if (r.chance(0.55)) script.agresivo = r.int(1, Math.max(1, last - 2));
+    if (r.chance(0.5)) script.borracho = r.int(1, Math.max(1, last - 2));
+    if (r.chance(0.6)) script.colado = r.int(1, Math.max(1, last - 1));
+    if (last > 3 && r.chance(0.6)) script.inspector = r.int(Math.min(3, last - 1), last - 1);
+    return script;
   }
 
-  create(type, boardIndex, destIndex) {
+  create(type, boardIndex, destIndex, profile) {
     const def = passengerTypes[type];
-    const look = createLook(this.lookRng, type);
+    const prof = profile || createProfile(this.rng, type, type !== 'inspector' && this.state.weatherMoodRoll ? this.state.weatherMoodRoll() : 'ok');
+    const look = createLook(this.lookRng, type, prof.age, this.state.weatherCold?.());
+    const quirk = prof.quirk ? quirks[prof.quirk] : null;
     return {
       id: nextId++,
       type,
       def,
       look,
-      name: this.rng.pick(firstNames),
+      profile: prof,
+      tagLabel: prof.label,
+      name: prof.name,
+      slow: prof.slow,
+      quirk,
+      quirkTimer: quirk ? this.rng.range(...quirk.every) * 0.6 : 0,
       boardIndex,
       destIndex,
       noBalanceRoll: this.rng.chance(def.noBalance),
       unregistered: this.rng.chance(tuning.fare.unregisteredChance),
       km: this.state.route.kmAt[destIndex] - this.state.route.kmAt[boardIndex],
       paid: 'pending',
-      mood: type !== 'inspector' && this.state.weatherMoodRoll ? this.state.weatherMoodRoll() : 'ok',
+      mood: prof.startMood,
       calm: 0,
       behaviorTimer: def.onboard ? this.rng.range(...def.onboard.every) : 0,
       asleep: false,
-      sleepTimer: type === 'distraido' ? this.rng.range(5, 9) : 0,
+      sleepTimer: type === 'distraido' ? this.rng.range(5, 9) * (prof.sleepy ? 0.6 : 1) : 0,
       rang: false,
       flagged: false,
       leaveNext: false,
-      line: this.rng.pick(def.lines)
+      line: boardingLine(this.rng, prof, def.lines, type)
     };
   }
 
-  pickDestination(boardIndex, minAhead = 1) {
+  // Nuevo pasajero con su destino elegido según por qué viaja.
+  spawn(type, boardIndex, minAhead) {
+    const profile = createProfile(this.rng, type, type !== 'inspector' && this.state.weatherMoodRoll ? this.state.weatherMoodRoll() : 'ok');
+    return this.create(type, boardIndex, this.pickDestination(boardIndex, minAhead, profile), profile);
+  }
+
+  pickDestination(boardIndex, minAhead = 1, profile = null) {
     const stops = this.state.route.stops;
     const weights = {};
     for (let i = boardIndex + minAhead; i < stops.length; i++) {
       const distance = i - boardIndex;
       let w = distance <= 6 ? 7 - distance * 0.6 : 2;
       stops[i].tags.forEach((tag) => { w *= (placeTags[tag]?.crowd || 1) * 0.5 + 0.5; });
-      weights[i] = w;
+      if (profile) w *= reasonBias(profile, stops[i].tags);
+      weights[i] = w * this.rng.range(0.6, 1.4);
     }
     if (Object.keys(weights).length === 0) return stops.length - 1;
     return Number(this.rng.weighted(weights));
@@ -86,13 +113,13 @@ export class PassengerSystem {
       aggressive = Math.max(aggressive, t.aggressive || 0);
     });
     const room = tuning.bus.capacity - this.state.onboard.length;
-    const count = Math.max(0, Math.min(room, Math.round(this.rng.range(1.5, 3.4) * crowd * (this.state.crowdBoost || 1) * (this.state.weatherCrowd || 1))));
+    const count = Math.max(0, Math.min(room, Math.round(this.rng.range(1.2, 3.8) * crowd * this.cityCrowd * (this.state.crowdBoost || 1) * (this.state.weatherCrowd || 1))));
     const queue = [];
     for (let i = 0; i < count; i++) {
-      const weights = { ...passengerWeights, borracho: drunk * 20 + (this.state.weatherDrunk || 0), agresivo: passengerWeights.agresivo + aggressive * 30 };
+      const weights = { ...this.cityWeights, borracho: drunk * 20 + (this.state.weatherDrunk || 0), agresivo: this.cityWeights.agresivo + aggressive * 30 };
       let type = this.rng.weighted(weights);
       if (type === 'borracho' && this.countType('borracho') > 0) type = 'normal';
-      queue.push(this.create(type, stopIndex, this.pickDestination(stopIndex, type === 'distraido' ? 2 : 1)));
+      queue.push(this.spawn(type, stopIndex, type === 'distraido' ? 2 : 1));
     }
     const forced = Object.entries(this.script).filter(([, idx]) => idx === stopIndex).map(([type]) => type);
     forced.forEach((type) => {
@@ -101,7 +128,7 @@ export class PassengerSystem {
         queue.push(this.create('inspector', stopIndex, Math.min(stopIndex + 1, stops.length - 1)));
         return;
       }
-      queue.unshift(this.create(type, stopIndex, this.pickDestination(stopIndex, 2)));
+      queue.unshift(this.spawn(type, stopIndex, 2));
     });
     return queue;
   }
@@ -114,7 +141,7 @@ export class PassengerSystem {
   }
 
   createColado(stopIndex) {
-    const p = this.create('colado', stopIndex, this.pickDestination(stopIndex, 1));
+    const p = this.spawn('colado', stopIndex, 1);
     p.unregistered = false;
     p.paid = 'none';
     p.flagged = true;
@@ -128,6 +155,22 @@ export class PassengerSystem {
   board(passenger) {
     this.state.onboard.push(passenger);
     if (passenger.type !== 'inspector') addStat(this.state, 'carried');
+    this.offerSeat(passenger);
+  }
+
+  // Un mayor que queda parado: a veces alguien joven sentado le deja el asiento.
+  offerSeat(p) {
+    const list = this.state.onboard;
+    if (p.profile?.age !== 'old' || !this.isStanding(p)) return;
+    const seated = list.slice(0, tuning.bus.seats).filter((q) => ['teen', 'young'].includes(q.profile?.age) && q.type === 'normal');
+    if (!seated.length || !this.rng.chance(0.6)) return;
+    const giver = this.rng.pick(seated);
+    const a = list.indexOf(giver);
+    const b = list.indexOf(p);
+    list[a] = p;
+    list[b] = giver;
+    gameBus.emit('passengerSays', { passenger: giver, text: this.rng.pick(['Siéntese, por favor.', 'Tome mi lugar, señora.', 'Vaya, siéntese tranquilo.']) });
+    this.stress.relieve(1, 'Le dejaron el asiento');
   }
 
   remove(passenger) {
@@ -183,6 +226,7 @@ export class PassengerSystem {
           p.mood = 'asleep';
         }
       }
+      if (p.quirk && p.calm <= 0) this.updateQuirk(p, dt);
       const behavior = p.def.onboard;
       if (!behavior || p.calm > 0) continue;
       p.behaviorTimer -= dt;
@@ -208,6 +252,23 @@ export class PassengerSystem {
     ctx?.onMisbehave?.(p);
   }
 
+  // Manías a bordo: el que habla por teléfono a los gritos, el de la música, el que charla...
+  updateQuirk(p, dt) {
+    p.quirkTimer -= dt;
+    if (p.quirkTimer > 0) return;
+    const q = p.quirk;
+    p.quirkTimer = this.rng.range(...q.every);
+    p.quirkActive = q.stress > 0;
+    gameBus.emit('passengerSays', { passenger: p, text: this.rng.pick(q.lines), trouble: q.stress > 0 });
+    if (q.stress > 0) {
+      this.stress.add(q.stress, `${p.name} molesta a todos`);
+      if (p.mood === 'happy') p.mood = 'ok';
+    } else if (q.stress < 0) {
+      this.stress.relieve(-q.stress, `${p.name} te tira buena onda`);
+      p.mood = 'happy';
+    }
+  }
+
   onHardBrake() {
     let complaints = 0;
     this.state.onboard.forEach((p) => {
@@ -220,7 +281,7 @@ export class PassengerSystem {
         p.mood = 'angry';
         this.stress.add(p.def.onboard.onHardBrake, `${p.name} se golpeó`);
         gameBus.emit('passengerSays', { passenger: p, text: '¡Pero frená despacio!', trouble: true });
-      } else if (this.isStanding(p) && this.rng.chance(0.35)) {
+      } else if (this.isStanding(p) && this.rng.chance(0.15 + 0.4 * (1 - (p.profile?.patience ?? 0.5)))) {
         p.mood = 'annoyed';
         complaints++;
       }
@@ -252,6 +313,15 @@ export class PassengerSystem {
         p.mood = 'angry';
         gameBus.emit('passengerSays', { passenger: p, text: 'Ufa... me bajo en la próxima.' });
       }
+      return true;
+    }
+    if (p.quirkActive && p.calm <= 0) {
+      p.quirkActive = false;
+      p.calm = p.quirk.calmFor || 20;
+      p.quirkTimer = Math.max(p.quirkTimer, p.calm);
+      sfx.calm();
+      gameBus.emit('passengerSays', { passenger: p, text: this.rng.pick(p.quirk.calmed || ['Perdón.']) });
+      this.stress.relieve(1, 'Le pediste que pare');
       return true;
     }
     if (p.type === 'distraido' && p.asleep) {

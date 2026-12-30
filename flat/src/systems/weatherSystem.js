@@ -52,6 +52,7 @@ export class WeatherSystem {
     this.rainTimer = rng.range(50, 90);
     state.weather = { time: this.time, sky: this.sky, rain: this.rain, dark: this.dark };
     state.weatherMoodRoll = () => this.moodRoll();
+    state.weatherCold = () => this.rain > 0.4 || this.dark > 0.5;
     this.overlay = scene.add.rectangle(0, 0, 10, 10, 0x0a1030, 0).setDepth(30);
     this.overlay.__fixed = true;
     this.sunTint = scene.add.rectangle(0, 0, 10, 10, 0xffcf7a, 0).setDepth(30.5).setBlendMode(Phaser.BlendModes.ADD);

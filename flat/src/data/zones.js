@@ -24,6 +24,13 @@ export const zones = {
     far: { keys: 'house', count: 8, h: [0.25, 0.4], gap: 0.15 },
     crossings: true, trees: 0.5, treeKey: 'tree', parked: true
   },
+  // parque industrial: galpones a los dos lados, calles anchas y pocos árboles
+  industrial: {
+    leftGround: 'vergeTile', rightGround: 'vergeTile',
+    near: { keys: 'galpon', count: 3, h: [0.4, 0.6], gap: 0.12, extra: [['lowShop', 2, 0.3]] },
+    far: { keys: 'galpon', count: 3, h: [0.4, 0.6], gap: 0.1 },
+    crossings: true, trees: 0.3, treeKey: 'tree', parked: true
+  },
   // ruta de cuatro carriles: dos para cada mano con cantero en el medio
   route: {
     road: 'routeRoadTile', leftRoad: 'oncomingTile', divider: 'medianTile', rightGround: 'gravel',

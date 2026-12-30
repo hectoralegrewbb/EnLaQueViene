@@ -21,8 +21,10 @@ export class AutoPilot {
     const nextIndex = s.nextStopIndex;
     const stopY = nextIndex < sc.world.stopYs.length ? sc.world.stopYs[nextIndex] : null;
     let targetX = tuning.world.laneCenters[2] - 4;
-    const blocker = this.carAhead(bus.x, 150 + Math.max(0, bus.speed));
-    if (blocker && (stopY === null || bus.y - stopY > 260)) targetX = tuning.world.laneCenters[1];
+    const blocker = this.carAhead(bus.x, 150 + Math.max(0, bus.speed), true) || this.parkedNear(bus);
+    const hold = sc.peds ? sc.peds.holdLine(bus) : null;
+    // frenando por un rojo o un peatón no cambia de carril
+    if (blocker && (blocker.parked || hold === null) && (stopY === null || bus.y - stopY > 260)) targetX = tuning.world.laneCenters[1];
     // no cambia de carril si hay un auto al lado en el carril de destino: se queda en el suyo
     const hereLane = sc.nearestLane(bus.x);
     if (Math.abs(sc.nearestLane(targetX) - hereLane) > 1 && this.laneBusy(sc.nearestLane(targetX))) targetX = hereLane;
@@ -45,7 +47,10 @@ export class AutoPilot {
       wantStop = needed && dist > -20 && (bus.braking || dist < 400) && bus.stoppingDistance() >= dist - 3;
     }
     const near = this.carAhead(bus.x, 70 + bus.stoppingDistance());
-    out.brake = wantStop || (near && near.speed < bus.speed + 10) || this.slowForCorner(bus);
+    // peatones cruzando y semáforos en rojo: frena antes
+    const holdDist = hold === null ? Infinity : bus.y - bus.halfL - hold;
+    const holdBrake = hold !== null && holdDist > -6 && bus.stoppingDistance() >= holdDist - 8;
+    out.brake = wantStop || holdBrake || (near && near.speed < bus.speed + 10) || this.slowForCorner(bus);
     out.gas = !out.brake && bus.speed < tuning.bus.maxSpeed * 0.8;
     return out;
   }
@@ -76,9 +81,15 @@ export class AutoPilot {
     return this.scene.traffic.obstacles().some((c) => Math.abs(c.x - laneX) < 16 && c.y - bus.y < bus.halfL * 2 + 60 && bus.y - c.y < bus.halfL * 2 + 30);
   }
 
-  carAhead(x, range) {
+  // Estacionados en el carril derecho desde el costado del colectivo hasta bien adelante: no volver todavía.
+  parkedNear(bus) {
+    const range = 220 + Math.max(0, bus.speed) * 1.4;
+    return this.scene.traffic.parked.find((c) => c.y < bus.y + bus.halfL + 16 && bus.y - c.y < range);
+  }
+
+  carAhead(x, range, vehiclesOnly = false) {
     const bus = this.scene.bus;
-    return this.scene.traffic.obstacles().find((c) => Math.abs(c.x - x) < 20 && bus.y - c.y > 20 && bus.y - c.y < range);
+    return this.scene.traffic.obstacles().find((c) => !(vehiclesOnly && c.ped) && Math.abs(c.x - x) < 20 && bus.y - c.y > 20 && bus.y - c.y < range);
   }
 
   handlePeople() {
@@ -94,6 +105,7 @@ export class AutoPilot {
       return;
     }
     const target = s.onboard.find((p) => (p.type === 'colado' && p.flagged)
+      || (p.quirkActive && p.calm <= 0)
       || ((p.type === 'borracho' || p.type === 'agresivo') && p.calm <= 0 && p.mood !== 'ok')
       || (p.type === 'distraido' && p.asleep && s.doorsOpen && p.destIndex === s.stopIndex));
     if (target) gameBus.emit('action:passenger', target);

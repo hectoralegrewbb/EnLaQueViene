@@ -1,4 +1,5 @@
 import { tuning } from '../data/tuning.js';
+import { createLook, walkerKey } from '../art/passengerMaker.js';
 
 // Vida de la calle: humo de los escapes, semáforos con onda verde, sombras de nubes,
 // palomas que vuelan cuando pasa el colectivo, gente caminando y árboles que se mecen.
@@ -15,7 +16,9 @@ export class StreetLife {
     this.t = 0;
     this.puffs = [];
     this.pool = [];
-    this.lights = (world.trafficLights || []).map((l) => ({ ...l, phase: rng.range(0, period), state: '' }));
+    // Algunos semáforos van en onda verde con el colectivo; los otros cortan y dejan cruzar a la gente.
+    const waveChance = rng.range(0.45, 0.75);
+    this.lights = (world.trafficLights || []).map((l) => ({ ...l, phase: rng.range(0, period), state: '', wave: rng.chance(waveChance) }));
     this.trees = (world.trees || []).map((obj) => ({ obj, base: obj.rotation, phase: rng.range(0, 6.28) }));
     this.birds = [];
     this.walkers = [];
@@ -43,7 +46,7 @@ export class StreetLife {
       const lineY = l.y + 27;
       const ahead = bus.y - lineY;
       let state;
-      if (ahead > 0 && ahead < greenWave) state = 'g';
+      if (l.wave && ahead > 0 && ahead < greenWave) state = 'g';
       else {
         const k = (this.t + l.phase) % period;
         state = k < cycle.green ? 'g' : k < cycle.green + cycle.yellow ? 'y' : 'r';
@@ -199,7 +202,8 @@ export class StreetLife {
       if (this.goodSpot(y)) {
         const right = this.rng.chance(0.55);
         const dir = this.rng.chance(0.5) ? -1 : 1;
-        const img = this.scene.add.image(this.sidewalkX(right), y, `walker${this.rng.int(0, 9)}`).setDepth(3)
+        const look = createLook(this.rng, 'walker', this.rng.weighted({ teen: 2, young: 4, adult: 4, old: 2 }));
+        const img = this.scene.add.image(this.sidewalkX(right), y, walkerKey(this.scene, look)).setDepth(3)
           .setRotation(dir > 0 ? Math.PI : 0);
         this.walkers.push({ img, dir, speed: this.rng.range(12, 22), step: this.rng.range(0, 6) });
       }

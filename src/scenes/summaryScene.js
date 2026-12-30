@@ -45,6 +45,7 @@ export class SummaryScene extends Phaser.Scene {
       ['Paradas salteadas', st.skippedStops],
       ['Llegada a la terminal', s.lateSeconds > 0 ? `${s.lateSeconds} s tarde (-${formatMoney(st.lateFines)})` : 'en horario'],
       ['Choques', st.collisions],
+      ...(st.pedestrianScares || st.redLights ? [['Sustos a peatones · en rojo', `${st.pedestrianScares || 0} · ${st.redLights || 0}`]] : []),
       ['Manejo automático', `${Math.round(autoShare * 100)} % del tiempo`],
       ['Paradas perfectas', `${st.perfectStops || 0} (racha ${st.bestStreak || 0})`],
       ['Mal estacionado', st.badParking || 0],

@@ -33,7 +33,7 @@ export class SideTraffic {
     if (this.world.zoneAt(y).sideTraffic !== kind) return;
     if (this.cars.some((c) => c.x === lane && Math.abs(c.y - y) < 70)) return;
     const vy = kind === 'oncoming' ? this.rng.range(150, 230) : -this.rng.range(260, 340);
-    const sprite = this.scene.add.image(lane, y, this.rng.pick(keys)).setDepth(4).setFlipY(kind === 'oncoming');
+    const sprite = this.scene.add.image(lane, y, this.rng.pick(this.scene.fleet ? this.scene.fleet.car : keys)).setDepth(4).setFlipY(kind === 'oncoming');
     this.cars.push({ x: lane, y, vy, kind, sprite });
   }
 }

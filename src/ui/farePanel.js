@@ -78,7 +78,7 @@ export class FarePanel {
     const textRight = this.machine.x - 15 * machineScale - u * 0.5;
     const tag = p.unregistered ? ' · SUBE SIN REGISTRAR (paga doble)' : '';
     this.name.setFontSize(Math.round(u * 0.66)).setPosition(textX, panel.y + u * 0.55)
-      .setText(`${p.name.toUpperCase()} · ${p.def.label.toUpperCase()}${tag}`).setWordWrapWidth(textRight - textX);
+      .setText(`${p.name.toUpperCase()} · ${(p.tagLabel || p.def.label).toUpperCase()}${tag}`).setWordWrapWidth(textRight - textX);
     this.speech.setFontSize(Math.round(u * 0.95)).setPosition(textX, this.name.y + this.name.height + u * 0.3)
       .setText(`"${request.text}"`).setWordWrapWidth(textRight - textX);
     const minTop = panel.y + Math.max(faceSize + u * 1.1, machineH + u * 0.9, this.speech.y - panel.y + this.speech.height + u * 0.6);
