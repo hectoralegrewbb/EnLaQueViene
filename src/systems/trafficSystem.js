@@ -179,6 +179,7 @@ export class TrafficSystem {
       car.blockedFor = 0;
     }
 
+    car.braking = desired < car.speed - 4;
     const accel = desired > car.speed ? 90 : 260;
     car.speed += Phaser.Math.Clamp(desired - car.speed, -accel * dt, accel * dt);
     car.speed = Math.max(0, car.speed);

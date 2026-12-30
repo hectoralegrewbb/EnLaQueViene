@@ -60,12 +60,16 @@ export class WeatherSystem {
     this.carBeams = new Map();
     this.lamps = [];
     this.splashes = [];
-    this.tail = scene.add.image(0, 0, 'glow').setDepth(31).setBlendMode(Phaser.BlendModes.ADD).setTint(0xff4a3a).setVisible(false);
+    this.tails = [-8, 8].map((dx) => ({ dx, img: this.makeTail() }));
     [-7, 7].forEach((dx) => this.beams.push({ dx, img: scene.add.image(0, 0, 'beam').setOrigin(0.5, 1).setDepth(31).setBlendMode(Phaser.BlendModes.ADD).setVisible(false) }));
     scene.time.delayedCall(1800, () => {
       const key = this.sky === 'rain' ? 'rain' : this.time !== 'day' ? this.time : this.sky;
       gameBus.emit('toast', { text: describe[key], tone: 'info' });
     });
+  }
+
+  makeTail() {
+    return this.scene.add.image(0, 0, 'glow').setDepth(31).setBlendMode(Phaser.BlendModes.ADD).setTint(0xff3a2e).setVisible(false);
   }
 
   get label() {
@@ -156,34 +160,45 @@ export class WeatherSystem {
     const on = this.dark > 0.3 || this.rain > 0.6;
     const k = Math.min(1, (this.dark - 0.2) * 1.6 + this.rain * 0.4);
     // las luces van pegadas a la carrocería: se giran con ella alrededor de su centro
-    const sp = bus.sprite;
-    const rot = sp.rotation;
-    const cos = Math.cos(rot);
-    const sin = Math.sin(rot);
-    const at = (img, dx, dy) => img.setPosition(sp.x + dx * cos - dy * sin, sp.y + dx * sin + dy * cos).setRotation(rot);
-    this.beams.forEach((b) => {
-      at(b.img, b.dx, -bus.halfL + 2).setVisible(on).setAlpha(k);
-    });
-    at(this.tail, 0, bus.halfL).setVisible(on).setAlpha(0.5 * k).setScale(1.4, 0.6);
-    // autos: un haz cada uno mientras están cerca
+    const place = (img, sprite, dx, dy) => {
+      const r = sprite.rotation;
+      const c = Math.cos(r);
+      const n = Math.sin(r);
+      return img.setPosition(sprite.x + dx * c - dy * n, sprite.y + dx * n + dy * c).setRotation(r);
+    };
+    // luces traseras: de noche van siempre prendidas (por reglamento) y al frenar se intensifican
+    const tail = (img, sprite, dx, dy, braking, size) => {
+      place(img, sprite, dx, dy).setVisible(on)
+        .setAlpha(Math.min(1, (braking ? 1 : 0.6) * k + (braking ? 0.15 : 0)))
+        .setScale((braking ? 0.8 : 0.5) * size);
+    };
+    const busBraking = (bus.braking && bus.speed > 1) || bus.speed < -0.5;
+    this.beams.forEach((b) => place(b.img, bus.sprite, b.dx, -bus.halfL + 2).setVisible(on).setAlpha(k));
+    this.tails.forEach((t) => tail(t.img, bus.sprite, t.dx, bus.halfL - 1, busBraking, 1));
+    // autos: faros adelante y luces traseras atrás mientras están cerca
     const seen = new Set();
     if (on) {
       traffic.cars.forEach((car) => {
         if (Math.abs(car.y - bus.y) > 700) return;
         seen.add(car);
-        let beam = this.carBeams.get(car);
-        if (!beam) {
-          beam = this.scene.add.image(0, 0, 'beam').setOrigin(0.5, 1).setDepth(31).setBlendMode(Phaser.BlendModes.ADD).setScale(0.75);
-          this.carBeams.set(car, beam);
+        let lights = this.carBeams.get(car);
+        if (!lights) {
+          lights = {
+            beam: this.scene.add.image(0, 0, 'beam').setOrigin(0.5, 1).setDepth(31).setBlendMode(Phaser.BlendModes.ADD).setScale(0.75),
+            tails: [-1, 1].map((side) => ({ side, img: this.makeTail() }))
+          };
+          this.carBeams.set(car, lights);
         }
-        const cr = car.sprite.rotation;
-        const half = car.h / 2 - 1;
-        beam.setPosition(car.sprite.x + half * Math.sin(cr), car.sprite.y - half * Math.cos(cr)).setRotation(cr).setAlpha(k * 0.8);
+        const half = car.h / 2;
+        place(lights.beam, car.sprite, 0, -half + 1).setAlpha(k * 0.8);
+        const braking = car.braking || car.speed < 4;
+        lights.tails.forEach((t) => tail(t.img, car.sprite, t.side * (car.w / 2 - 3), half - 1, braking, 0.7));
       });
     }
-    this.carBeams.forEach((beam, car) => {
+    this.carBeams.forEach((lights, car) => {
       if (!seen.has(car)) {
-        beam.destroy();
+        lights.beam.destroy();
+        lights.tails.forEach((t) => t.img.destroy());
         this.carBeams.delete(car);
       }
     });
@@ -231,7 +246,7 @@ export class WeatherSystem {
   }
 
   destroy() {
-    this.carBeams.forEach((b) => b.destroy());
+    this.carBeams.forEach((l) => { l.beam.destroy(); l.tails.forEach((t) => t.img.destroy()); });
     this.carBeams.clear();
   }
 }
