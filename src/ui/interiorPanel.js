@@ -153,6 +153,7 @@ export class InteriorPanel {
     if (p.asleep && p.destIndex === state.stopIndex && state.doorsOpen) return { text: 'Z', color: ui.amber, blink: true };
     if (p.asleep) return { text: 'z', color: 0x8a8f99 };
     if ((p.type === 'borracho' || p.type === 'agresivo') && p.calm <= 0 && p.mood !== 'ok') return { text: p.type === 'borracho' ? '♪' : '#', color: ui.bad, blink: true };
+    if (p.quirkActive && p.calm <= 0) return { text: '!', color: ui.amber, blink: true };
     if (p.leaveNext) return { text: '↓', color: 0xc94f7c };
     if (p.rang) return { text: '♫', color: ui.amber };
     return null;

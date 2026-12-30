@@ -1,7 +1,7 @@
 import { tuning } from '../data/tuning.js';
 
 // Autos, taxis, motos y camionetas. Algunos manejan mal a propósito.
-const behaviors = ['cutIn', 'brakeCheck', 'zigzag'];
+const behaviors = ['cutIn', 'brakeCheck', 'zigzag', 'weaver'];
 
 export class TrafficSystem {
   constructor(scene, rng, world) {
@@ -12,15 +12,29 @@ export class TrafficSystem {
     this.parked = [];
     this.spawnTimer = 0;
     this.crashCooldown = 0;
+    this.t = 0;
+    // Cada partida tiene su propio tránsito: cuánta gente maneja mal, qué mezcla de vehículos
+    // y olas de autos que van y vienen (no siempre hay la misma cantidad).
+    this.badFactor = rng.range(0.5, 1.7);
+    this.mix = { car: rng.range(55, 70), taxi: rng.range(8, 24), van: rng.range(5, 12), moto: rng.range(6, 16) };
+    this.wavePhase = rng.range(0, 100);
+    this.waveSpeed = rng.range(0.04, 0.09);
+  }
+
+  // Ola de tránsito: entre 0.6 y 1.35 de la cantidad normal, cambia de a poco.
+  wave() {
+    const t = this.t * this.waveSpeed + this.wavePhase;
+    return 0.97 + 0.25 * Math.sin(t) + 0.13 * Math.sin(t * 2.7 + 1.3);
   }
 
   update(dt, bus) {
     const t = tuning.traffic;
     this.crashCooldown = Math.max(0, this.crashCooldown - dt);
+    this.t += dt;
     // Siempre hay tránsito alrededor: autos que aparecen fuera de pantalla adelante
     // y otros que vienen de atrás y te pasan cuando vas parado o despacio.
     this.spawnTimer -= dt;
-    if (this.spawnTimer <= 0 && this.cars.length < t.population * (this.populationFactor || 1) * (this.weatherFactor || 1)) {
+    if (this.spawnTimer <= 0 && this.cars.length < t.population * this.wave() * (this.populationFactor || 1) * (this.weatherFactor || 1)) {
       this.spawnTimer = 0.35;
       const view = this.scene.viewH || 300;
       const behind = bus.speed < 150 && this.rng.chance(0.45);
@@ -33,7 +47,9 @@ export class TrafficSystem {
       if (!events.crash && this.crashCooldown <= 0 && overlaps(bus.getRect(), carRect(car))) {
         events.crash = car;
         this.crashCooldown = 1.4;
-        car.speed = Math.max(car.speed, bus.speed + 60);
+        // el que choca de atrás se queda quieto; el de adelante sale empujado
+        if (car.y > bus.y) car.speed = 0;
+        else car.speed = Math.max(car.speed, bus.speed + 60);
         car.stunned = 1.6;
         car.sprite.setTint(0xffb0a0);
       }
@@ -60,7 +76,7 @@ export class TrafficSystem {
   placeParked(rng) {
     const cfg = tuning.parked;
     const world = this.world;
-    const keys = ['car0', 'car1', 'car2', 'car3', 'car4', 'car5', 'car6', 'car7', 'taxi', 'van'];
+    const keys = this.fleet ? [...this.fleet.car, ...this.fleet.car, ...this.fleet.taxi, ...this.fleet.van] : ['car0', 'car1', 'car2', 'car3', 'car4', 'car5', 'car6', 'car7', 'taxi', 'van'];
     for (let i = 0; i < world.stopYs.length - 1; i++) {
       if (!rng.chance(cfg.chance)) continue;
       const from = world.stopYs[i] - 240;
@@ -80,7 +96,9 @@ export class TrafficSystem {
 
   // Todo lo que hay que esquivar: autos andando y estacionados.
   obstacles() {
-    return this.parked.length ? this.cars.concat(this.parked) : this.cars;
+    const list = this.parked.length ? this.cars.concat(this.parked) : this.cars;
+    const peds = this.peds ? this.peds.onRoad() : null;
+    return peds && peds.length ? list.concat(peds) : list;
   }
 
   spawn(y, behind = false) {
@@ -90,21 +108,21 @@ export class TrafficSystem {
     const lane = lanes[laneIndex];
     if (this.obstacles().some((c) => Math.abs(c.y - y) < 60 && Math.abs(c.x - lane) < 16)) return;
     if (this.world.path.nearCorner(this.world.path.sAt(y))) return;
-    const roll = this.rng.next();
-    let key = `car${this.rng.int(0, 7)}`;
-    if (roll < 0.22) key = 'taxi';
-    else if (roll < 0.3) key = 'van';
-    else if (roll < 0.4) key = 'moto';
-    const bad = this.rng.chance(tuning.traffic.badDriverChance);
+    const key = this.rng.weighted(this.mix);
+    const tex = this.fleet ? this.rng.pick(this.fleet[key]) : key === 'car' ? `car${this.rng.int(0, 7)}` : key;
+    const bad = this.rng.chance(tuning.traffic.badDriverChance * this.badFactor);
     let behavior = null;
-    if (bad) behavior = key === 'moto' ? 'zigzag' : key === 'taxi' ? 'brakeCheck' : this.rng.pick(behaviors.slice(0, 2));
-    let speed = this.rng.range(tuning.traffic.speedMin, tuning.traffic.speedMax) * (key === 'moto' ? 1.25 : 1) * (this.weatherSpeed || 1);
+    if (bad) behavior = key === 'moto' ? 'zigzag' : key === 'taxi' ? 'brakeCheck' : this.rng.pick(['cutIn', 'brakeCheck', 'weaver']);
+    // cada conductor tiene su ritmo: la abuela que va a 30 y el apurado que pasa a todos
+    const temper = this.rng.chance(0.12) ? this.rng.range(0.6, 0.8) : this.rng.chance(0.15) ? this.rng.range(1.15, 1.35) : this.rng.range(0.9, 1.1);
+    let speed = this.rng.range(tuning.traffic.speedMin, tuning.traffic.speedMax) * temper * (key === 'moto' ? 1.25 : 1) * (this.weatherSpeed || 1);
     if (behind) speed = Math.max(speed, 175);
-    const sprite = this.scene.add.image(lane, y, key).setDepth(5);
-    const tex = this.scene.textures.getFrame(key);
+    const sprite = this.scene.add.image(lane, y, tex).setDepth(5);
+    const frame = this.scene.textures.getFrame(tex);
     this.cars.push({
       x: lane, y, lane: laneIndex, targetX: lane, speed, cruise: speed, key, sprite,
-      w: tex.realWidth, h: tex.realHeight, behavior, used: false, stunned: 0, brakeTimer: 0, zig: this.rng.range(0, 6), honked: 0
+      w: frame.realWidth, h: frame.realHeight, behavior, used: false, stunned: 0, brakeTimer: 0, zig: this.rng.range(0, 6), honked: 0,
+      weaveTimer: this.rng.range(2, 5)
     });
   }
 
@@ -158,7 +176,17 @@ export class TrafficSystem {
     // Moto que zigzaguea entre carriles.
     if (car.behavior === 'zigzag') {
       car.zig += dt * 1.6;
-      car.targetX = lanes[1] + Math.sin(car.zig) * 34;
+      // no se mete encima del colectivo
+      if (Math.abs(car.y - bus.y) > tuning.bus.length) car.targetX = lanes[1] + Math.sin(car.zig) * 34;
+    }
+    // El que va cambiando de carril cada tanto para ganar dos metros.
+    if (car.behavior === 'weaver' && Math.abs(car.targetX - car.x) < 2) {
+      car.weaveTimer -= dt;
+      if (car.weaveTimer <= 0) {
+        car.weaveTimer = this.rng.range(2.5, 5);
+        const free = lanes.filter((lx) => Math.abs(lx - car.x) > 20 && Math.abs(lx - car.x) < 40).find((lx) => this.laneFree(lx, car, bus) && !(Math.abs(bus.x - lx) < 28 && Math.abs(bus.y - car.y) < 170));
+        if (free !== undefined) car.targetX = free;
+      }
     }
     // Si el colectivo está cerca atrás y toca bocina, se corre.
     if (car.honked > 0) desired = Math.max(desired, car.cruise + 40);

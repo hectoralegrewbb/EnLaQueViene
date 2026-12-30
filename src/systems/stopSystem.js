@@ -177,7 +177,7 @@ export class StopSystem {
         this.passengers.remove(p);
         this.walkOff(bus, p);
         if (p.type === 'distraido' && v.isTerminal && p.asleep) gameBus.emit('passengerSays', { passenger: p, text: '¿Terminal? Uh, gracias por despertarme.' });
-        v.timer = tuning.boarding.alightTime;
+        v.timer = tuning.boarding.alightTime * (p.slow || 1);
         return;
       }
       if (v.isTerminal) {
@@ -208,7 +208,7 @@ export class StopSystem {
       }
       this.walkOn(p, bus);
       v.current = p;
-      v.timer = tuning.boarding.walkInTime;
+      v.timer = tuning.boarding.walkInTime * (p.slow || 1);
       if (p.type === 'inspector') {
         this.passengers.board(p);
         this.inspection.start(p);

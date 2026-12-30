@@ -1,5 +1,6 @@
 import { WeatherSystem } from '../systems/weatherSystem.js';
 import { StreetLife } from '../systems/streetLife.js';
+import { Pedestrians } from '../systems/pedestrians.js';
 import { makeZoneTextures } from '../art/zoneArt.js';
 import { SideTraffic } from '../systems/sideTraffic.js';
 import { tuning } from '../data/tuning.js';
@@ -13,6 +14,7 @@ import { haptics } from '../core/haptics.js';
 import { sfx } from '../audio/sfx.js';
 import { makeCityTextures } from '../art/cityArt.js';
 import { makeBusTexture } from '../art/vehicleArt.js';
+import { makeCarFleet } from '../art/carFactory.js';
 import { RoadWorld } from '../systems/roadWorld.js';
 import { BusController } from '../systems/busController.js';
 import { TrafficSystem } from '../systems/trafficSystem.js';
@@ -67,10 +69,17 @@ export class DriveScene extends Phaser.Scene {
     this.passengers = new PassengerSystem(this.state, this.rng, this.stress);
     this.inspection = new InspectionSystem(this.state, this.passengers, this.stress);
     this.stops = new StopSystem(this, this.state, this.world, this.passengers, this.stress, this.inspection);
+    // flota de autos nueva en cada tramo: modelos, colores y detalles al azar
+    this.fleet = makeCarFleet(this, createRng(this.rng.int(1, 1e9)));
     this.traffic = new TrafficSystem(this, this.rng, this.world);
+    this.traffic.fleet = this.fleet;
     this.sideTraffic = new SideTraffic(this, this.world, createRng(seedFromUrl() + 31));
     this.traffic.placeParked(createRng(seedFromUrl() * 3 + (this.leg === 'vuelta' ? 5 : 0)));
     this.life = new StreetLife(this, this.world, createRng(seedFromUrl() + 55));
+    this.peds = new Pedestrians(this, this.world, this.life, createRng(this.rng.int(1, 1e9)));
+    this.traffic.peds = this.peds;
+    // los semáforos que cortan suman algo de margen al horario
+    this.state.deadline += this.life.lights.filter((l) => !l.wave).length * 2;
     this.weather = new WeatherSystem(this, this.state, createRng(seedFromUrl() * 7 + 3));
     this.temper = new TemperSystem(this.state, this.rng);
     this.brakeGuide = new BrakeGuide(this);
@@ -213,6 +222,7 @@ export class DriveScene extends Phaser.Scene {
       return;
     }
     this.life.scare(this.bus);
+    this.peds.scare(this.bus);
     const target = this.traffic.honk(this.bus);
     if (target) this.stress.relieve(tuning.stress.honkRelief, 'Bocinazo');
   }
@@ -319,6 +329,7 @@ export class DriveScene extends Phaser.Scene {
 
     const trafficEvents = this.traffic.update(dt, this.bus);
     this.life.update(dt, this.bus, this.traffic);
+    this.handlePedestrians(this.peds.update(dt, this.bus));
     this.weather.update(dt, this.bus, this.traffic, this.world);
     this.sideTraffic.update(dt, this.bus);
     if (trafficEvents.crash) this.crash();
@@ -417,6 +428,32 @@ export class DriveScene extends Phaser.Scene {
     gameBus.emit('toast', { text: `Llegaste ${late} s tarde: la empresa te descuenta`, tone: 'bad' });
   }
 
+  // Peatones y semáforos: asustar a alguien o pasar en rojo te sube el estrés.
+  handlePedestrians(e) {
+    const s = this.state;
+    if (s.phase !== 'route') return;
+    if (e.hit) {
+      addStat(s, 'pedestrianScares');
+      sfx.crash();
+      haptics.pattern([90, 40, 90]);
+      this.cameras.main.shake(180, 0.006);
+      this.stress.add(tuning.stress.pedestrianHit, '¡Casi atropellás a alguien!');
+      if (s.onboard.length > 0) this.passengers.onHardBrake();
+      gameBus.emit('toast', { text: '¡Casi atropellás a alguien! Se salvó de un salto.', tone: 'bad' });
+    } else if (e.nearMiss) {
+      addStat(s, 'pedestrianScares');
+      haptics.pattern([40, 30, 40]);
+      this.stress.add(tuning.stress.pedestrianClose, 'Pasaste muy cerca de un peatón');
+      gameBus.emit('toast', { text: 'Pasaste rozando a un peatón', tone: 'warn' });
+    }
+    if (e.redRun) {
+      addStat(s, 'redLights');
+      this.stress.add(tuning.stress.redLight, 'Pasaste en rojo');
+      gameBus.emit('toast', { text: 'Te comiste un rojo', tone: 'bad' });
+    }
+    if (e.redAhead) gameBus.emit('toast', { text: 'Semáforo en rojo: frená antes de la senda', tone: 'info' });
+  }
+
   crash() {
     const s = this.state;
     addStat(s, 'collisions');
@@ -441,6 +478,7 @@ export class DriveScene extends Phaser.Scene {
     Object.entries(this.busHandlers || {}).forEach(([event, fn]) => gameBus.off(event, fn));
     if (this.view) this.view.destroy();
     if (this.weather) this.weather.destroy();
+    if (this.peds) this.peds.destroy();
     if (this.temper) this.temper.destroy();
     this.scale.off('resize', this.applyLayout, this);
     inputState.reset();

@@ -15,31 +15,51 @@ const headShapes = ['round', 'wide', 'long', 'square'];
 const hairStyles = ['bald', 'buzz', 'side', 'bangs', 'long', 'afro', 'bun', 'mohawk', 'curly', 'mullet', 'ponytail'];
 const tops = ['tee', 'collar', 'hoodie', 'stripes', 'jacket'];
 
-export function createLook(rng, kind) {
-  const old = rng.chance(0.2);
+// Color de ropa al azar: cualquier tono, con saturación y luz que no desentonen con el resto.
+function randomCloth(rng) {
+  if (rng.chance(0.22)) return rng.pick(shirts);
+  return hsl(rng.range(0, 360), rng.range(0.25, 0.75), rng.range(0.28, 0.7));
+}
+
+function hsl(h, s, l) {
+  const k = (n) => (n + h / 30) % 12;
+  const a = s * Math.min(l, 1 - l);
+  const f = (n) => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)))));
+  return (f(0) << 16) | (f(8) << 8) | f(4);
+}
+
+// age: teen, young, adult u old (sale del perfil del pasajero). cold: con frío o lluvia aparecen bufandas y gorros.
+export function createLook(rng, kind, age = null, cold = false) {
+  const old = age ? age === 'old' : rng.chance(0.2);
+  const teen = age === 'teen';
+  // la piel mezcla dos tonos vecinos: nunca hay dos iguales
+  const si = rng.int(0, skins.length - 2);
+  const skin = mix(skins[si], skins[si + 1], Math.round(rng.next() * 4) / 4);
   const look = {
     kind,
-    skin: rng.pick(skins),
+    skin,
     head: rng.pick(headShapes),
     hairStyle: old ? rng.pick(['bald', 'buzz', 'side', 'bun', 'curly']) : rng.pick(hairStyles),
-    hair: old ? rng.pick(grayHair) : rng.chance(0.1) ? rng.pick(dyedHair) : rng.pick(naturalHair),
-    shirt: rng.pick(shirts),
-    shirt2: rng.pick(shirts),
-    top: rng.pick(tops),
-    hat: rng.chance(0.14) ? rng.pick(['cap', 'beanie']) : null,
+    hair: old ? rng.pick(grayHair) : rng.chance(teen ? 0.25 : 0.1) ? rng.pick(dyedHair) : rng.pick(naturalHair),
+    shirt: randomCloth(rng),
+    shirt2: randomCloth(rng),
+    top: teen ? rng.pick(['tee', 'hoodie', 'stripes', 'tee']) : rng.pick(tops),
+    hat: rng.chance(cold ? 0.3 : teen ? 0.22 : 0.14) ? rng.pick(cold ? ['beanie', 'beanie', 'cap'] : ['cap', 'beanie', 'headband']) : null,
     glasses: rng.chance(old ? 0.55 : 0.16) ? rng.pick(frames) : null,
     shades: false,
-    facial: rng.chance(0.22) ? rng.pick(['mustache', 'beard', 'stubble']) : null,
+    facial: !teen && rng.chance(0.22) ? rng.pick(['mustache', 'beard', 'stubble']) : null,
     freckles: rng.chance(0.15),
     blush: rng.chance(0.2),
     earring: rng.chance(0.15),
+    piercing: !old && rng.chance(teen ? 0.12 : 0.05),
+    scarf: rng.chance(cold ? 0.4 : 0.06) ? randomCloth(rng) : null,
     wrinkles: old
   };
   if (!look.glasses && rng.chance(0.07)) look.shades = true;
   applyKind(look, rng);
   look.id = [
     kind, look.skin, look.head, look.hairStyle, look.hair, look.shirt, look.shirt2, look.top, look.hat,
-    look.glasses, look.shades, look.facial, look.freckles, look.blush, look.earring, look.wrinkles
+    look.glasses, look.shades, look.facial, look.freckles, look.blush, look.earring, look.piercing, look.scarf, look.wrinkles
   ].map(String).join('-');
   return look;
 }
@@ -115,6 +135,12 @@ function drawFace(p, look, mood) {
     p.round(look.phones, h.x1 - 0.2, eyeY - 0.2, 2, 3.6, 1);
   }
   if (look.earring && !look.phones) p.circle(0xf6c453, h.x0 - 0.3, eyeY + 2.8, 0.6);
+  if (look.piercing) p.circle(0xd8dde6, cx + 0.9, eyeY + 2.5, 0.35);
+  if (look.scarf) {
+    p.round(shade(look.scarf, -20), cx - 4.6, h.bottom - 0.8, 9.2, 2.8, 1.4);
+    p.round(look.scarf, cx - 4.4, h.bottom - 1, 8.8, 2.2, 1.1);
+    p.round(look.scarf, cx + 1.4, h.bottom + 0.8, 2, 3.4, 0.8);
+  }
 }
 
 function drawBody(p, look, cx) {
@@ -317,6 +343,9 @@ function drawHat(p, look, h, w, cx) {
     if (look.hat === 'inspector') p.round(0xf6c453, cx - 0.9, h.top - 2, 1.8, 1.4, 0.4);
     else p.ellipse(mix(c, 0xffffff, 0.3), h.x0 + 2, h.top - 1.8, 1.2, 0.5);
   }
+  if (look.hat === 'headband') {
+    p.round(look.shirt2, h.x0 - 0.3, h.top + 0.6, w + 0.6, 1.3, 0.6);
+  }
   if (look.hat === 'beanie') {
     p.round(look.shirt2, h.x0 - 0.4, h.top - 3.2, w + 0.8, 4.4, [h.r + 1, h.r + 1, 0.5, 0.5]);
     p.round(shade(look.shirt2, -26), h.x0 - 0.4, h.top, w + 0.8, 1.4, 0.6);
@@ -342,9 +371,10 @@ function drawWalker(p, look) {
   if (look.top === 'stripes') p.rect(look.shirt2, 1.5, 5.4, 5, 0.8);
   const big = look.hairStyle === 'afro' && look.top !== 'hoodUp';
   p.circle(look.skin, 4, 3.6, 2.2);
-  const crown = look.top === 'hoodUp' ? look.shirt : look.hat && look.hat !== 'beanie' ? (look.hat === 'inspector' ? 0x26345a : look.shirt2)
+  const crown = look.top === 'hoodUp' ? look.shirt : look.hat && look.hat !== 'beanie' && look.hat !== 'headband' ? (look.hat === 'inspector' ? 0x26345a : look.shirt2)
     : look.hat === 'beanie' ? look.shirt2 : look.hairStyle === 'bald' ? null : look.hair;
   if (big) p.circle(look.hair, 4, 3.2, 3);
   else if (crown !== null) p.ellipse(crown, 4, 2.9, 2.3, 1.8);
   if (look.hat === 'inspector') p.circle(0xf6c453, 4, 2.4, 0.6);
+  if (look.scarf) p.round(look.scarf, 2, 4.6, 4, 1.2, 0.6);
 }
