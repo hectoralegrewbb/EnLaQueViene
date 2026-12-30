@@ -155,12 +155,16 @@ export class WeatherSystem {
   updateLights(bus, traffic, world) {
     const on = this.dark > 0.3 || this.rain > 0.6;
     const k = Math.min(1, (this.dark - 0.2) * 1.6 + this.rain * 0.4);
-    const rot = bus.sprite.rotation;
+    // las luces van pegadas a la carrocería: se giran con ella alrededor de su centro
+    const sp = bus.sprite;
+    const rot = sp.rotation;
+    const cos = Math.cos(rot);
+    const sin = Math.sin(rot);
+    const at = (img, dx, dy) => img.setPosition(sp.x + dx * cos - dy * sin, sp.y + dx * sin + dy * cos).setRotation(rot);
     this.beams.forEach((b) => {
-      b.img.setVisible(on).setAlpha(k).setRotation(rot)
-        .setPosition(bus.x + b.dx * Math.cos(rot), bus.y - bus.halfL + b.dx * Math.sin(rot) + 2);
+      at(b.img, b.dx, -bus.halfL + 2).setVisible(on).setAlpha(k);
     });
-    this.tail.setVisible(on).setAlpha(0.5 * k).setScale(1.4, 0.6).setPosition(bus.x, bus.y + bus.halfL);
+    at(this.tail, 0, bus.halfL).setVisible(on).setAlpha(0.5 * k).setScale(1.4, 0.6);
     // autos: un haz cada uno mientras están cerca
     const seen = new Set();
     if (on) {
@@ -172,7 +176,9 @@ export class WeatherSystem {
           beam = this.scene.add.image(0, 0, 'beam').setOrigin(0.5, 1).setDepth(31).setBlendMode(Phaser.BlendModes.ADD).setScale(0.75);
           this.carBeams.set(car, beam);
         }
-        beam.setPosition(car.x, car.y - car.h / 2 + 1).setRotation(car.sprite.rotation).setAlpha(k * 0.8);
+        const cr = car.sprite.rotation;
+        const half = car.h / 2 - 1;
+        beam.setPosition(car.sprite.x + half * Math.sin(cr), car.sprite.y - half * Math.cos(cr)).setRotation(cr).setAlpha(k * 0.8);
       });
     }
     this.carBeams.forEach((beam, car) => {
