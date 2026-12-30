@@ -72,7 +72,7 @@ export class LoadScene extends Phaser.Scene {
     const speed = 90 + pct * 0.6;
     this.road.tilePositionX += speed * dt * artScale;
     this.city.tilePositionX += speed * 0.25 * dt * artScale;
-    const bounce = Math.sin(time / 90) * 0.5 * z;
+    const bounce = Math.sin(time / 90) * 0.25 * z;
     const by = this.groundY + 8 * z + bounce;
     this.bus.setPosition(this.busX, by);
     const halfW = 42 * z;

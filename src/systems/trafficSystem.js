@@ -20,7 +20,7 @@ export class TrafficSystem {
     // Siempre hay tránsito alrededor: autos que aparecen fuera de pantalla adelante
     // y otros que vienen de atrás y te pasan cuando vas parado o despacio.
     this.spawnTimer -= dt;
-    if (this.spawnTimer <= 0 && this.cars.length < t.population * (this.populationFactor || 1)) {
+    if (this.spawnTimer <= 0 && this.cars.length < t.population * (this.populationFactor || 1) * (this.weatherFactor || 1)) {
       this.spawnTimer = 0.35;
       const view = this.scene.viewH || 300;
       const behind = bus.speed < 150 && this.rng.chance(0.45);
@@ -98,7 +98,7 @@ export class TrafficSystem {
     const bad = this.rng.chance(tuning.traffic.badDriverChance);
     let behavior = null;
     if (bad) behavior = key === 'moto' ? 'zigzag' : key === 'taxi' ? 'brakeCheck' : this.rng.pick(behaviors.slice(0, 2));
-    let speed = this.rng.range(tuning.traffic.speedMin, tuning.traffic.speedMax) * (key === 'moto' ? 1.25 : 1);
+    let speed = this.rng.range(tuning.traffic.speedMin, tuning.traffic.speedMax) * (key === 'moto' ? 1.25 : 1) * (this.weatherSpeed || 1);
     if (behind) speed = Math.max(speed, 175);
     const sprite = this.scene.add.image(lane, y, key).setDepth(5);
     const tex = this.scene.textures.getFrame(key);

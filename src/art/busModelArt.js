@@ -40,7 +40,7 @@ export function makeBusSideTexture(scene, key, livery) {
     p.round(0xfff1b8, w - 3.2, 19.2, 2.4, 2.4, 1.2);
     p.round(0xf0584a, 0.8, 19, 1.8, 3, 0.8);
     // huecos de las ruedas
-    [18, w - 26].forEach((x) => p.circle(shade(body, -60), x, h - 5, 6.4));
+    [18, w - 26].forEach((x) => p.circle(0x2a2d3e, x, h - 7, 6.6));
   });
   // ruedas: neumático oscuro y llanta clara con tuercas (dos cuadros iguales; se giran rotándolas)
   ['sideWheel0', 'sideWheel1'].forEach((wkey) => {
