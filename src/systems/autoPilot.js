@@ -68,7 +68,7 @@ export class AutoPilot {
     const next = path.nextTurn(sNow);
     if (!next || bus.speed <= safe) return false;
     const dist = next.sStart - sNow;
-    return dist < (bus.speed * bus.speed - safe * safe) / (2 * tuning.bus.brake * 0.5) + 30;
+    return dist < (bus.speed * bus.speed - safe * safe) / (2 * tuning.bus.brake * (bus.brakeGrip || 1) * 0.5) + 30;
   }
 
   laneBusy(laneX) {
@@ -83,7 +83,7 @@ export class AutoPilot {
 
   handlePeople() {
     const s = this.scene.state;
-    this.thinkTimer -= 1 / 60;
+    this.thinkTimer -= this.scene.stepDt || 1 / 60;
     if (this.thinkTimer > 0) return;
     this.thinkTimer = 0.6;
     const req = s.fareRequest;

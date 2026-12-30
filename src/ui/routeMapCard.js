@@ -1,7 +1,7 @@
 import { ui, textStyle, drawPanel } from './widgets.js';
 import { makeRouteMapTexture } from '../art/routeMapArt.js';
 
-// Tarjeta con el mapa en pixel art de una línea (selector de líneas): el recorrido de ida
+// Tarjeta con el mapa flat de una línea (selector de líneas): el recorrido de ida
 // y los nombres de las cabeceras.
 export class RouteMapCard {
   constructor(scene, depth = 9) {
@@ -28,7 +28,7 @@ export class RouteMapCard {
     const ox = Math.round(rect.x + (rect.w - tw * px) / 2);
     const oy = Math.round(rect.y + (rect.h - th * px) / 2);
     this.frame.clear();
-    drawPanel(this.frame, { x: ox - 3, y: oy - 3, w: tw * px + 6, h: th * px + 6 }, 0x0d0b12, ui.border, 3);
+    drawPanel(this.frame, { x: ox - 3, y: oy - 3, w: tw * px + 6, h: th * px + 6 }, 0x1d2030, ui.border, 3);
     this.img.setTexture(key).setScale(px).setPosition(ox, oy);
     const place = (text, stop) => {
       const p = project(stop.lat, stop.lng);
@@ -36,7 +36,7 @@ export class RouteMapCard {
       const y = oy + p.y * px;
       const right = x < ox + (tw * px) / 2;
       text.setText(stop.name).setFontSize(fontSize).setOrigin(right ? 0 : 1, 0.5)
-        .setBackgroundColor('#0d0b12').setPadding(3, 1, 3, 1)
+        .setBackgroundColor('#1d2030').setPadding(5, 2, 5, 2)
         .setPosition(Phaser.Math.Clamp(x + (right ? px * 5 : -px * 5), ox, ox + tw * px), Phaser.Math.Clamp(y, oy + fontSize, oy + th * px - fontSize));
     };
     place(this.from, route.stops[0]);

@@ -17,7 +17,7 @@ export class BusController {
     this.halfW = cfg.width / 2;
     this.halfL = cfg.length / 2;
 
-    this.shadow = scene.add.rectangle(x + 2, y + 3, cfg.width, cfg.length, 0x000000, 0.3).setDepth(4);
+    this.shadow = scene.add.rectangle(x + 2, y + 3, cfg.width, cfg.length, 0x10121c, 0.25).setDepth(4);
     this.sprite = scene.add.image(x, y, 'bus').setDepth(5);
     this.doors = scene.add.image(x + this.halfW + 1, y, 'busDoors').setDepth(5).setVisible(false);
     this.brakeGlow = scene.add.image(x, y + this.halfL - 2, 'brakeGlow').setDepth(6).setVisible(false);
@@ -47,7 +47,7 @@ export class BusController {
       else if (input.brake) this.speed = Math.max(-cfg.reverseSpeed, this.speed - cfg.reverseAccel * dt);
       else this.speed = Math.min(0, this.speed + cfg.drag * 3 * dt);
     } else if (input.brake) {
-      this.speed = Math.max(0, this.speed - cfg.brake * brakePower * dt);
+      this.speed = Math.max(0, this.speed - cfg.brake * (this.brakeGrip || 1) * brakePower * dt);
     } else {
       const push = cfg.accel * this.throttleLevel * Math.max(0, 1 - this.speed / (top * 1.25)) * 1.6;
       this.speed = Math.max(0, this.speed + (push - cfg.drag * (1 - this.throttleLevel)) * dt);
@@ -63,7 +63,7 @@ export class BusController {
     const steerSpeed = steerInput === 0 ? 5 : analog !== 0 ? 9 : 3.4;
     this.wheel = approach(this.wheel || 0, steerInput, dt * steerSpeed);
     const grip = Math.min(1, 0.12 + Math.abs(this.speed) / 140);
-    let target = this.wheel * cfg.steerRate * grip;
+    let target = this.wheel * cfg.steerRate * grip * (this.steerGrip || 1);
     // Asistencia de carril: con el volante suelto, el colectivo se acomoda solo al carril más cercano.
     if (this.assistX != null && Math.abs(this.wheel) < 0.08 && this.speed > 12) {
       target = Phaser.Math.Clamp((this.assistX - this.x) * cfg.assistGain, -cfg.assistMax, cfg.assistMax) * grip;
@@ -112,7 +112,7 @@ export class BusController {
     let held = this.braking ? this.brakeHeld || 0 : 0;
     let d = 0;
     for (let i = 0; i < 600 && v > 0; i++) {
-      v = Math.max(0, v - cfg.brake * Math.min(1, 0.4 + held * 1.1) * step);
+      v = Math.max(0, v - cfg.brake * (this.brakeGrip || 1) * Math.min(1, 0.4 + held * 1.1) * step);
       d += v * step;
       held += step;
     }

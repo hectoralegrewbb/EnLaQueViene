@@ -37,7 +37,7 @@ export class StressSystem {
     this.sinceLastHit += dt;
     // Si no pasa nada, la paciencia vuelve sola, despacio (más lento con un problemático arriba).
     if (this.sinceLastHit > cfg.calmAfterSec) {
-      const rate = cfg.calmDecayPerSec * (context.problemAboard ? 0.4 : 1) * (this.state.autoDrive ? tuning.autoDrive.reliefFactor : 1);
+      const rate = cfg.calmDecayPerSec * (context.problemAboard ? 0.4 : 1) * (this.state.autoDrive ? tuning.autoDrive.reliefFactor : 1) * (this.state.weatherCalm || 1);
       this.state.stress = Math.max(0, this.state.stress - rate * dt);
       this.state.calming = this.state.stress > 0;
     } else {

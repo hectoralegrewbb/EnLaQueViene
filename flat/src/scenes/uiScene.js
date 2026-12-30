@@ -1,3 +1,4 @@
+import { RainLayer } from '../ui/rainLayer.js';
 import { gameBus } from '../core/gameBus.js';
 import { isTouchDevice } from '../core/inputState.js';
 import { haptics } from '../core/haptics.js';
@@ -24,6 +25,7 @@ export class UiScene extends Phaser.Scene {
     this.touch = isTouchDevice();
     this.input.addPointer(4);
     this.hud = new Hud(this);
+    this.rain = new RainLayer(this, 4);
     this.interior = new InteriorPanel(this);
     this.fare = new FarePanel(this);
     this.controls = new TouchControls(this, this.touch);
@@ -45,6 +47,7 @@ export class UiScene extends Phaser.Scene {
   applyLayout() {
     this.layout = computeLayout(this.scale.width, this.scale.height, this.touch);
     this.hud.layout(this.layout, this.state);
+    this.rain.layout(this.layout.road);
     this.interior.layout(this.layout);
     this.fare.layout(this.layout);
     this.controls.layout(this.layout);
@@ -97,6 +100,7 @@ export class UiScene extends Phaser.Scene {
   update(time, delta) {
     const dt = delta / 1000;
     this.hud.update(this.state, dt);
+    this.rain.update(dt, this.state.weather ? this.state.weather.rain : 0);
     this.interior.update(this.state);
     this.controls.update(this.state, dt);
     this.nextCard.update(this.state, !!this.state.fareRequest);

@@ -10,25 +10,22 @@ export function makeWalkerTextures(scene) {
     keys.push(key);
   });
   makeTexture(scene, 'walkerInspector', 8, 9, (p) => {
-    drawWalker(p, 0x1e2a44, 0x1e2a44, palette.skin[1]);
-    p.rect(palette.yellow, 3, 1, 2, 1);
+    drawWalker(p, 0x26345a, 0x26345a, palette.skin[1]);
+    p.circle(palette.yellow, 4, 2.4, 0.6);
   });
   makeTexture(scene, 'walkerDrunk', 8, 9, (p) => drawWalker(p, 0x8a6a3a, palette.hair[1], 0xf0a890));
   makeTexture(scene, 'walkerHood', 8, 9, (p) => {
-    drawWalker(p, 0x3a3a46, 0x3a3a46, palette.skin[2]);
-    p.rect(0x2c2c38, 2, 1, 4, 2);
+    drawWalker(p, 0x4a4f5e, 0x4a4f5e, palette.skin[2]);
+    p.ellipse(0x3a3f52, 4, 3.2, 2.4, 2);
   });
   return keys;
 }
 
 function drawWalker(p, shirt, hair, skin) {
-  p.pill(palette.ink, 0, 3, 8, 6);
-  p.pill(shirt, 1, 4, 6, 4);
-  p.rect(shade(shirt, -35), 1, 7, 6, 1);
-  p.disc(palette.ink, 4, 3, 3);
-  p.disc(skin, 4, 3, 2);
-  p.rect(hair, 2, 1, 4, 3);
-  p.rect(shade(hair, 30), 3, 1, 2, 1);
+  p.shadow(4.6, 5.6, 3.6, 3, 0.25);
+  p.ellipse(shirt, 4, 5.8, 3.6, 2.4);
+  p.circle(skin, 4, 3.6, 2.2);
+  p.ellipse(hair, 4, 2.9, 2.3, 1.8);
 }
 
 // Las caras y el armador de pasajeros viven en passengerMaker.js.

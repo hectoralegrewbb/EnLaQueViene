@@ -1,8 +1,8 @@
-# En La Que Viene · Documento de diseño (v0.9)
+# En La Que Viene · Documento de diseño (v1.0)
 
 Juego de manejo, gestión y algo de RPG. Sos chofer de colectivo en Buenos Aires y sacás el colectivo de la base y completás el recorrido de ida y vuelta sin perder la paciencia: frenar en todas las paradas, cobrar bien, no olvidarte de nadie, esquivar a los que manejan mal y bancarte a los pasajeros difíciles.
 
-Estado: prototipo jugable del primer recorrido (Línea 60, Constitución ↔ Puente Saavedra) en la rama `prototipo-recorrido-1`, publicado para pruebas desde `gh-pages`. v0.2 (29/12/2026) incorpora las decisiones de Hector: paradas opcionales contra reloj, cobro con SUBE, recorrido y precio reales, 520 de Pilar. v0.3 (29/12/2026, después de probarlo): giros reales en las esquinas con la cámara girando en 2.5D, tránsito alrededor todo el tiempo y estrés que baja solo si no pasa nada. v0.4 (29/12/2026): manejo más fluido, autos que no se enciman, salida desde la base sin pasajeros, sin paciencia no se pierde (te peleás) y estacionar mal se cobra. v0.5 (29/12/2026, pedido de Hector: "volvamos atrás, con el colectivo yendo hacia delante, mejoremos los controles y el gameplay" y "saca el doblar"): avenida derecha sin esquinas, volante táctil analógico, asistencia de carril, guía de frenado, paradas perfectas con racha y seguir de largo sin castigo si la parada está vacía. Se dejó de lado el mapa estilo Google Maps. v0.6 (30/12/2026, pedido de Hector por partes): pantalla de carga, menú limpio, selector de líneas en carrusel con el colectivo en pseudo 3D, juego menos cargado, manejo automático, autos estacionados, marcha atrás, música chiptune y radio con noticias (sección 17). v0.7 (30/12/2026, pedido de Hector): botones solo con íconos y un único estilo de tablero, asientos curvos con personalidad y un armador de pasajeros (sección 18). v0.8 (30/12/2026, pedido de Hector): las cinco líneas jugables con ida y vuelta, colores reales y mapa de cada recorrido en pixel art (sección 19). v0.9 (30/12/2026, pedido de Hector): escenario por tramo, con ruta de cuatro carriles, colectora de autopista, barrios y pueblos (sección 20); la 520 es azul con verde. Lo marcado con **[validar]** sigue abierto.
+Estado: prototipo jugable del primer recorrido (Línea 60, Constitución ↔ Puente Saavedra) en la rama `prototipo-recorrido-1`, publicado para pruebas desde `gh-pages`. v0.2 (29/12/2026) incorpora las decisiones de Hector: paradas opcionales contra reloj, cobro con SUBE, recorrido y precio reales, 520 de Pilar. v0.3 (29/12/2026, después de probarlo): giros reales en las esquinas con la cámara girando en 2.5D, tránsito alrededor todo el tiempo y estrés que baja solo si no pasa nada. v0.4 (29/12/2026): manejo más fluido, autos que no se enciman, salida desde la base sin pasajeros, sin paciencia no se pierde (te peleás) y estacionar mal se cobra. v0.5 (29/12/2026, pedido de Hector: "volvamos atrás, con el colectivo yendo hacia delante, mejoremos los controles y el gameplay" y "saca el doblar"): avenida derecha sin esquinas, volante táctil analógico, asistencia de carril, guía de frenado, paradas perfectas con racha y seguir de largo sin castigo si la parada está vacía. Se dejó de lado el mapa estilo Google Maps. v0.6 (30/12/2026, pedido de Hector por partes): pantalla de carga, menú limpio, selector de líneas en carrusel con el colectivo en pseudo 3D, juego menos cargado, manejo automático, autos estacionados, marcha atrás, música chiptune y radio con noticias (sección 17). v0.7 (30/12/2026, pedido de Hector): botones solo con íconos y un único estilo de tablero, asientos curvos con personalidad y un armador de pasajeros (sección 18). v0.8 (30/12/2026, pedido de Hector): las cinco líneas jugables con ida y vuelta, colores reales y mapa de cada recorrido en pixel art (sección 19). v0.9 (30/12/2026, pedido de Hector): escenario por tramo, con ruta de cuatro carriles, colectora de autopista, barrios y pueblos (sección 20); la 520 es azul con verde. v1.0 (30/12/2026, pedido de Hector): arte flat con vida en la calle (sección 21) y clima que cambia el manejo y el ánimo (sección 22). Lo marcado con **[validar]** sigue abierto.
 
 ---
 
@@ -341,3 +341,27 @@ Cada parada dice en qué tipo de tramo está (`zone` en `data/routes`); el cambi
 - En la ruta, nuestra mano tiene dos carriles y el tercero es banquina pavimentada: los autos van por los dos de la izquierda y el colectivo para en la banquina.
 - La cámara se queda cerca del centro de la calle para que se vea lo que pasa del otro lado del cantero.
 - Asignación: la 60 es ciudad todo el recorrido; Olivos, Martínez, San Isidro y Carupá son barrio; San Fernando, José C. Paz, Pilar, Derqui y Del Viso son pueblo; Ruta 197, Los Polvorines, Stefani y la 520 entre Lagomarsino y la Ruta 234 son ruta; la Panamericana de la 228, Tortugas y el Hospital Austral de la 203 son colectora.
+
+## 21. Arte flat (rama de prueba `arte-flat`)
+
+Pedido de Hector (30/12/2026): probar un estilo flat en una rama aparte, con referencias de caras sin contorno, colectivos, edificios, botones de mando y árboles, y darle vida al mundo.
+
+- **Dibujo:** las texturas se siguen dibujando por código, pero a 4 veces su tamaño y con suavizado (`artScale` en `src/art/pixelCanvas.js`); el juego mide todo en las mismas unidades de antes. Sin contornos: el volumen sale de un tono claro arriba, uno oscuro abajo y sombras suaves.
+- **Paleta:** colores planos y cálidos, sin negro puro; fondo azul pizarra. Fuente Rubik (OFL) en lugar de las fuentes pixel.
+- **Personajes:** caras geométricas con ojos de punto y sonrisa grande; el armador de pasajeros sigue igual.
+- **Interfaz:** paneles como tarjetas redondeadas con sombra, botones de color pleno, avisos en píldoras que rebotan y globos de diálogo con colita.
+- **Vida en la calle (`src/systems/streetLife.js`):** humo de los escapes (más al arrancar), semáforos en los cruces con onda verde delante del colectivo (los autos frenan en rojo), sombras de nubes, palomas que vuelan cuando pasás o tocás bocina, gente caminando por la vereda y árboles que se mecen.
+- **Garaje y carga:** el colectivo se ve de costado, como en las referencias, con ruedas que giran.
+- **Rendimiento:** sin multisampling (`?aa` lo prende para comparar); las formas ya vienen suavizadas.
+- Publicada aparte en `gh-pages/flat/`; `main` no cambia hasta que Hector decida.
+
+## 22. Clima (v1.0)
+
+Pedido de Hector (30/12/2026): "un sistema de clima, día, noche, lluvia, sol, que afecte el manejar y estado de ánimo". Vive en `src/systems/weatherSystem.js`; la lluvia de la pantalla en `src/ui/rainLayer.js`.
+
+- **Hora:** día, atardecer (se va haciendo de noche a lo largo del recorrido) o noche. Si el que juega está de noche en su reloj, es más fácil que toque noche. La vuelta sigue con el clima de la ida.
+- **Cielo:** sol, nublado o lluvia. La lluvia puede empezar o parar a mitad del recorrido, con aviso.
+- **Manejo con lluvia:** el freno rinde un 28 % menos y el volante un 15 % menos; los autos van más despacio. La guía de frenado y el manejo automático ya cuentan el piso mojado.
+- **Ánimo:** con lluvia sube un 30 % más de gente y 3 de cada 10 suben de mal humor; la paciencia del chofer vuelve más lento. Con sol de día la paciencia vuelve un 30 % más rápido y 2 de cada 10 suben contentos.
+- **Noche:** menos gente y menos tránsito, más borrachos. La calle se oscurece y se ve con los faros del colectivo y de los autos y con los faroles de la vereda.
+- **Pantalla:** el clima se ve en una pastilla debajo del estrés. `?clima=sol|nublado|lluvia|atardecer|noche|noche-lluvia` elige uno para probar.

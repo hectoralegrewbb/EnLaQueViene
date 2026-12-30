@@ -20,6 +20,10 @@ export class Hud {
     this.clockText = scene.add.text(0, 0, '', textStyle(11, ui.muted)).setOrigin(1, 0).setDepth(22);
     this.stressLabel = scene.add.text(0, 0, 'ESTRÉS', textStyle(10, ui.white, true)).setDepth(31);
     this.stressFace = scene.add.text(0, 0, '', textStyle(12, ui.white, true)).setOrigin(0.5).setDepth(31);
+    // clima: ícono en una pastilla y el nombre al lado
+    this.weatherG = scene.add.graphics().setDepth(30);
+    this.weatherIcon = scene.add.image(0, 0, 'wx_sun').setDepth(31).setVisible(false);
+    this.weatherText = scene.add.text(0, 0, '', textStyle(11, ui.white, true)).setOrigin(0, 0.5).setDepth(31);
     this.hintText = scene.add.text(0, 0, '', textStyle(13, ui.white, true, { backgroundColor: '#1d2030', padding: { x: 8, y: 4 } })).setOrigin(1, 0).setDepth(31);
     this.stopLabels = [];
     this.highlightIndex = -1;
@@ -108,6 +112,28 @@ export class Hud {
     this.drawStrip(state);
     this.drawStress(state, dt);
     this.drawHint(state);
+    this.drawWeather(state);
+  }
+
+  drawWeather(state) {
+    const w = state.weather;
+    const g = this.weatherG;
+    g.clear();
+    if (!w || !w.label) {
+      this.weatherIcon.setVisible(false);
+      this.weatherText.setVisible(false);
+      return;
+    }
+    const u = this.l.unit;
+    const r = this.stressRect;
+    const h = u * 1.2;
+    const x = r.x;
+    const y = r.y + r.h + u * 0.35;
+    this.weatherText.setText(w.label).setFontSize(Math.round(u * 0.6)).setPosition(x + h + u * 0.1, y + h / 2).setVisible(true);
+    const pillW = h + u * 0.4 + this.weatherText.width;
+    g.fillStyle(0x1d2030, 0.85);
+    g.fillRoundedRect(x, y, pillW, h, h / 2);
+    this.weatherIcon.setTexture(w.icon).setVisible(true).setPosition(x + h / 2 + u * 0.1, y + h / 2).setScale((h * 0.8) / 16);
   }
 
   drawStrip(state) {

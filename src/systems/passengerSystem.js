@@ -45,7 +45,7 @@ export class PassengerSystem {
       unregistered: this.rng.chance(tuning.fare.unregisteredChance),
       km: this.state.route.kmAt[destIndex] - this.state.route.kmAt[boardIndex],
       paid: 'pending',
-      mood: 'ok',
+      mood: type !== 'inspector' && this.state.weatherMoodRoll ? this.state.weatherMoodRoll() : 'ok',
       calm: 0,
       behaviorTimer: def.onboard ? this.rng.range(...def.onboard.every) : 0,
       asleep: false,
@@ -86,10 +86,10 @@ export class PassengerSystem {
       aggressive = Math.max(aggressive, t.aggressive || 0);
     });
     const room = tuning.bus.capacity - this.state.onboard.length;
-    const count = Math.max(0, Math.min(room, Math.round(this.rng.range(1.5, 3.4) * crowd * (this.state.crowdBoost || 1))));
+    const count = Math.max(0, Math.min(room, Math.round(this.rng.range(1.5, 3.4) * crowd * (this.state.crowdBoost || 1) * (this.state.weatherCrowd || 1))));
     const queue = [];
     for (let i = 0; i < count; i++) {
-      const weights = { ...passengerWeights, borracho: drunk * 20, agresivo: passengerWeights.agresivo + aggressive * 30 };
+      const weights = { ...passengerWeights, borracho: drunk * 20 + (this.state.weatherDrunk || 0), agresivo: passengerWeights.agresivo + aggressive * 30 };
       let type = this.rng.weighted(weights);
       if (type === 'borracho' && this.countType('borracho') > 0) type = 'normal';
       queue.push(this.create(type, stopIndex, this.pickDestination(stopIndex, type === 'distraido' ? 2 : 1)));

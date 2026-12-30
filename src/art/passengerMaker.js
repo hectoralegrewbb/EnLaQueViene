@@ -1,4 +1,4 @@
-import { makeTexture, shade, palette } from './pixelCanvas.js';
+import { makeTexture, shade, mix, palette } from './pixelCanvas.js';
 
 // Armador de pasajeros: cada uno sale de combinar cabeza, pelo, ropa y detalles al azar,
 // con la semilla de la partida. Caras minimalistas (ojos de un píxel, cejas y boca)
@@ -9,7 +9,7 @@ const naturalHair = [0x2a1d17, 0x4a2f1e, 0x6e4a2a, 0x9a6a38, 0xd9b26a, 0x1b1b22,
 const grayHair = [0xbab4ab, 0xdedad2, 0x8c8780];
 const dyedHair = [0xe86aa6, 0x3fb8b0, 0x8a5ad6, 0xf0d070, 0x3f7fe0];
 const shirts = [0x2f6fd6, 0xd9482b, 0x1f8a5b, 0xf2c14e, 0x7a3fb0, 0xe08a1e, 0x3a3a46, 0xe8e4d8, 0x4fa3b8, 0xc94f7c, 0x6b8f3a, 0x8a5a3c];
-const frames = [palette.ink, 0x9c3a2a, 0x6e4a2a, 0x2f4f9f];
+const frames = [0x2a2d3e, 0xc0504a, 0x8a5a3c, 0x4a6ad8];
 
 const headShapes = ['round', 'wide', 'long', 'square'];
 const hairStyles = ['bald', 'buzz', 'side', 'bangs', 'long', 'afro', 'bun', 'mohawk', 'curly', 'mullet', 'ponytail'];
@@ -82,282 +82,245 @@ export function faceKey(scene, look, mood) {
 }
 
 function headBox(shape) {
-  if (shape === 'wide') return { x0: 3, x1: 12, top: 4, bottom: 12 };
-  if (shape === 'long') return { x0: 5, x1: 10, top: 2, bottom: 12 };
-  if (shape === 'square') return { x0: 4, x1: 11, top: 3, bottom: 12 };
-  return { x0: 4, x1: 11, top: 3, bottom: 12 };
+  if (shape === 'wide') return { x0: 3.4, x1: 12.6, top: 3.6, bottom: 12, r: 4 };
+  if (shape === 'long') return { x0: 4.8, x1: 11.2, top: 2.2, bottom: 12, r: 3.2 };
+  if (shape === 'square') return { x0: 4, x1: 12, top: 3, bottom: 12, r: 1.8 };
+  return { x0: 4, x1: 12, top: 3, bottom: 12, r: 3.8 };
 }
 
+// Cara flat: formas geométricas sin contorno, ojos de punto y sonrisa grande, como un afiche.
 function drawFace(p, look, mood) {
-  const ink = palette.ink;
   const h = headBox(look.head);
-  const w = h.x1 - h.x0 + 1;
-  drawHairBack(p, look, h, w);
-  drawBody(p, look);
-  // cabeza
-  if (look.head === 'square') {
-    p.rect(ink, h.x0 - 1, h.top - 1, w + 2, h.bottom - h.top + 2);
-    p.rect(look.skin, h.x0, h.top, w, h.bottom - h.top);
-  } else {
-    p.pill(ink, h.x0 - 1, h.top - 1, w + 2, h.bottom - h.top + 2);
-    p.pill(look.skin, h.x0, h.top, w, h.bottom - h.top);
-  }
-  p.rect(shade(look.skin, -22), h.x0 + 1, h.bottom - 1, w - 2, 1);
-  drawHairFront(p, look, h, w);
-  const eyeY = h.top + 3;
-  const mouthY = Math.min(h.bottom - 2, eyeY + 4);
-  drawCheeks(p, look, h, eyeY, mouthY);
-  drawFacialHair(p, look, h, w, mouthY);
-  drawExpression(p, look, mood, eyeY, mouthY);
-  drawEyewear(p, look, eyeY, mood);
-  drawHat(p, look, h, w);
+  const w = h.x1 - h.x0;
+  const cx = (h.x0 + h.x1) / 2;
+  drawHairBack(p, look, h, w, cx);
+  drawBody(p, look, cx);
+  // orejas, cabeza y sombra de la pera
+  const eyeY = h.top + 3.6;
+  const mouthY = Math.min(h.bottom - 2.4, eyeY + 3.6);
+  p.circle(shade(look.skin, -14), h.x0 - 0.2, eyeY + 1.4, 1.2);
+  p.circle(shade(look.skin, -14), h.x1 + 0.2, eyeY + 1.4, 1.2);
+  p.round(look.skin, h.x0, h.top, w, h.bottom - h.top, h.r);
+  p.alpha(0.18, () => p.round(0x7a3a2a, h.x0, h.bottom - 2.2, w, 2.2, [0, 0, h.r, h.r]));
+  p.round(look.skin, h.x0, h.top, w, h.bottom - h.top - 1.3, h.r);
+  drawHairFront(p, look, h, w, cx);
+  drawCheeks(p, look, h, eyeY, mouthY, cx);
+  drawFacialHair(p, look, h, w, mouthY, cx);
+  drawExpression(p, look, mood, eyeY, mouthY, cx);
+  drawEyewear(p, look, eyeY, cx);
+  drawHat(p, look, h, w, cx);
   if (look.phones) {
-    p.rect(ink, h.x0 - 2, eyeY, 2, 4);
-    p.rect(look.phones, h.x0 - 2, eyeY + 1, 1, 2);
-    p.rect(ink, h.x1 + 1, eyeY, 2, 4);
-    p.rect(look.phones, h.x1 + 2, eyeY + 1, 1, 2);
-    p.rect(ink, h.x0 - 1, h.top - 2, w + 2, 1);
+    p.arc(0x2a2d3e, cx, h.top + 3, w / 2 + 1.2, Math.PI * 1.05, Math.PI * 1.95, 1);
+    p.round(look.phones, h.x0 - 1.8, eyeY - 0.2, 2, 3.6, 1);
+    p.round(look.phones, h.x1 - 0.2, eyeY - 0.2, 2, 3.6, 1);
   }
-  if (look.earring && !look.phones) p.dot(palette.yellow, h.x0 - 1, eyeY + 3);
+  if (look.earring && !look.phones) p.circle(0xf6c453, h.x0 - 0.3, eyeY + 2.8, 0.6);
 }
 
-function drawBody(p, look) {
-  const ink = palette.ink;
+function drawBody(p, look, cx) {
   const s = look.shirt;
-  p.pill(ink, 1, 12, 14, 5);
-  p.pill(s, 2, 13, 12, 4);
-  p.rect(shade(s, 28), 3, 13, 10, 1);
-  if (look.top === 'tee') p.rect(shade(look.skin, -15), 6, 13, 4, 1);
+  // cuello y hombros
+  p.rect(shade(look.skin, -18), cx - 1.6, 10.5, 3.2, 3);
+  p.round(s, 1.5, 12.6, 13, 5, [4, 4, 0, 0]);
+  if (look.top === 'tee') p.round(shade(look.skin, -18), cx - 1.8, 12.4, 3.6, 1.6, [0, 0, 1.8, 1.8]);
   if (look.top === 'collar') {
-    p.dot(0xf4f1e8, 6, 13);
-    p.dot(0xf4f1e8, 9, 13);
-    p.rect(shade(s, -35), 7, 13, 2, 3);
+    p.poly(0xfbf8f1, [cx - 2.6, 12.4, cx, 14.2, cx - 1, 15.2, cx - 3, 13.3]);
+    p.poly(0xfbf8f1, [cx + 2.6, 12.4, cx, 14.2, cx + 1, 15.2, cx + 3, 13.3]);
   }
   if (look.top === 'stripes') {
-    for (let x = 3; x <= 12; x += 3) p.rect(look.shirt2, x, 13, 1, 3);
+    for (let y = 13.6; y < 16; y += 1.6) p.rect(look.shirt2, 2, y, 12, 0.7);
   }
   if (look.top === 'jacket') {
-    p.rect(look.shirt2, 2, 13, 4, 3);
-    p.rect(look.shirt2, 10, 13, 4, 3);
-    p.rect(ink, 6, 14, 1, 2);
-    p.rect(ink, 9, 14, 1, 2);
+    p.round(look.shirt2, 1.5, 12.6, 4.8, 5, [4, 0, 0, 0]);
+    p.round(look.shirt2, 9.7, 12.6, 4.8, 5, [0, 4, 0, 0]);
   }
-  if (look.top === 'hoodie') p.rect(shade(s, -25), 4, 12, 8, 1);
+  if (look.top === 'hoodie') p.round(shade(s, -22), cx - 3, 12.4, 6, 1.6, 0.8);
 }
 
-function drawHairBack(p, look, h, w) {
-  const ink = palette.ink;
+function drawHairBack(p, look, h, w, cx) {
   const c = look.hair;
-  const cx = h.x0 + w / 2 - 0.5;
   if (look.top === 'hoodUp') {
-    p.pill(ink, h.x0 - 3, h.top - 3, w + 6, 14);
-    p.pill(look.shirt, h.x0 - 2, h.top - 2, w + 4, 13);
+    p.round(look.shirt, h.x0 - 2, h.top - 2, w + 4, 13, [6, 6, 2, 2]);
+    p.round(shade(look.shirt, -22), h.x0 - 0.8, h.top - 0.8, w + 1.6, 12, [5, 5, 1, 1]);
     return;
   }
-  if (look.hairStyle === 'afro') {
-    p.disc(ink, Math.round(cx), h.top + 3, 7);
-    p.disc(c, Math.round(cx), h.top + 3, 6);
-    p.dot(shade(c, 30), Math.round(cx) - 3, h.top - 1);
-  }
-  if (look.hairStyle === 'bun') {
-    p.disc(ink, Math.round(cx), h.top - 2, 3);
-    p.disc(c, Math.round(cx), h.top - 2, 2);
-  }
-  if (look.hairStyle === 'long') {
-    p.rect(ink, h.x0 - 2, h.top, w + 4, 11);
-    p.rect(c, h.x0 - 1, h.top, w + 2, 10);
-  }
-  if (look.hairStyle === 'ponytail') {
-    p.rect(ink, h.x1 + 1, h.top + 2, 3, 7);
-    p.rect(c, h.x1 + 1, h.top + 3, 2, 5);
-  }
+  if (look.hairStyle === 'afro') p.circle(c, cx, h.top + 3, 6.6);
+  if (look.hairStyle === 'bun') p.circle(c, cx, h.top - 1.6, 2.6);
+  if (look.hairStyle === 'long') p.round(c, h.x0 - 1.4, h.top - 0.6, w + 2.8, 11.5, [5, 5, 1, 1]);
+  if (look.hairStyle === 'ponytail') p.ellipse(c, h.x1 + 1, h.top + 5, 1.6, 3.6, -0.3);
+  if (look.hairStyle === 'mullet') p.round(c, h.x0 - 0.8, h.top + 2, w + 1.6, 9.5, 2);
 }
 
-function drawHairFront(p, look, h, w) {
-  const ink = palette.ink;
+function drawHairFront(p, look, h, w, cx) {
   const c = look.hair;
-  const light = shade(c, 30);
+  const light = shade(c, 34);
   const style = look.top === 'hoodUp' ? 'hood' : look.hairStyle;
+  const cap = (depth) => p.round(c, h.x0 - 0.5, h.top - 0.8, w + 1, depth + 0.8, [h.r + 0.5, h.r + 0.5, 0, 0]);
   switch (style) {
     case 'hood':
-      p.rect(look.shirt, h.x0, h.top, w, 2);
-      p.rect(shade(look.shirt, -30), h.x0, h.top + 2, w, 1);
+      p.round(look.shirt, h.x0, h.top - 0.2, w, 1.8, [h.r, h.r, 0, 0]);
       break;
     case 'bald':
-      p.dot(shade(look.skin, 30), h.x0 + 2, h.top + 1);
+      p.ellipse(mix(look.skin, 0xffffff, 0.35), h.x0 + 2.2, h.top + 1.3, 1.2, 0.7, -0.4);
       break;
     case 'buzz':
-      p.rect(c, h.x0, h.top, w, 1);
+      cap(1.4);
       break;
     case 'side':
-      p.rect(c, h.x0 - 1, h.top - 1, w + 2, 2);
-      p.rect(c, h.x0, h.top + 1, Math.ceil(w / 2), 1);
-      p.dot(light, h.x0 + 1, h.top - 1);
+      cap(1.8);
+      p.poly(c, [h.x0 - 0.5, h.top + 0.5, cx + 2.5, h.top + 0.5, h.x0 + 1.2, h.top + 3.6, h.x0 - 0.5, h.top + 3.2]);
+      p.ellipse(light, cx + 1.5, h.top + 0.1, 1.6, 0.5);
       break;
     case 'bangs':
     case 'long':
     case 'ponytail':
-      p.rect(c, h.x0 - 1, h.top - 1, w + 2, 3);
-      p.dot(look.skin, h.x0 + 2, h.top + 1);
-      p.dot(look.skin, h.x1 - 2, h.top + 1);
-      p.rect(light, h.x0 + 1, h.top - 1, 2, 1);
+      cap(2.6);
+      p.ellipse(light, h.x0 + 2.4, h.top + 0.1, 1.5, 0.5);
       if (style !== 'bangs') {
-        p.rect(c, h.x0, h.top + 2, 1, 5);
-        p.rect(c, h.x1, h.top + 2, 1, 5);
+        p.round(c, h.x0 - 0.6, h.top + 1.5, 1.6, 6, 0.8);
+        p.round(c, h.x1 - 1, h.top + 1.5, 1.6, 6, 0.8);
       }
       break;
     case 'afro':
-      p.rect(c, h.x0, h.top, w, 2);
+      cap(1.6);
       break;
     case 'bun':
-      p.rect(c, h.x0 - 1, h.top - 1, w + 2, 2);
-      p.rect(light, h.x0 + 1, h.top - 1, 2, 1);
+      cap(1.8);
       break;
     case 'mohawk':
-      p.rect(ink, h.x0 + w / 2 - 2, h.top - 4, 4, 5);
-      p.rect(c, h.x0 + w / 2 - 1, h.top - 3, 2, 4);
-      p.rect(shade(look.skin, -12), h.x0, h.top, w, 1);
+      p.round(c, cx - 1.4, h.top - 3.6, 2.8, 5, 1.4);
+      p.round(shade(look.skin, -10), h.x0 + 0.5, h.top + 0.3, w - 1, 1, [h.r, h.r, 0, 0]);
       break;
     case 'curly':
-      p.rect(c, h.x0 - 1, h.top - 1, w + 2, 2);
-      for (let x = h.x0 - 1; x <= h.x1 + 1; x += 2) p.dot(c, x, h.top - 2);
-      for (let x = h.x0; x <= h.x1; x += 2) p.dot(ink, x, h.top - 3);
-      p.dot(c, h.x0 - 1, h.top + 1);
-      p.dot(c, h.x1 + 1, h.top + 1);
+      cap(1.6);
+      for (let x = h.x0; x <= h.x1 + 0.1; x += 2) p.circle(c, x, h.top - 0.2, 1.5);
+      p.circle(c, h.x0 - 0.4, h.top + 1.6, 1.3);
+      p.circle(c, h.x1 + 0.4, h.top + 1.6, 1.3);
       break;
     case 'mullet':
-      p.rect(c, h.x0 - 1, h.top - 1, w + 2, 2);
-      p.rect(c, h.x0 - 1, h.top + 1, 1, 8);
-      p.rect(c, h.x1 + 1, h.top + 1, 1, 8);
+      cap(2);
       break;
     default:
       break;
   }
 }
 
-function drawCheeks(p, look, h, eyeY, mouthY) {
+function drawCheeks(p, look, h, eyeY, mouthY, cx) {
   if (look.blush) {
-    const red = look.kind === 'borracho' ? 0xe0605a : shade(look.skin, -18) | 0x401010;
-    p.dot(red, h.x0, mouthY - 1);
-    p.dot(red, h.x1, mouthY - 1);
+    const red = look.kind === 'borracho' ? 0xf0605a : 0xf08a80;
+    p.alpha(0.55, () => {
+      p.ellipse(red, h.x0 + 1.4, mouthY - 0.6, 1.2, 0.7);
+      p.ellipse(red, h.x1 - 1.4, mouthY - 0.6, 1.2, 0.7);
+    });
   }
   if (look.freckles) {
     const f = shade(look.skin, -40);
-    p.dot(f, h.x0 + 1, eyeY + 2);
-    p.dot(f, h.x1 - 1, eyeY + 2);
-    p.dot(f, h.x0 + 2, eyeY + 3);
+    [[-2.6, 1.6], [-1.8, 2.2], [2.6, 1.6], [1.8, 2.2]].forEach(([dx, dy]) => p.circle(f, cx + dx, eyeY + dy, 0.28));
   }
   if (look.wrinkles) {
-    const f = shade(look.skin, -30);
-    p.dot(f, h.x0, eyeY);
-    p.dot(f, h.x1, eyeY);
+    const f = shade(look.skin, -34);
+    p.line(f, h.x0 + 0.6, eyeY - 0.2, h.x0 + 1.4, eyeY + 0.3, 0.35);
+    p.line(f, h.x1 - 0.6, eyeY - 0.2, h.x1 - 1.4, eyeY + 0.3, 0.35);
   }
 }
 
-function drawFacialHair(p, look, h, w, mouthY) {
+function drawFacialHair(p, look, h, w, mouthY, cx) {
   const c = look.hair;
-  if (look.facial === 'mustache') p.rect(c, 6, mouthY - 1, 4, 1);
+  if (look.facial === 'mustache') p.round(c, cx - 2.2, mouthY - 1.2, 4.4, 1.3, 0.65);
   if (look.facial === 'beard') {
-    p.rect(c, h.x0, mouthY - 1, 1, h.bottom - mouthY + 1);
-    p.rect(c, h.x1, mouthY - 1, 1, h.bottom - mouthY + 1);
-    p.rect(c, h.x0, h.bottom - 1, w, 1);
-    p.rect(c, 6, mouthY + 1, 4, 1);
-    p.rect(c, 6, mouthY - 1, 4, 1);
+    p.round(c, h.x0, mouthY - 1.6, w, h.bottom - mouthY + 1.6, [1, 1, h.r, h.r]);
+    p.round(look.skin, cx - 2, mouthY - 0.3, 4, 1.8, 0.9);
   }
-  if (look.facial === 'stubble') {
-    const s = shade(look.skin, -35);
-    for (let x = h.x0 + 1; x < h.x1; x += 2) p.dot(s, x, h.bottom - 1);
-  }
+  if (look.facial === 'stubble') p.alpha(0.25, () => p.round(shade(look.skin, -60), h.x0 + 0.5, mouthY - 1, w - 1, h.bottom - mouthY, [1, 1, h.r, h.r]));
 }
 
-// Ojos de un píxel, cejas y boca: lo mínimo que sigue diciendo cómo está.
-function drawExpression(p, look, mood, y, m) {
-  const ink = palette.ink;
+// Ojos de punto, cejas y boca: lo mínimo que sigue diciendo cómo está.
+function drawExpression(p, look, mood, y, m, cx) {
+  const ink = 0x2a2d3e;
+  const ex = 1.9;
   const drunk = look.kind === 'borracho' && mood !== 'asleep';
   const angry = mood === 'angry' || (look.kind === 'agresivo' && mood === 'ok');
   if (mood === 'asleep' || mood === 'blink') {
-    p.rect(ink, 5, y + 1, 2, 1);
-    p.rect(ink, 9, y + 1, 2, 1);
+    p.arc(ink, cx - ex, y + 0.2, 0.8, 0.2, Math.PI - 0.2, 0.45);
+    p.arc(ink, cx + ex, y + 0.2, 0.8, 0.2, Math.PI - 0.2, 0.45);
   } else if (mood === 'happy') {
-    p.dot(ink, 5, y + 1);
-    p.dot(ink, 6, y);
-    p.dot(ink, 9, y);
-    p.dot(ink, 10, y + 1);
+    p.arc(ink, cx - ex, y + 0.8, 0.8, Math.PI + 0.2, -0.2, 0.5);
+    p.arc(ink, cx + ex, y + 0.8, 0.8, Math.PI + 0.2, -0.2, 0.5);
   } else if (drunk) {
-    p.rect(ink, 5, y + 1, 2, 1);
-    p.dot(ink, 9, y);
-    p.dot(ink, 9, y + 1);
+    p.line(ink, cx - ex - 0.7, y + 0.4, cx - ex + 0.7, y + 0.4, 0.45);
+    p.circle(ink, cx + ex, y + 0.4, 0.62);
   } else if (mood === 'annoyed') {
-    p.dot(ink, 6, y + 1);
-    p.dot(ink, 9, y + 1);
-    p.rect(ink, 5, y, 2, 1);
-    p.rect(ink, 9, y, 2, 1);
+    p.circle(ink, cx - ex, y + 0.6, 0.55);
+    p.circle(ink, cx + ex, y + 0.6, 0.55);
+    p.line(ink, cx - ex - 0.9, y - 0.1, cx - ex + 0.9, y - 0.1, 0.5);
+    p.line(ink, cx + ex - 0.9, y - 0.1, cx + ex + 0.9, y - 0.1, 0.5);
   } else {
-    p.rect(ink, 6, y, 1, 2);
-    p.rect(ink, 9, y, 1, 2);
+    p.circle(ink, cx - ex, y + 0.4, 0.62);
+    p.circle(ink, cx + ex, y + 0.4, 0.62);
   }
   if (angry && mood !== 'asleep') {
-    p.dot(ink, 5, y - 2);
-    p.dot(ink, 6, y - 1);
-    p.dot(ink, 10, y - 2);
-    p.dot(ink, 9, y - 1);
+    p.line(ink, cx - ex - 1, y - 1.5, cx - ex + 0.9, y - 0.8, 0.55);
+    p.line(ink, cx + ex + 1, y - 1.5, cx + ex - 0.9, y - 0.8, 0.55);
   } else if (mood === 'ok' && !drunk) {
-    p.rect(shade(look.hair, 0), 5, y - 2, 2, 1);
-    p.rect(shade(look.hair, 0), 9, y - 2, 2, 1);
+    p.line(shade(look.hair, -10), cx - ex - 0.8, y - 1.3, cx - ex + 0.8, y - 1.4, 0.5);
+    p.line(shade(look.hair, -10), cx + ex - 0.8, y - 1.4, cx + ex + 0.8, y - 1.3, 0.5);
   }
   // boca
   if (mood === 'happy') {
-    p.rect(ink, 6, m, 4, 2);
-    p.rect(0xd8505a, 7, m + 1, 2, 1);
+    p.ctx.fillStyle = '#3a2430';
+    p.ctx.beginPath();
+    p.ctx.arc(cx, m - 0.4, 1.9, 0, Math.PI);
+    p.ctx.fill();
+    p.round(0xfbf8f1, cx - 1.6, m - 0.4, 3.2, 0.6, 0.3);
+    p.ellipse(0xf07a80, cx, m + 1.05, 0.9, 0.4);
   } else if (angry) {
-    p.rect(ink, 6, m, 4, 1);
-    p.dot(ink, 5, m + 1);
-    p.dot(ink, 10, m + 1);
+    p.arc(ink, cx, m + 1.6, 1.6, Math.PI + 0.5, -0.5, 0.55);
   } else if (mood === 'annoyed') {
-    p.rect(ink, 7, m, 3, 1);
-    p.dot(ink, 6, m + 1);
+    p.line(ink, cx - 1, m + 0.4, cx + 1.3, m, 0.5);
   } else if (mood === 'asleep') {
-    p.dot(ink, 8, m);
+    p.circle(0x3a2430, cx, m + 0.3, 0.6);
   } else if (drunk) {
-    p.rect(ink, 6, m, 2, 1);
-    p.rect(ink, 8, m + 1, 2, 1);
+    p.arc(ink, cx - 0.8, m, 0.8, 0.2, Math.PI - 0.2, 0.45);
+    p.arc(ink, cx + 0.8, m + 0.6, 0.8, Math.PI + 0.2, -0.2, 0.45);
   } else {
-    p.rect(ink, 7, m, 2, 1);
+    p.arc(ink, cx, m - 0.6, 1.3, 0.35, Math.PI - 0.35, 0.5);
   }
 }
 
-function drawEyewear(p, look, y, mood) {
+function drawEyewear(p, look, y, cx) {
   if (look.shades) {
-    p.rect(palette.ink, 5, y, 6, 2);
-    p.dot(0x6f8abf, 5, y);
-    p.dot(0x6f8abf, 9, y);
+    p.round(0x2a2d3e, cx - 3.4, y - 0.6, 3, 2, [0.4, 0.4, 1.2, 1.2]);
+    p.round(0x2a2d3e, cx + 0.4, y - 0.6, 3, 2, [0.4, 0.4, 1.2, 1.2]);
+    p.rect(0x2a2d3e, cx - 0.5, y - 0.4, 1, 0.5);
+    p.round(0x7f98b8, cx - 2.9, y - 0.3, 1.2, 0.5, 0.25);
+    p.round(0x7f98b8, cx + 0.9, y - 0.3, 1.2, 0.5, 0.25);
     return;
   }
   if (!look.glasses) return;
   const c = look.glasses;
-  p.frame(c, 5, y - 1, 3, 4);
-  p.frame(c, 8, y - 1, 3, 4);
+  const ctx = p.ctx;
+  ctx.strokeStyle = '#' + c.toString(16).padStart(6, '0');
+  ctx.lineWidth = 0.5;
+  ctx.beginPath();
+  ctx.roundRect(cx - 3.3, y - 0.8, 2.8, 2.4, 0.8);
+  ctx.roundRect(cx + 0.5, y - 0.8, 2.8, 2.4, 0.8);
+  ctx.moveTo(cx - 0.5, y);
+  ctx.lineTo(cx + 0.5, y);
+  ctx.stroke();
 }
 
-function drawHat(p, look, h, w) {
-  const ink = palette.ink;
-  if (look.hat === 'cap') {
-    p.rect(ink, h.x0 - 1, h.top - 3, w + 2, 4);
-    p.rect(look.shirt2, h.x0, h.top - 2, w, 3);
-    p.rect(ink, h.x0 - 2, h.top + 1, w + 4, 1);
-    p.rect(shade(look.shirt2, 30), h.x0 + 1, h.top - 2, 2, 1);
+function drawHat(p, look, h, w, cx) {
+  if (look.hat === 'cap' || look.hat === 'inspector') {
+    const c = look.hat === 'inspector' ? 0x26345a : look.shirt2;
+    p.round(c, h.x0 - 0.4, h.top - 2.8, w + 0.8, 3.6, [h.r + 1, h.r + 1, 0, 0]);
+    p.round(shade(c, -24), h.x0 - 1.6, h.top + 0.4, w + 3.2, 1.2, 0.6);
+    if (look.hat === 'inspector') p.round(0xf6c453, cx - 0.9, h.top - 2, 1.8, 1.4, 0.4);
+    else p.ellipse(mix(c, 0xffffff, 0.3), h.x0 + 2, h.top - 1.8, 1.2, 0.5);
   }
   if (look.hat === 'beanie') {
-    p.pill(ink, h.x0 - 1, h.top - 4, w + 2, 6);
-    p.rect(look.shirt2, h.x0, h.top - 3, w, 4);
-    p.rect(shade(look.shirt2, -30), h.x0, h.top, w, 1);
-    p.dot(0xf4f1e8, h.x0 + w / 2, h.top - 4);
-  }
-  if (look.hat === 'inspector') {
-    p.rect(ink, h.x0 - 1, h.top - 3, w + 2, 4);
-    p.rect(0x1e2a44, h.x0, h.top - 2, w, 3);
-    p.rect(ink, h.x0 - 2, h.top + 1, w + 4, 1);
-    p.rect(palette.yellow, h.x0 + w / 2 - 1, h.top - 2, 2, 1);
+    p.round(look.shirt2, h.x0 - 0.4, h.top - 3.2, w + 0.8, 4.4, [h.r + 1, h.r + 1, 0.5, 0.5]);
+    p.round(shade(look.shirt2, -26), h.x0 - 0.4, h.top, w + 0.8, 1.4, 0.6);
+    p.circle(0xfbf8f1, cx, h.top - 3.4, 1);
   }
 }
 
@@ -374,20 +337,14 @@ export function walkerKey(scene, look) {
 }
 
 function drawWalker(p, look) {
-  const ink = palette.ink;
-  p.pill(ink, 0, 3, 8, 6);
-  p.pill(look.shirt, 1, 4, 6, 4);
-  p.rect(shade(look.shirt, -35), 1, 7, 6, 1);
-  if (look.top === 'stripes') p.rect(look.shirt2, 2, 5, 4, 1);
+  p.shadow(4.6, 5.6, 3.6, 3, 0.25);
+  p.ellipse(look.shirt, 4, 5.8, 3.6, 2.4);
+  if (look.top === 'stripes') p.rect(look.shirt2, 1.5, 5.4, 5, 0.8);
   const big = look.hairStyle === 'afro' && look.top !== 'hoodUp';
-  p.disc(ink, 4, 3, big ? 4 : 3);
-  p.disc(look.skin, 4, 3, 2);
-  const crown = look.top === 'hoodUp' ? look.shirt : look.hat && look.hat !== 'beanie' ? (look.hat === 'inspector' ? 0x1e2a44 : look.shirt2)
+  p.circle(look.skin, 4, 3.6, 2.2);
+  const crown = look.top === 'hoodUp' ? look.shirt : look.hat && look.hat !== 'beanie' ? (look.hat === 'inspector' ? 0x26345a : look.shirt2)
     : look.hat === 'beanie' ? look.shirt2 : look.hairStyle === 'bald' ? null : look.hair;
-  if (big) p.disc(look.hair, 4, 3, 3);
-  if (crown !== null) {
-    p.rect(crown, 2, 1, 4, 3);
-    p.rect(shade(crown, 30), 3, 1, 2, 1);
-  }
-  if (look.hat === 'inspector') p.dot(palette.yellow, 4, 1);
+  if (big) p.circle(look.hair, 4, 3.2, 3);
+  else if (crown !== null) p.ellipse(crown, 4, 2.9, 2.3, 1.8);
+  if (look.hat === 'inspector') p.circle(0xf6c453, 4, 2.4, 0.6);
 }

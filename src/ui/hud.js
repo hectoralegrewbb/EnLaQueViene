@@ -20,7 +20,11 @@ export class Hud {
     this.clockText = scene.add.text(0, 0, '', textStyle(11, ui.muted)).setOrigin(1, 0).setDepth(22);
     this.stressLabel = scene.add.text(0, 0, 'ESTRÉS', textStyle(10, ui.white, true)).setDepth(31);
     this.stressFace = scene.add.text(0, 0, '', textStyle(12, ui.white, true)).setOrigin(0.5).setDepth(31);
-    this.hintText = scene.add.text(0, 0, '', textStyle(13, ui.white, true, { backgroundColor: '#0d0b12', padding: { x: 6, y: 3 } })).setOrigin(1, 0).setDepth(31);
+    // clima: ícono en una pastilla y el nombre al lado
+    this.weatherG = scene.add.graphics().setDepth(30);
+    this.weatherIcon = scene.add.image(0, 0, 'wx_sun').setDepth(31).setVisible(false);
+    this.weatherText = scene.add.text(0, 0, '', textStyle(11, ui.white, true)).setOrigin(0, 0.5).setDepth(31);
+    this.hintText = scene.add.text(0, 0, '', textStyle(13, ui.white, true, { backgroundColor: '#1d2030', padding: { x: 8, y: 4 } })).setOrigin(1, 0).setDepth(31);
     this.stopLabels = [];
     this.highlightIndex = -1;
     this.displayStress = 0;
@@ -37,9 +41,9 @@ export class Hud {
     // número de la línea sobre su color: letra oscura si la carrocería es clara (Metropol)
     const body = line.livery.body;
     const light = ((body >> 16) & 255) * 0.3 + ((body >> 8) & 255) * 0.59 + (body & 255) * 0.11 > 160;
-    this.badge.setText(line.id).setColor(light ? '#14121f' : ui.white)
+    this.badge.setText(line.id).setColor(light ? '#262a3b' : ui.white)
       .setFontSize(Math.round(u * (line.id.length > 2 ? 0.75 : 1.1))).setPosition(u * 1.6, top.y + row1H * 0.42);
-    this.legText.setColor(light ? '#14121f' : ui.white).setFontSize(Math.round(u * 0.7)).setText(state.leg === 'vuelta' ? 'VUELTA' : 'IDA').setPosition(u * 1.6, top.y + row1H * 0.84);
+    this.legText.setColor(light ? '#262a3b' : ui.white).setFontSize(Math.round(u * 0.7)).setText(state.leg === 'vuelta' ? 'VUELTA' : 'IDA').setPosition(u * 1.6, top.y + row1H * 0.84);
     const signX = u * 3.3;
     const signW = top.w - signX - u * 6.2;
     this.sign = { x: signX, y: top.y + u * 0.3, w: signW, h: row1H - u * 0.4 };
@@ -70,20 +74,21 @@ export class Hud {
     g.clear();
     g.fillStyle(ui.panel, 1);
     g.fillRect(l.top.x, l.top.y, l.top.w, l.top.h);
-    g.fillStyle(ui.ink, 1);
-    g.fillRect(l.top.x, l.top.y + l.top.h - 3, l.top.w, 3);
+    g.fillStyle(0x10121c, 0.3);
+    g.fillRect(l.top.x, l.top.y + l.top.h, l.top.w, 4);
     // insignia de la línea con los colores de su pintura
     const bx = u * 0.5;
-    g.fillStyle(ui.ink, 1);
-    g.fillRect(bx, l.top.y + u * 0.25, u * 2.2, this.row1H - u * 0.4);
+    const bw = u * 2.2;
+    const bh = this.row1H - u * 0.4;
+    const by = l.top.y + u * 0.25;
+    g.fillStyle(0x10121c, 0.3);
+    g.fillRoundedRect(bx, by + 2, bw, bh, 7);
     g.fillStyle(this.livery.body, 1);
-    g.fillRect(bx + 2, l.top.y + u * 0.25 + 2, u * 2.2 - 4, this.row1H - u * 0.4 - 4);
+    g.fillRoundedRect(bx, by, bw, bh, 7);
     g.fillStyle(this.livery.stripe, 1);
-    g.fillRect(bx + 2, l.top.y + this.row1H * 0.66, u * 2.2 - 4, 3);
-    // cartel de destino tipo LED
-    drawPanel(g, this.sign, 0x0d0b12, 0x000000, 4);
-    g.fillStyle(ui.amber, 0.06);
-    for (let y = this.sign.y + 4; y < this.sign.y + this.sign.h - 3; y += 3) g.fillRect(this.sign.x + 4, y, this.sign.w - 8, 1);
+    g.fillRect(bx, l.top.y + this.row1H * 0.66, bw, 3);
+    // cartel de destino
+    drawPanel(g, this.sign, 0x1d2030, 0x000000, 4);
   }
 
   update(state, dt) {
@@ -107,6 +112,28 @@ export class Hud {
     this.drawStrip(state);
     this.drawStress(state, dt);
     this.drawHint(state);
+    this.drawWeather(state);
+  }
+
+  drawWeather(state) {
+    const w = state.weather;
+    const g = this.weatherG;
+    g.clear();
+    if (!w || !w.label) {
+      this.weatherIcon.setVisible(false);
+      this.weatherText.setVisible(false);
+      return;
+    }
+    const u = this.l.unit;
+    const r = this.stressRect;
+    const h = u * 1.2;
+    const x = r.x;
+    const y = r.y + r.h + u * 0.35;
+    this.weatherText.setText(w.label).setFontSize(Math.round(u * 0.6)).setPosition(x + h + u * 0.1, y + h / 2).setVisible(true);
+    const pillW = h + u * 0.4 + this.weatherText.width;
+    g.fillStyle(0x1d2030, 0.85);
+    g.fillRoundedRect(x, y, pillW, h, h / 2);
+    this.weatherIcon.setTexture(w.icon).setVisible(true).setPosition(x + h / 2 + u * 0.1, y + h / 2).setScale((h * 0.8) / 16);
   }
 
   drawStrip(state) {
@@ -117,19 +144,17 @@ export class Hud {
     g.clear();
     const lineY = s.y + s.h * 0.66;
     g.fillStyle(ui.border, 1);
-    g.fillRect(s.x, lineY - 2, s.w, 4);
+    g.fillRoundedRect(s.x, lineY - 2, s.w, 4, 2);
     const step = s.w / (n - 1);
     const progress = Phaser.Math.Clamp(state.progress || 0, 0, n - 1);
     g.fillStyle(this.livery.body, 1);
-    g.fillRect(s.x, lineY - 2, step * progress, 4);
+    if (progress > 0.02) g.fillRoundedRect(s.x, lineY - 2, step * progress, 4, 2);
     const dest = state.fareRequest ? state.fareRequest.passenger.destIndex : -1;
     state.route.stops.forEach((stop, i) => {
       const x = s.x + step * i;
       const passed = i <= state.stopIndex && (i < state.stopIndex || !state.doorsOpen || i === 0) && i < state.nextStopIndex;
       const r = i === dest ? u * 0.42 : u * 0.28;
-      g.fillStyle(ui.ink, 1);
-      g.fillCircle(x, lineY, r + 2);
-      g.fillStyle(i === dest ? ui.amber : passed ? 0x6a6580 : 0xf4f1e8, 1);
+      g.fillStyle(i === dest ? ui.amber : passed ? 0x6a7090 : 0xfbf8f1, 1);
       g.fillCircle(x, lineY, r);
       const label = this.stopLabels[i];
       const ahead = i - state.stopIndex;
@@ -147,10 +172,12 @@ export class Hud {
     });
     // colectivito en la tira
     const bxp = s.x + step * progress;
-    g.fillStyle(ui.ink, 1);
-    g.fillRect(bxp - u * 0.5, lineY - u * 0.32, u, u * 0.64);
+    g.fillStyle(0x10121c, 0.3);
+    g.fillRoundedRect(bxp - u * 0.55, lineY - u * 0.32 + 2, u * 1.1, u * 0.64, u * 0.2);
     g.fillStyle(this.livery.body, 1);
-    g.fillRect(bxp - u * 0.5 + 1, lineY - u * 0.32 + 1, u - 2, u * 0.64 - 2);
+    g.fillRoundedRect(bxp - u * 0.55, lineY - u * 0.32, u * 1.1, u * 0.64, u * 0.2);
+    g.fillStyle(0x3b4a66, 1);
+    g.fillRoundedRect(bxp + u * 0.2, lineY - u * 0.2, u * 0.25, u * 0.28, u * 0.06);
   }
 
   drawStress(state, dt) {
@@ -160,20 +187,16 @@ export class Hud {
     this.displayStress = Phaser.Math.Linear(this.displayStress, state.stress, Math.min(1, dt * 6));
     const ratio = this.displayStress / tuning.stress.max;
     g.clear();
-    drawPanel(g, r, 0x0d0b12, 0x000000, 3);
+    drawPanel(g, r, 0x1d2030, 0x000000, 3);
     const barX = r.x + u * 2.9;
     const barW = r.w - u * 3.3;
     const barY = r.y + r.h * 0.58;
     const barH = r.h * 0.28;
-    g.fillStyle(0x2b2740, 1);
-    g.fillRect(barX, barY, barW, barH);
-    const color = ratio < 0.4 ? 0x4fbf6a : ratio < 0.7 ? 0xf2c14e : 0xe0503a;
+    g.fillStyle(0x3f4562, 1);
+    g.fillRoundedRect(barX, barY, barW, barH, barH / 2);
+    const color = ratio < 0.4 ? ui.good : ratio < 0.7 ? 0xffc04d : ui.bad;
     g.fillStyle(color, 1);
-    g.fillRect(barX, barY, barW * ratio, barH);
-    for (let i = 1; i < 10; i++) {
-      g.fillStyle(0x0d0b12, 0.6);
-      g.fillRect(barX + (barW * i) / 10, barY, 1, barH);
-    }
+    if (ratio > 0.02) g.fillRoundedRect(barX, barY, Math.max(barH, barW * ratio), barH, barH / 2);
     // si no pasa nada el estrés baja solo: el cartel lo muestra
     const calming = state.calming && state.stress > 0.5;
     if (this.stressLabel.text !== (calming ? 'SE CALMA' : 'ESTRÉS')) this.stressLabel.setText(calming ? 'SE CALMA' : 'ESTRÉS');
