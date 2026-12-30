@@ -6,6 +6,15 @@ import { reverseLeg } from './legTools.js';
 // Ojo: en marzo de 2024 La Izquierda Diario contó un corte de servicio en barrios de Derqui.
 // Las paradas son una selección para el juego; lat/lng aproximadas.
 
+export const derquiStation = {
+  id: 'derqui', name: 'Estación Pte. Derqui', street: 'Av. de Mayo', lat: -34.4925, lng: -58.8435,
+  zone: 'town',
+  tags: ['terminal', 'station'],
+  places: [
+    { kind: 'station', label: 'Estación Presidente Derqui', side: 'left', note: 'Derqui tiene estación del San Martín.' }
+  ]
+};
+
 const idaStops = [
   {
     id: 'pilar520', name: 'Estación Pilar', street: 'Nazarre', lat: -34.4585, lng: -58.9140,
@@ -44,14 +53,7 @@ const idaStops = [
     tags: ['shops'],
     places: [{ kind: 'kiosco', label: 'Kiosco', side: 'right' }]
   },
-  {
-    id: 'derqui', name: 'Estación Pte. Derqui', street: 'Av. de Mayo', lat: -34.4925, lng: -58.8435,
-    zone: 'town',
-    tags: ['terminal', 'station'],
-    places: [
-      { kind: 'station', label: 'Estación Presidente Derqui', side: 'left', note: 'Derqui tiene estación del San Martín.' }
-    ]
-  }
+  derquiStation
 ];
 
 const idaCorners = [

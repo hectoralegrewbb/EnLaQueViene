@@ -19,8 +19,8 @@ export const lineCatalog = [
     id: '203',
     tagline: 'La Panamericana te espera. Y te espera. Y te espera.',
     playable: true,
-    // colores de La Independencia: los de la 60 invertidos (BusARG). Los de Azul S.A.T.A. hoy, sin confirmar.
-    livery: { body: 0x1f2a4a, stripe: 0xc8322a, roof: 0xe8cf7a },
+    // amarilla con la banda de ventanillas negra y el aire blanco en el techo (foto de Hector, 30/12/2026)
+    livery: { body: 0xf2c21c, stripe: 0x1c1c22, roof: 0xf2c21c, ac: 0xeeece6 },
     terminals: ['Puente Saavedra', 'Pilar'],
     corridor: 'Maipú, Santa Fe (Martínez), Centenario, San Fernando, Ruta 197 y Panamericana ramal Pilar',
     note: 'Ramal Puente Saavedra - Pilar.'
@@ -29,28 +29,28 @@ export const lineCatalog = [
     id: '365',
     tagline: 'Pasa una vez al año, como dice su número.',
     playable: true,
-    // Metropol desde 2021: todo blanco con la rosa en los costados (Revista Colectibondi)
-    livery: { body: 0xefeee8, stripe: 0xd94f86, roof: 0xdfe3ea },
+    // Metropol: blanca con una franja azul oscuro y la rosa (foto de Hector, 30/12/2026)
+    livery: { body: 0xf1f0ea, stripe: 0x1f2f66, roof: 0xe9eaec },
     terminals: ['Puente Saavedra', 'Stefani'],
     corridor: 'Maipú, Santa Fe (Martínez), Centenario, Carupá, Ruta 197, Hipólito Yrigoyen y Ruta 24',
     note: 'Ramal Puente Saavedra - Stefani x Carupá.'
   },
   {
     id: '228',
-    tagline: 'Hasta Del Viso, que queda más lejos que el aguinaldo.',
+    tagline: 'Hasta Derqui, que queda más lejos que el aguinaldo.',
     playable: true,
-    // también es de Metropol: mismo blanco con la rosa
-    livery: { body: 0xefeee8, stripe: 0xd94f86, roof: 0xdfe3ea },
-    terminals: ['Puente Saavedra', 'Del Viso'],
-    corridor: 'Panamericana (Melo, Unicenter, Fondo de la Legua, Ruta 202, Ruta 197), Tortugas Open Mall y Constituyentes',
-    note: 'Ramal Puente Saavedra - Del Viso x Panamericana.'
+    // La Central: azul con franja blanca y techo turquesa, como la 520 (foto de Hector de la 228F, 30/12/2026)
+    livery: { body: 0x2f6fc8, stripe: 0xf1f0ea, roof: 0x34b39b },
+    terminals: ['Puente Saavedra', 'Derqui'],
+    corridor: 'Panamericana (Melo, Unicenter, Fondo de la Legua, Ruta 202, Ruta 197), Tortugas Open Mall, Del Viso y Derqui',
+    note: 'Ramal 228F Puente Saavedra - Derqui, de La Central.'
   },
   {
     id: '520',
     tagline: 'De Pilar a Derqui. Si llegás, contalo.',
     playable: true,
-    // azul con verde, según Hector (30/12/2026)
-    livery: { body: 0x2f5fb8, stripe: 0x2f9e5a, roof: 0xdde6f2 },
+    // La Central: azul con franja blanca y techo turquesa (Hector: "azul con verde"; foto de la 228F, 30/12/2026)
+    livery: { body: 0x2f6fc8, stripe: 0xf1f0ea, roof: 0x34b39b },
     terminals: ['Estación Pilar', 'Estación Derqui'],
     corridor: 'Nazarre, Vergani, Lagomarsino (Ruta 8), Av. Perón y Av. de Mayo',
     note: 'Línea municipal de Pilar, recorrido 1.'

@@ -22,10 +22,13 @@ export function makeBusTexture(scene, key, livery) {
     // techo claro con equipos de aire
     p.rect(livery.roof, 3, 11, w - 6, h - 17);
     p.rect(shade(livery.roof, -30), 3, 11, w - 6, 1);
-    p.rect(shade(livery.roof, -22), 8, 18, w - 16, 9);
-    p.rect(shade(livery.roof, -40), 9, 19, w - 18, 1);
-    p.rect(shade(livery.roof, -40), 9, 21, w - 18, 1);
-    p.rect(shade(livery.roof, -40), 9, 23, w - 18, 1);
+    // equipo de aire: del color del techo o del suyo propio (la 203 lo tiene blanco sobre techo amarillo)
+    const ac = livery.ac || shade(livery.roof, -22);
+    p.rect(livery.ac ? shade(ac, -40) : ac, 7, 17, w - 14, 11);
+    p.rect(ac, 8, 18, w - 16, 9);
+    p.rect(shade(ac, -30), 9, 19, w - 18, 1);
+    p.rect(shade(ac, -30), 9, 21, w - 18, 1);
+    p.rect(shade(ac, -30), 9, 23, w - 18, 1);
     p.rect(shade(livery.roof, -16), 9, 36, w - 18, 6);
     p.rect(shade(livery.roof, -16), 9, 48, w - 18, 6);
     // ventanillas laterales

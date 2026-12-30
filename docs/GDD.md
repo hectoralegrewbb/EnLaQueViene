@@ -310,7 +310,7 @@ Recorridos (relevados el 30/12/2026; las paradas son una selección para el jueg
 | 60 | Constitución ↔ Puente Saavedra | Callao, Las Heras, Santa Fe, Luis M. Campos, Juramento, Cabildo | Transit, Revista Colectibondi, OSM | nacional |
 | 203 | Puente Saavedra ↔ Estación Pilar | Maipú, Santa Fe (Martínez), Centenario, San Fernando, Ruta 197, Panamericana ramal Pilar | Transit, OSM (tracestrack) | provincial |
 | 365 | Puente Saavedra ↔ Stefani x Carupá | Maipú, Santa Fe, Centenario, Carupá, Ruta 197, Hipólito Yrigoyen, Ruta 24 | Transit, OSM (tracestrack) | provincial |
-| 228 | Puente Saavedra ↔ Del Viso | Zufriategui, Panamericana (Melo, Unicenter, Fondo de la Legua, Ruta 202, Ruta 197), Tortugas Open Mall, Constituyentes | Transit | provincial |
+| 228F | Puente Saavedra ↔ Derqui | Zufriategui, Panamericana (Melo, Unicenter, Fondo de la Legua, Ruta 202, Ruta 197), Tortugas Open Mall, Constituyentes, Del Viso | Transit, OSM (tracestrack), foto de Hector | provincial |
 | 520 | Estación Pilar ↔ Estación Pte. Derqui | Nazarre, Vergani, Lagomarsino (Ruta 8), Av. Perón, Av. de Mayo | Decreto 1799/19 de Pilar (SIBOM), recorrido 1 | provincial |
 
 - La vuelta de 203, 365, 228 y 520 se arma con las mismas paradas al revés (`data/routes/legTools.js`); la 60 tiene su vuelta real distinta.
@@ -320,9 +320,9 @@ Recorridos (relevados el 30/12/2026; las paradas son una selección para el jueg
 Colores:
 
 - **60:** amarillo crema abajo, franja roja y techo azul noche (BusARG; Wikipedia lo llama "viejo corte" y menciona un "nuevo corte" rojo y blanco sin fecha) **[validar]**.
-- **365 y 228 (Metropol):** blancos con la rosa en los costados, desde 2021 (Revista Colectibondi).
-- **203 (Azul S.A.T.A.):** se usan los de La Independencia, la empresa anterior (los de la 60 invertidos, según BusARG); los actuales no se encontraron **[validar]**.
-- **520 (La Central de Escobar):** azul con verde, según Hector (30/12/2026).
+- **365 (Metropol):** blanca con una franja azul oscuro y la rosa (foto de Hector, 30/12/2026).
+- **228F y 520 (La Central):** azules con franja blanca y techo turquesa (foto de Hector de la 228F, cuyo cartel dice 291-228F-520). La 228 no es de Metropol, como decía la v0.8.
+- **203 (Azul S.A.T.A.):** amarilla con la banda de ventanillas negra y el equipo de aire blanco en el techo (foto de Hector, 30/12/2026).
 
 Mapa en pixel art (`art/routeMapArt.js`): se dibuja desde las coordenadas, a píxel entero, con el río y la costa, la General Paz, la Panamericana con sus ramales y las rutas 197, 8 y 24 como referencia, y encima el trazado de la línea en su color con las paradas. Se ve en el selector de líneas (debajo de la frase, o a la derecha en apaisado) y en el panel del mapa durante el viaje, con la próxima parada, el destino del pasajero que paga y el colectivo moviéndose.
 
