@@ -1,3 +1,4 @@
+import { RainLayer } from '../ui/rainLayer.js';
 import { gameBus } from '../core/gameBus.js';
 import { isTouchDevice } from '../core/inputState.js';
 import { haptics } from '../core/haptics.js';
@@ -24,6 +25,7 @@ export class UiScene extends Phaser.Scene {
     this.touch = isTouchDevice();
     this.input.addPointer(4);
     this.hud = new Hud(this);
+    this.rain = new RainLayer(this, 4);
     this.interior = new InteriorPanel(this);
     this.fare = new FarePanel(this);
     this.controls = new TouchControls(this, this.touch);
@@ -45,6 +47,7 @@ export class UiScene extends Phaser.Scene {
   applyLayout() {
     this.layout = computeLayout(this.scale.width, this.scale.height, this.touch);
     this.hud.layout(this.layout, this.state);
+    this.rain.layout(this.layout.road);
     this.interior.layout(this.layout);
     this.fare.layout(this.layout);
     this.controls.layout(this.layout);
@@ -58,13 +61,13 @@ export class UiScene extends Phaser.Scene {
     const g = this.controlsBg;
     const c = this.layout.controls;
     g.clear();
-    g.fillStyle(0x17141f, 1);
+    g.fillStyle(0x262a3b, 1);
     g.fillRect(c.x, c.y, c.w, c.h);
-    g.fillStyle(ui.ink, 1);
-    g.fillRect(c.x, c.y, c.w, 3);
+    g.fillStyle(0x10121c, 0.25);
+    g.fillRect(c.x, c.y, c.w, 4);
     if (!this.layout.portrait) {
-      g.fillStyle(ui.ink, 1);
-      g.fillRect(this.layout.road.w - 2, this.layout.top.h, 3, this.layout.height);
+      g.fillStyle(0x10121c, 0.3);
+      g.fillRect(this.layout.road.w - 2, this.layout.top.h, 4, this.layout.height);
     }
   }
 
@@ -97,6 +100,7 @@ export class UiScene extends Phaser.Scene {
   update(time, delta) {
     const dt = delta / 1000;
     this.hud.update(this.state, dt);
+    this.rain.update(dt, this.state.weather ? this.state.weather.rain : 0);
     this.interior.update(this.state);
     this.controls.update(this.state, dt);
     this.nextCard.update(this.state, !!this.state.fareRequest);
@@ -133,10 +137,18 @@ export class UiScene extends Phaser.Scene {
     const u = this.layout.unit;
     const road = this.layout.road;
     const colors = { good: ui.goodText, bad: ui.badText, warn: ui.warnText, info: ui.white };
-    const t = this.add.text(road.x + road.w / 2, road.y + road.h * 0.3, text, textStyle(small ? u * 0.85 : u * 0.95, colors[tone] || ui.white, true, {
-      backgroundColor: small ? undefined : '#0d0b12cc', padding: { x: 8, y: 4 }, align: 'center', wordWrap: { width: road.w * 0.85 }
+    const t = this.add.text(road.x + road.w / 2, road.y + road.h * 0.3, text, textStyle(small ? u * 0.85 : u * 0.9, small ? colors[tone] || ui.white : tone === 'warn' ? '#3a2a10' : ui.white, true, {
+      padding: { x: u * 0.8, y: u * 0.35 }, align: 'center', wordWrap: { width: road.w * 0.82 }
     })).setOrigin(0.5).setDepth(45).setAlpha(0);
-    if (small) t.setPosition(road.x + road.w * 0.7, road.y + road.h * 0.62);
+    if (small) {
+      t.setPosition(road.x + road.w * 0.7, road.y + road.h * 0.62);
+      t.setShadow(0, 2, '#1d2030', 0, false, true);
+    } else {
+      // píldora de color pleno detrás del texto, según el tono del aviso
+      const fills = { good: 0x3aa36a, bad: 0xe0604a, warn: 0xffc04d, info: 0x3a4060 };
+      t.bg = this.add.graphics().setDepth(44.9);
+      t.fillColor = fills[tone] || fills.info;
+    }
     t.life = small ? 1.1 : 2.1;
     t.total = t.life;
     this.toasts.push(t);
@@ -167,13 +179,27 @@ export class UiScene extends Phaser.Scene {
     this.toasts = this.toasts.filter((t) => {
       t.life -= dt;
       const age = t.total - t.life;
-      t.setAlpha(Math.min(1, age * 6, t.life * 3));
+      const a = Math.min(1, age * 6, t.life * 3);
+      t.setAlpha(a);
       if (t.small) t.y -= dt * 30;
-      if (t.life <= 0) { t.destroy(); return false; }
+      if (t.bg) {
+        // aparece con un pequeño rebote
+        const pop = 1 + Math.max(0, 0.12 - age * 0.6) * Math.sin(age * 30);
+        t.setScale(pop);
+        const w = t.width * pop;
+        const h = t.height * pop;
+        t.bg.clear();
+        t.bg.fillStyle(0x10121c, 0.25 * a);
+        t.bg.fillRoundedRect(t.x - w / 2, t.y - h / 2 + 3, w, h, Math.min(h / 2, 18));
+        t.bg.fillStyle(t.fillColor, 0.96 * a);
+        t.bg.fillRoundedRect(t.x - w / 2, t.y - h / 2, w, h, Math.min(h / 2, 18));
+      }
+      if (t.life <= 0) { if (t.bg) t.bg.destroy(); t.destroy(); return false; }
       return true;
     });
     while (this.toasts.filter((t) => !t.small).length > 2) {
       const oldest = this.toasts.find((t) => !t.small);
+      if (oldest.bg) oldest.bg.destroy();
       oldest.destroy();
       this.toasts.splice(this.toasts.indexOf(oldest), 1);
     }
@@ -187,13 +213,14 @@ export class UiScene extends Phaser.Scene {
     const x = road.x + road.w / 2;
     const y = road.y + road.h * 0.45;
     this.bannerG.clear();
-    drawPanel(this.bannerG, { x: x - w / 2, y: y - h / 2, w, h }, color, ui.ink, 5);
+    const flat = { 0x2f7f4f: ui.good, 0x8f3d3d: ui.bad, 0x2f4f7f: ui.blue }[color] || color;
+    drawPanel(this.bannerG, { x: x - w / 2, y: y - h / 2, w, h }, flat, ui.ink, 7);
     this.bannerText.setText(title).setFontSize(Math.round(u * 1.3)).setPosition(x, y - u * 0.55);
     this.bannerSub.setText(sub).setFontSize(Math.round(u * 0.72)).setPosition(x, y + u * 0.85).setColor(ui.white);
     this.banner.setVisible(true).setAlpha(1).setScale(1);
     this.tweens.killTweensOf(this.banner);
-    this.banner.setPosition(0, 0);
-    this.tweens.add({ targets: this.banner, alpha: { from: 0, to: 1 }, duration: 160 });
+    this.banner.setPosition(0, u * 0.8);
+    this.tweens.add({ targets: this.banner, alpha: { from: 0, to: 1 }, y: 0, duration: 260, ease: 'Back.easeOut' });
     this.tweens.add({ targets: this.banner, alpha: 0, delay: seconds * 1000, duration: 300, onComplete: () => this.banner.setVisible(false) });
   }
 
@@ -216,7 +243,7 @@ export class UiScene extends Phaser.Scene {
       .setPosition(x + u * 0.5, y + u * 1.1);
     const h = this.tickerText.height + u * 1.6;
     this.tickerG.clear();
-    drawPanel(this.tickerG, { x, y, w, h }, 0x241a33, ui.ink, 4);
+    drawPanel(this.tickerG, { x, y, w, h }, 0x3a3456, ui.ink, 4);
     this.tweens.killTweensOf(this.ticker);
     this.ticker.forEach((o) => o.setVisible(true).setAlpha(1));
     this.tweens.add({ targets: this.ticker, alpha: 0, delay: 6500, duration: 400, onComplete: () => this.ticker.forEach((o) => o.setVisible(false)) });

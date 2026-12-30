@@ -1,123 +1,56 @@
-import { makeTexture, shade, palette } from './pixelCanvas.js';
+import { makeTexture, shade, mix, palette } from './pixelCanvas.js';
 
-// Colectivo en capas para el pseudo 3D ("sprite stacking"): cada capa es un corte horizontal
-// del colectivo visto desde arriba, de las ruedas al techo. Apiladas y giradas dan volumen.
-const W = 26;
-const H = 66;
-
-// Devuelve la lista de claves de textura, de abajo hacia arriba.
-export function makeBusLayers(scene, line) {
-  const id = line.id;
-  const lv = line.livery;
-  const body = lv.body;
-  const dark = shade(body, -48);
-  const keys = [];
-  const layer = (name, draw, repeat = 1) => {
-    const key = `busLayer_${id}_${name}`;
-    makeTexture(scene, key, W, H, draw);
-    for (let i = 0; i < repeat; i++) keys.push(key);
-  };
-  const wheels = (p, hub) => {
-    [[9, 9], [47, 10]].forEach(([y, len]) => {
-      p.rect(palette.ink, 0, y, 3, len);
-      p.rect(palette.ink, W - 3, y, 3, len);
-      if (hub) {
-        p.rect(0x8a8f99, 0, y + Math.floor(len / 2) - 1, 1, 2);
-        p.rect(0x8a8f99, W - 1, y + Math.floor(len / 2) - 1, 1, 2);
-      }
-    });
-  };
-  // Capas macizas (sin contorno en cada una, si no se ven rayas al apilarlas).
-  const solid = (color) => (p) => p.pill(color, 0, 0, W, H);
-  // ruedas y chasis
-  layer('chassis', (p) => { p.rect(0x2b2834, 3, 4, W - 6, H - 8); wheels(p, false); }, 2);
-  layer('hub', (p) => { p.rect(0x2b2834, 3, 4, W - 6, H - 8); wheels(p, true); }, 1);
-  layer('chassisTop', (p) => { p.rect(0x2b2834, 2, 3, W - 4, H - 6); wheels(p, false); }, 1);
-  // paragolpes y faros
-  layer('bumper', (p) => {
-    solid(shade(body, -60))(p);
-    p.rect(0xfff3b0, 2, 0, 4, 1);
-    p.rect(0xfff3b0, W - 6, 0, 4, 1);
-    p.rect(0xe23b3b, 2, H - 1, 4, 1);
-    p.rect(0xe23b3b, W - 6, H - 1, 4, 1);
-  }, 2);
-  // pollera con la franja de color de la línea
-  layer('skirtLow', solid(shade(body, -22)), 1);
-  layer('skirt', solid(body), 1);
-  layer('stripe', solid(lv.stripe), 2);
-  layer('skirtUp', (p) => {
-    solid(body)(p);
-    // puertas a la derecha (más oscuras)
-    p.rect(dark, W - 1, 9, 1, 7);
-    p.rect(dark, W - 1, 38, 1, 8);
-  }, 2);
-  // banda de ventanillas: vidrio con parantes del color de la línea
-  layer('windows', (p) => {
-    solid(palette.glass)(p);
-    for (let y = 12; y < H - 6; y += 6) {
-      p.rect(body, 0, y, 1, 1);
-      p.rect(body, W - 1, y, 1, 1);
-    }
-    p.rect(body, 0, 6, 1, 2);
-    p.rect(body, W - 1, 6, 1, 2);
-    p.rect(palette.glassLight, 6, 0, 5, 1);
-  }, 7);
-  // cartel de destino adelante y techo
-  layer('sign', (p) => {
-    solid(body)(p);
-    p.rect(palette.ink, 5, 0, W - 10, 1);
-    p.rect(0xffb02e, 7, 0, W - 14, 1);
-  }, 2);
-  layer('roofEdge', solid(shade(lv.roof, -20)), 1);
-  keys.push(`bus_${id}`);
-  return keys;
-}
-
-// Colectivo de costado para la pantalla de carga: mira a la derecha. Las ruedas van aparte (giran).
+// Colectivo de costado en estilo flat (garaje y pantalla de carga): mira a la derecha.
+// Carrocería redondeada, franja de ventanillas, techo del color de la línea y ruedas aparte (giran).
 export function makeBusSideTexture(scene, key, livery) {
   const w = 84;
   const h = 32;
   const body = livery.body;
+  const glass = 0x3b4a66;
   makeTexture(scene, key, w, h, (p) => {
-    p.pill(palette.ink, 0, 0, w, h - 4);
-    p.pill(body, 1, 1, w - 2, h - 6);
-    p.rect(livery.roof, 2, 1, w - 4, 2);
-    // ventanillas con parantes
-    p.rect(palette.ink, 3, 5, w - 14, 9);
-    for (let x = 4; x < w - 12; x += 9) p.rect(palette.glass, x, 6, 7, 7);
-    p.rect(palette.glassLight, 5, 6, 2, 1);
-    // parabrisas y cartel
-    p.rect(palette.ink, w - 10, 3, 9, 13);
-    p.rect(palette.glass, w - 9, 6, 7, 9);
-    p.rect(palette.glassLight, w - 8, 7, 1, 3);
-    p.rect(0xffb02e, w - 9, 4, 7, 1);
-    // puerta delantera
-    p.rect(shade(body, -48), w - 19, 5, 7, 18);
-    p.rect(palette.glass, w - 18, 6, 5, 8);
-    // franja y paragolpes
-    p.rect(livery.stripe, 2, 16, w - 4, 2);
-    p.rect(shade(body, -48), 1, h - 8, w - 2, 3);
-    p.rect(0xfff3b0, w - 2, h - 9, 1, 2);
-    p.rect(0xe23b3b, 0, h - 9, 1, 2);
+    // techo y equipo de aire
+    p.round(livery.ac || shade(livery.roof, -16), 22, 0, 26, 3, [2, 2, 0, 0]);
+    p.round(livery.roof, 1, 1.6, w - 4, 6, [6, 9, 0, 0]);
+    // carrocería: arriba el color, la pollera apenas más oscura
+    p.round(shade(body, -26), 0.5, 4, w - 1.5, h - 8.5, [6, 9, 3, 3]);
+    p.round(body, 0.5, 4, w - 1.5, h - 11, [6, 9, 2, 2]);
+    p.round(livery.roof, 1, 2.4, w - 3, 4.2, [6, 9, 0, 0]);
+    // franja de ventanillas con parantes del color del colectivo
+    p.round(glass, 3, 7.5, w - 18, 9, 2);
+    for (let x = 4; x < w - 15; x += 9) p.round(mix(glass, 0xffffff, 0.08), x, 8.5, 7.4, 7, 1.5);
+    p.poly(0x7f98b8, [5, 8.5, 8.5, 8.5, 6, 15.5, 4, 15.5]);
+    p.poly(0x7f98b8, [41, 8.5, 43, 8.5, 41.5, 12, 40, 12]);
+    // parabrisas y cartel de destino
+    p.round(glass, w - 12.5, 5.5, 10, 13, [2, 6, 2, 2]);
+    p.poly(0x7f98b8, [w - 10.5, 9, w - 7.5, 9, w - 9.5, 16, w - 11.5, 16]);
+    p.round(0x2a2d3e, w - 12.5, 3.2, 10, 2.4, [1, 4, 0, 0]);
+    p.round(0xffc94d, w - 11.5, 3.8, 7, 1.2, 0.6);
+    // puertas: delantera y del medio
+    p.round(shade(body, -40), w - 21, 7, 7, 17, 1.2);
+    p.round(glass, w - 20, 8, 2.4, 13, 0.8);
+    p.round(glass, w - 17.4, 8, 2.4, 13, 0.8);
+    p.round(shade(body, -40), 38, 7, 7, 17, 1.2);
+    p.round(glass, 39, 8, 2.4, 13, 0.8);
+    p.round(glass, 41.6, 8, 2.4, 13, 0.8);
+    // franja de la línea
+    p.round(livery.stripe, 1, 18, w - 23, 2.4, 1.2);
+    p.round(livery.stripe, w - 13.5, 18, 12, 2.4, 1.2);
+    // paragolpes, faros y luces
+    p.round(0xe6e8ee, w - 4.5, h - 10, 3.8, 2.5, 1);
+    p.round(0xfff1b8, w - 3.2, 19.2, 2.4, 2.4, 1.2);
+    p.round(0xf0584a, 0.8, 19, 1.8, 3, 0.8);
     // huecos de las ruedas
-    [18, w - 26].forEach((x) => p.rect(palette.ink, x - 6, h - 10, 13, 6));
+    [18, w - 26].forEach((x) => p.circle(0x2a2d3e, x, h - 7, 6.6));
   });
-  // dos cuadros de la rueda (rayos derechos y cruzados): alternarlos la hace girar sin rotar píxeles
-  [['sideWheel0', 0], ['sideWheel1', 1]].forEach(([wkey, frame]) => {
+  // ruedas: neumático oscuro y llanta clara con tuercas (dos cuadros iguales; se giran rotándolas)
+  ['sideWheel0', 'sideWheel1'].forEach((wkey) => {
     makeTexture(scene, wkey, 12, 12, (p) => {
-      p.disc(palette.ink, 6, 6, 5);
-      p.disc(0x5a5470, 6, 6, 3);
-      p.disc(0x8a8f99, 6, 6, 1);
-      if (frame === 0) {
-        p.rect(palette.ink, 6, 3, 1, 1);
-        p.rect(palette.ink, 6, 9, 1, 1);
-        p.rect(palette.ink, 3, 6, 1, 1);
-        p.rect(palette.ink, 9, 6, 1, 1);
-      } else {
-        p.rect(palette.ink, 4, 4, 1, 1);
-        p.rect(palette.ink, 8, 8, 1, 1);
-        p.rect(palette.ink, 4, 8, 1, 1);
-        p.rect(palette.ink, 8, 4, 1, 1);
+      p.circle(0x2f3242, 6, 6, 5.8);
+      p.circle(0xeeeadf, 6, 6, 3.2);
+      p.circle(0xc9c4b8, 6, 6, 1.6);
+      for (let k = 0; k < 5; k++) {
+        const a = (k / 5) * Math.PI * 2;
+        p.circle(0x9a958a, 6 + Math.cos(a) * 2.3, 6 + Math.sin(a) * 2.3, 0.45);
       }
     });
   });
@@ -128,17 +61,17 @@ export function makeSideGroundTextures(scene) {
   makeTexture(scene, 'sideRoad', 32, 18, (p) => {
     p.rect(palette.curb, 0, 0, 32, 2);
     p.rect(palette.asphalt, 0, 2, 32, 16);
-    p.rect(palette.asphaltLight, 0, 2, 32, 1);
-    p.rect(palette.laneWhite, 4, 10, 12, 2);
-    p.rect(palette.asphaltDark, 22, 14, 3, 1);
-  });
+    p.round(palette.laneWhite, 4, 10, 12, 1.8, 0.9);
+  }, { tile: true });
   makeTexture(scene, 'sideCity', 96, 48, (p) => {
-    const tones = [0x2b2838, 0x332f44, 0x272435];
+    const tones = [0x323750, 0x3a4060, 0x2e3349];
     [[0, 22, 18], [18, 30, 14], [32, 18, 20], [52, 36, 16], [68, 26, 28]].forEach(([x, top, ww], i) => {
-      p.rect(tones[i % 3], x, 48 - top, ww, top);
+      p.round(tones[i % 3], x, 48 - top, ww, top + 2, [2, 2, 0, 0]);
       for (let wy = 48 - top + 3; wy < 46; wy += 5) {
-        for (let wx = x + 2; wx < x + ww - 2; wx += 4) if ((wx + wy) % 3) p.rect(0x4a4560, wx, wy, 2, 2);
+        for (let wx = x + 2; wx < x + ww - 2; wx += 4) {
+          if ((wx + wy) % 3) p.round((wx * 7 + wy) % 5 === 0 ? 0xffd88a : 0x4a5274, wx, wy, 2, 2.4, 0.5);
+        }
       }
     });
-  });
+  }, { tile: true });
 }

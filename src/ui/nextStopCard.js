@@ -33,7 +33,7 @@ export class NextStopCard {
     const u = this.l.unit;
     const panel = { x: r.x + u * 0.4, y: r.y + u * 0.4, w: r.w - u * 0.8, h: r.h - u * 0.8 };
     this.g.clear();
-    drawPanel(this.g, panel, 0x17141f, ui.border, 5);
+    drawPanel(this.g, panel, 0x262a3b, ui.border, 5);
     this.kicker.setText(state.doorsOpen ? 'EN LA PARADA' : 'PRÓXIMA PARADA').setFontSize(Math.round(u * 0.62)).setPosition(panel.x + u * 0.6, panel.y + u * 0.5);
     this.name.setText(stop.name).setFontSize(Math.round(u * 1.15)).setPosition(panel.x + u * 0.6, panel.y + u * 1.2);
     const places = stop.places.map((p) => `· ${p.label}`).join('\n');

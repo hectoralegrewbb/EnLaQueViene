@@ -66,14 +66,12 @@ export class SteeringWheel {
     const { x, y, w, h } = this.rect;
     const g = this.g;
     g.clear();
-    g.fillStyle(dash.rim, 1);
-    g.fillRect(x, y, w, h);
     g.fillStyle(dash.plate, 1);
-    g.fillRect(x + 2, y + 2, w - 4, h - 4);
+    g.fillRoundedRect(x + 2, y + 2, w - 4, h - 4, Math.min(16, w / 6));
     // flechas a los costados
     const cy = y + h / 2;
     const a = Math.max(5, Math.round(h * 0.07));
-    g.fillStyle(dash.ledOff, 0.8);
+    g.fillStyle(dash.ledOff, 0.35);
     g.fillTriangle(x + a * 1.4, cy, x + a * 3, cy - a * 1.6, x + a * 3, cy + a * 1.6);
     g.fillTriangle(x + w - a * 1.4, cy, x + w - a * 3, cy - a * 1.6, x + w - a * 3, cy + a * 1.6);
   }
@@ -87,23 +85,23 @@ export class SteeringWheel {
     const r = Math.min(w * 0.3, h * 0.38);
     const angle = this.shown * 1.7;
     const active = this.pointerId !== null;
-    // aro de goma y centro
-    g.lineStyle(Math.max(4, Math.round(r * 0.22)), active ? 0x14121c : 0x1a1724, 1);
+    // sombra, aro de goma y rayos de color pleno
+    const thick = Math.max(5, Math.round(r * 0.22));
+    g.lineStyle(thick, 0x10121c, 0.3);
+    g.strokeCircle(cx, cy + 4, r);
+    g.lineStyle(thick, active ? 0x5a6290 : dash.body, 1);
     g.strokeCircle(cx, cy, r);
-    g.lineStyle(2, active ? dash.led : dash.body, 1);
-    g.strokeCircle(cx, cy, r + Math.max(2, r * 0.11));
-    // rayos: arriba-izquierda, arriba-derecha y abajo (el volante de un colectivo)
-    g.lineStyle(Math.max(3, Math.round(r * 0.14)), dash.body, 1);
+    g.lineStyle(Math.max(4, Math.round(r * 0.16)), active ? 0x5a6290 : dash.body, 1);
     [-1.9, 1.9, Math.PI].forEach((base) => {
       const a = base + angle;
       g.lineBetween(cx, cy, cx + Math.sin(a) * r * 0.92, cy - Math.cos(a) * r * 0.92);
     });
-    g.fillStyle(active ? dash.led : dash.ledOff, 1);
-    g.fillCircle(cx, cy, Math.max(4, r * 0.24));
+    g.fillStyle(active ? dash.led : 0xe9ecf5, 1);
+    g.fillCircle(cx, cy, Math.max(5, r * 0.26));
     // marca de arriba para ver el giro
     const mx = cx + Math.sin(angle) * r;
     const my = cy - Math.cos(angle) * r;
     g.fillStyle(dash.led, 1);
-    g.fillRect(Math.round(mx - 3), Math.round(my - 3), 6, 6);
+    g.fillCircle(mx, my, Math.max(3, thick * 0.55));
   }
 }

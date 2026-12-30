@@ -1,3 +1,5 @@
+import { WeatherSystem } from '../systems/weatherSystem.js';
+import { StreetLife } from '../systems/streetLife.js';
 import { makeZoneTextures } from '../art/zoneArt.js';
 import { SideTraffic } from '../systems/sideTraffic.js';
 import { tuning } from '../data/tuning.js';
@@ -68,6 +70,8 @@ export class DriveScene extends Phaser.Scene {
     this.traffic = new TrafficSystem(this, this.rng, this.world);
     this.sideTraffic = new SideTraffic(this, this.world, createRng(seedFromUrl() + 31));
     this.traffic.placeParked(createRng(seedFromUrl() * 3 + (this.leg === 'vuelta' ? 5 : 0)));
+    this.life = new StreetLife(this, this.world, createRng(seedFromUrl() + 55));
+    this.weather = new WeatherSystem(this, this.state, createRng(seedFromUrl() * 7 + 3));
     this.temper = new TemperSystem(this.state, this.rng);
     this.brakeGuide = new BrakeGuide(this);
     this.radioNews = new RadioNews(this.state, createRng(seedFromUrl() + 77), this.stress, this.passengers, this.traffic);
@@ -208,6 +212,7 @@ export class DriveScene extends Phaser.Scene {
       this.stress.add(tuning.stress.honkSpam, 'Los pasajeros se quejan de la bocina');
       return;
     }
+    this.life.scare(this.bus);
     const target = this.traffic.honk(this.bus);
     if (target) this.stress.relieve(tuning.stress.honkRelief, 'Bocinazo');
   }
@@ -283,6 +288,7 @@ export class DriveScene extends Phaser.Scene {
   }
 
   step(dt) {
+    this.stepDt = dt;
     const s = this.state;
     if (s.finished) return;
     // el reloj del recorrido arranca cuando salís a la calle
@@ -312,6 +318,8 @@ export class DriveScene extends Phaser.Scene {
     this.scrapeCooldown = Math.max(0, (this.scrapeCooldown || 0) - dt);
 
     const trafficEvents = this.traffic.update(dt, this.bus);
+    this.life.update(dt, this.bus, this.traffic);
+    this.weather.update(dt, this.bus, this.traffic, this.world);
     this.sideTraffic.update(dt, this.bus);
     if (trafficEvents.crash) this.crash();
 
@@ -432,6 +440,7 @@ export class DriveScene extends Phaser.Scene {
   cleanup() {
     Object.entries(this.busHandlers || {}).forEach(([event, fn]) => gameBus.off(event, fn));
     if (this.view) this.view.destroy();
+    if (this.weather) this.weather.destroy();
     if (this.temper) this.temper.destroy();
     this.scale.off('resize', this.applyLayout, this);
     inputState.reset();

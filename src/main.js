@@ -15,9 +15,12 @@ const renderType = params.has('canvas') ? Phaser.CANVAS : params.has('gl') ? Pha
 const game = new Phaser.Game({
   type: renderType,
   parent: 'game',
-  backgroundColor: '#14121f',
-  pixelArt: true,
-  roundPixels: true,
+  backgroundColor: '#262a3b',
+  pixelArt: false,
+  antialias: true,
+  // sin multisampling: las formas ya vienen suavizadas en las texturas y así anda fluido en celulares
+  antialiasGL: params.has('aa'),
+  roundPixels: false,
   scale: {
     mode: Phaser.Scale.RESIZE,
     width: window.innerWidth,

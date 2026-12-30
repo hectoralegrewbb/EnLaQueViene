@@ -1,58 +1,56 @@
 // Piezas de interfaz reutilizables: paneles, textos y botones táctiles con estilo de tablero de colectivo.
-import { dash } from './dashButton.js';
 
 export const ui = {
-  ink: 0x0d0b12,
-  panel: 0x1e1b2e,
-  panelLight: 0x2b2740,
-  border: 0x3d3858,
-  amber: 0xffb02e,
-  amberText: '#ffb02e',
-  white: '#f4f1e8',
-  muted: '#a9a3bf',
-  good: 0x4fbf6a,
-  goodText: '#7be08f',
-  bad: 0xe0503a,
-  badText: '#ff8a73',
-  warnText: '#ffd166',
-  blue: 0x2f6fd6
+  ink: 0x1d2030,
+  panel: 0x323750,
+  panelLight: 0x3f4562,
+  border: 0x4a5172,
+  amber: 0xffb84d,
+  amberText: '#ffc96b',
+  white: '#fbf8f1',
+  muted: '#aab0c8',
+  good: 0x4fc07a,
+  goodText: '#7fe0a0',
+  bad: 0xf0644e,
+  badText: '#ff9a85',
+  warnText: '#ffd36b',
+  blue: 0x4a86d8
 };
 
-// Tiny5 para toda la interfaz (legible en tamaños chicos); Pixelify Sans solo para títulos grandes.
-// Tiny5 tiene un solo peso: "bold" no se sintetiza para que los píxeles no se empasten.
+// Rubik para toda la interfaz: redonda y legible, en dos pesos (500 texto, 700 destacado).
 export function textStyle(size, color = ui.white, bold = false, extra = {}) {
   return {
-    fontFamily: 'Tiny5',
-    fontSize: `${Math.round(size * tinyScale)}px`,
-    fontStyle: 'normal',
+    fontFamily: 'Rubik',
+    fontSize: `${Math.round(size)}px`,
+    fontStyle: bold ? '700' : '500',
     color,
     ...extra
   };
 }
 
-// Panel con borde de 2 px y esquinas recortadas, al estilo pixel.
-// Tiny5 tiene ojo chico: todos los tamaños numéricos de interfaz se agrandan un 15 %.
-const tinyScale = 1.15;
-const baseSetFontSize = Phaser.GameObjects.Text.prototype.setFontSize;
-Phaser.GameObjects.Text.prototype.setFontSize = function setFontSize(size) {
-  const value = this.style && this.style.fontFamily === 'Tiny5' && typeof size === 'number' ? Math.round(size * tinyScale) : size;
-  return baseSetFontSize.call(this, value);
-};
-
 export function titleStyle(size, color = ui.amberText) {
-  return { fontFamily: 'Pixelify Sans', fontSize: `${Math.round(size)}px`, fontStyle: 'bold', color };
+  return { fontFamily: 'Rubik', fontSize: `${Math.round(size)}px`, fontStyle: '800', color };
 }
 
+// Panel flat: tarjeta redondeada con una sombra corrida hacia abajo, sin borde.
+// Si el borde pedido no es el de siempre, se dibuja como un aro fino de acento.
 export function drawPanel(g, rect, fill = ui.panel, border = ui.border, cut = 4) {
   const { x, y, w, h } = rect;
-  g.fillStyle(border, 1);
-  g.fillRect(x + cut, y, w - cut * 2, h);
-  g.fillRect(x, y + cut, w, h - cut * 2);
-  g.fillRect(x + cut / 2, y + cut / 2, w - cut, h - cut);
-  g.fillStyle(fill, 1);
-  g.fillRect(x + cut, y + 2, w - cut * 2, h - 4);
-  g.fillRect(x + 2, y + cut, w - 4, h - cut * 2);
-  g.fillRect(x + cut / 2 + 1, y + cut / 2 + 1, w - cut - 2, h - cut - 2);
+  const r = Math.min(Math.max(6, cut * 2.5), w / 2, h / 2);
+  g.fillStyle(0x10121c, 0.28);
+  g.fillRoundedRect(x, y + 3, w, h, r);
+  const plain = [ui.border, ui.ink, 0x000000, 0x262a3b, 0x2c3046, undefined, null];
+  if (!plain.includes(border)) {
+    g.fillStyle(border, 1);
+    g.fillRoundedRect(x, y, w, h, r);
+    g.fillStyle(fill, 1);
+    g.fillRoundedRect(x + 2, y + 2, w - 4, h - 4, Math.max(2, r - 2));
+  } else {
+    g.fillStyle(fill, 1);
+    g.fillRoundedRect(x, y, w, h, r);
+  }
+  g.fillStyle(0xffffff, 0.05);
+  g.fillRoundedRect(x + 2, y + 2, w - 4, Math.min(h * 0.45, 18), { tl: r - 1, tr: r - 1, bl: 0, br: 0 });
 }
 
 export class TouchButton {
@@ -119,31 +117,33 @@ export class TouchButton {
     return this.visible !== false && px >= r.x - pad && px <= r.x + r.w + pad && py >= r.y - pad && py <= r.y + r.h + pad;
   }
 
-  // Todos los botones comparten el estilo del tablero: plástico oscuro con bisel.
-  // El color pedido solo marca la acción principal (verde) con el borde y la letra en ámbar.
+  // Botón flat: píldora de color pleno con sombra que se achica al apretar.
+  // El verde marca la acción principal; los demás son pizarra.
   redraw() {
     const { x, y, w, h } = this.rect;
     const g = this.g;
     g.clear();
-    const offset = this.pressed ? 2 : 0;
     const accent = this.color === 0x2f7f4f;
-    g.fillStyle(dash.rim, 1);
-    g.fillRect(x, y, w, h);
-    g.fillStyle(dash.plate, 1);
-    g.fillRect(x + 2, y + 2, w - 4, h - 4);
-    const inset = 4;
-    drawPanel(g, { x: x + inset, y: y + inset + offset, w: w - inset * 2, h: h - inset * 2 - 2 },
-      this.pressed ? dash.bodyPressed : dash.body, accent && this.enabled ? dash.led : dash.rim, 4);
-    g.fillStyle(dash.shine, this.pressed ? 0.3 : 0.8);
-    g.fillRect(x + inset + 5, y + inset + offset + 3, w - inset * 2 - 10, 2);
+    const remap = { 0x34304a: ui.panelLight, 0x3d5a8f: ui.blue, 0x8f3d3d: ui.bad, 0x2f4f7f: 0x4a5482 };
+    const base = accent ? ui.good : remap[this.color] || this.color;
+    const r = Math.min(h / 2, 14);
+    const lift = this.pressed ? 1 : 3;
+    g.fillStyle(0x10121c, 0.3);
+    g.fillRoundedRect(x, y + 3, w, h - 3, r);
+    g.fillStyle(this.enabled ? base : ui.panel, 1);
+    g.fillRoundedRect(x, y + 3 - lift, w, h - 3, r);
+    g.fillStyle(0xffffff, this.pressed ? 0.04 : 0.1);
+    g.fillRoundedRect(x + 3, y + 5 - lift, w - 6, Math.min((h - 3) * 0.4, 14), { tl: r - 2, tr: r - 2, bl: 3, br: 3 });
     if (this.fill > 0) {
-      g.fillStyle(0x000000, 0.45);
-      g.fillRect(x + inset + 3, y + inset + offset + 3, (w - inset * 2 - 6) * this.fill, h - inset * 2 - 8);
+      g.fillStyle(0x000000, 0.3);
+      g.fillRoundedRect(x, y + 3 - lift, w * this.fill, h - 3, r);
     }
-    this.label.setColor(accent || this.pressed ? ui.amberText : ui.white);
+    this.label.setColor(ui.white);
     const hasSub = this.sub.text.length > 0;
-    this.label.setPosition(x + w / 2, y + offset + h / 2 - (hasSub ? this.fontSize * 0.42 : 0) - 1);
-    this.sub.setPosition(x + w / 2, y + offset + h / 2 + this.fontSize * 0.45);
+    const off = 3 - lift;
+    this.label.setPosition(x + w / 2, y + off + (h - 3) / 2 - (hasSub ? this.fontSize * 0.42 : 0));
+    this.sub.setPosition(x + w / 2, y + off + (h - 3) / 2 + this.fontSize * 0.5);
+    this.sub.setColor(accent ? '#e6fff0' : ui.muted);
     this.label.setAlpha(this.enabled ? 1 : 0.45);
     this.sub.setAlpha(this.enabled ? 1 : 0.45);
   }

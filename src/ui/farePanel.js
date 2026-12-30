@@ -57,7 +57,7 @@ export class FarePanel {
     g.fillStyle(0x000000, 0.35);
     g.fillRect(r.x, r.y, r.w, r.h);
     const panel = { x: r.x + u * 0.4, y: r.y + u * 0.4, w: r.w - u * 0.8, h: r.h - u * 0.8 };
-    drawPanel(g, panel, 0x1e1b2e, ui.amber, 5);
+    drawPanel(g, panel, 0x2c3046, ui.border, 6);
     const p = request.passenger;
     // Validador a la derecha: pantalla y lector de tarjeta.
     const machineH = Math.min(panel.h * 0.46, u * 5.4);
@@ -71,6 +71,9 @@ export class FarePanel {
     const faceSize = Math.min(panel.h * 0.42, u * 4.2);
     this.face.setTexture(faceKey(this.scene, p.look, p.mood)).setScale(faceSize / 16)
       .setPosition(panel.x + u * 0.6 + faceSize / 2, panel.y + u * 0.6 + faceSize / 2);
+    // la cara sale de un círculo de color, como un retrato de afiche
+    g.fillStyle(0x464d6e, 1);
+    g.fillCircle(this.face.x, this.face.y + faceSize * 0.04, faceSize * 0.5);
     const textX = panel.x + u * 1.2 + faceSize;
     const textRight = this.machine.x - 15 * machineScale - u * 0.5;
     const tag = p.unregistered ? ' · SUBE SIN REGISTRAR (paga doble)' : '';
@@ -171,26 +174,25 @@ export class FarePanel {
 function makeSubeTextures(scene) {
   if (!scene.textures.exists('subeMachine')) {
     makeTexture(scene, 'subeMachine', 30, 40, (p) => {
-      p.pill(0x0d0b12, 0, 0, 30, 40);
-      p.pill(0x8a8f99, 1, 1, 28, 38);
-      p.rect(0x6a6f79, 2, 37, 26, 1);
-      p.rect(0x0d0b12, 3, 3, 24, 14);
-      p.rect(0x1a1408, 4, 4, 22, 12);
-      p.rect(0x2f6fd6, 5, 21, 20, 14);
-      p.rect(0x5a8fe6, 6, 22, 18, 1);
+      p.shadow(15.5, 37, 13, 3, 0.3);
+      p.round(0x9aa3b8, 1, 1, 28, 37, 5);
+      p.round(0xb6bfd2, 1, 1, 28, 33, 5);
+      p.round(0x1d2030, 3.5, 3.5, 23, 14, 3);
+      p.round(0x4a86d8, 5, 21, 20, 14, 4);
+      p.round(0x6fa2e6, 6.5, 22.5, 17, 2, 1);
       // símbolo de pago sin contacto
-      p.rect(0xf4f1e8, 12, 26, 1, 4);
-      p.rect(0xf4f1e8, 14, 25, 1, 6);
-      p.rect(0xf4f1e8, 16, 24, 1, 8);
+      p.arc(0xfbf8f1, 12, 28, 2, -0.9, 0.9, 1);
+      p.arc(0xfbf8f1, 12, 28, 4, -0.8, 0.8, 1);
+      p.arc(0xfbf8f1, 12, 28, 6, -0.7, 0.7, 1);
     });
   }
   if (!scene.textures.exists('subeCard')) {
     makeTexture(scene, 'subeCard', 24, 15, (p) => {
-      p.pill(0x0d0b12, 0, 0, 24, 15);
-      p.pill(0x1f5fbf, 1, 1, 22, 13);
-      p.rect(0x5a8fe6, 2, 2, 20, 2);
-      p.rect(0xf4f1e8, 2, 9, 20, 2);
-      p.rect(0xf2c14e, 4, 5, 4, 3);
+      p.shadow(12.5, 14, 11, 1.6, 0.3);
+      p.round(0x3a76d0, 0.5, 0.5, 23, 13.5, 2.5);
+      p.round(0x6fa2e6, 0.5, 0.5, 23, 3.5, [2.5, 2.5, 0, 0]);
+      p.round(0xfbf8f1, 2.5, 9, 19, 2, 1);
+      p.round(0xf6c453, 3.5, 4.8, 4, 3, 0.8);
     });
   }
 }

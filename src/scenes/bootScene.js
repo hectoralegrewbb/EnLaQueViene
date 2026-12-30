@@ -1,3 +1,4 @@
+import { makeLifeTextures } from '../art/lifeArt.js';
 import { makeTrafficTextures, makeDoorTexture, makeLightTextures, makeBusTexture } from '../art/vehicleArt.js';
 import { makeWalkerTextures } from '../art/peopleArt.js';
 import { lineCatalog } from '../data/lines.js';
@@ -21,10 +22,11 @@ export class BootScene extends Phaser.Scene {
     });
     makeSideGroundTextures(this);
     makeIconTextures(this);
+    makeLifeTextures(this);
     const params = new URLSearchParams(location.search);
     const go = () => (params.has('play') || params.has('auto') ? this.scene.start('drive', {}) : this.scene.start(params.get('scene') || 'load'));
     if (document.fonts && document.fonts.load) {
-      Promise.all([document.fonts.load('16px "Tiny5"'), document.fonts.load('bold 16px "Pixelify Sans"')]).then(go, go);
+      Promise.all(['500', '700', '800'].map((w) => document.fonts.load(`${w} 16px "Rubik"`))).then(go, go);
     } else {
       go();
     }

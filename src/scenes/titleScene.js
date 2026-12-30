@@ -55,9 +55,7 @@ export class TitleScene extends Phaser.Scene {
     const signW = Math.min(w - u * 2, u * 26);
     const signH = u * 5;
     const signY = h * 0.16;
-    drawPanel(g, { x: w / 2 - signW / 2, y: signY, w: signW, h: signH }, 0x0d0b12, 0x000000, 6);
-    g.fillStyle(ui.amber, 0.07);
-    for (let y = signY + 5; y < signY + signH - 4; y += 3) g.fillRect(w / 2 - signW / 2 + 6, y, signW - 12, 1);
+    drawPanel(g, { x: w / 2 - signW / 2, y: signY, w: signW, h: signH }, 0x1d2030, 0x000000, 6);
     this.title.setFontSize(Math.round(Math.min(u * 2.4, signW / 9))).setPosition(w / 2, signY + signH * 0.42);
     this.subtitle.setFontSize(Math.round(u * 0.85)).setPosition(w / 2, signY + signH * 0.8);
     const bw = Math.min(w - u * 4, u * 18);

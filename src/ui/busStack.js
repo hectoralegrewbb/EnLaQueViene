@@ -1,50 +1,44 @@
-// Colectivo en pseudo 3D: apila las capas giradas en una textura chica (a 1x, píxel a píxel)
-// y la muestra agrandada, así el giro mantiene el pixel art nítido.
-const size = 112;
+// Colectivo de costado para el garaje, en flat: carrocería, ruedas que giran despacio,
+// un rebote de suspensión y una sombra en el piso. Mantiene la interfaz del viejo carrusel 3D.
+const bodyW = 84;
+const bodyH = 32;
 
 export class BusStack {
-  constructor(scene, layerKeys, depth = 5) {
+  constructor(scene, line, depth = 5) {
     this.scene = scene;
     this.angle = 0;
-    // inclinación de la cámara: aplasta el piso y separa las capas hacia arriba
-    this.squash = 0.5;
-    this.lift = 1;
-    this.holder = new Phaser.GameObjects.Container(scene, 0, 0);
-    this.layers = layerKeys.map((key, i) => {
-      const img = new Phaser.GameObjects.Image(scene, 0, -i * this.lift / this.squash, key);
-      this.holder.add(img);
-      return img;
-    });
-    this.holder.setScale(1, this.squash);
-    this.rt = scene.add.renderTexture(0, 0, size, size).setDepth(depth);
-    this.shadow = scene.add.ellipse(0, 0, 84, 34, 0x000000, 0.35).setDepth(depth - 0.5);
+    this.holder = scene.add.container(0, 0).setDepth(depth);
+    this.shadow = new Phaser.GameObjects.Ellipse(scene, 0, 1, bodyW * 0.95, 7, 0x10121c, 0.3);
+    this.body = new Phaser.GameObjects.Image(scene, 0, 0, `busSide_${line.id}`).setOrigin(0.5, 1);
+    this.wheels = [-bodyW / 2 + 18, bodyW / 2 - 26].map((x) => new Phaser.GameObjects.Image(scene, x, -7, 'sideWheel0'));
+    this.holder.add([this.shadow, this.body, ...this.wheels]);
+    // el garaje usa rt para ordenar la profundidad
+    this.rt = this.holder;
+    this.t = Math.random() * 10;
   }
 
-  setTextures(layerKeys) {
-    this.layers.forEach((img, i) => img.setTexture(layerKeys[Math.min(i, layerKeys.length - 1)]));
+  setTextures(line) {
+    this.body.setTexture(`busSide_${line.id}`);
   }
 
   place(x, y, zoom, alpha = 1) {
-    this.rt.setPosition(x, y).setScale(zoom).setAlpha(alpha);
-    this.shadow.setPosition(x, y + size * 0.12 * zoom).setScale(zoom).setAlpha(alpha);
+    this.holder.setPosition(x, y + (bodyH / 2) * zoom).setScale(zoom * 0.62).setAlpha(alpha);
     return this;
   }
 
   setVisible(v) {
-    this.rt.setVisible(v);
-    this.shadow.setVisible(v);
+    this.holder.setVisible(v);
     return this;
   }
 
   draw() {
-    this.layers.forEach((img) => img.setRotation(this.angle));
-    this.rt.clear();
-    this.rt.draw(this.holder, size / 2, size * 0.62);
+    this.t += 1 / 60;
+    // motor en marcha: la carrocería vibra apenas sobre las ruedas
+    this.body.y = -Math.abs(Math.sin(this.t * 9)) * 0.6;
+    this.wheels.forEach((wh) => { wh.rotation = this.angle * 3; });
   }
 
   destroy() {
-    this.rt.destroy();
-    this.shadow.destroy();
     this.holder.destroy();
   }
 }

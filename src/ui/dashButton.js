@@ -1,13 +1,13 @@
-// Pulsador del tablero del colectivo: plástico negro con bisel, botón de un solo color
-// y el ícono iluminado. Encendido (AUTO, radio), el ícono y el anillo de LED se prenden.
+// Botón de mando flat: círculo o pedal de color pleno con el ícono blanco encima.
+// Encendido (AUTO, radio) se pinta de ámbar y el ícono pasa a oscuro.
 export const dash = {
-  plate: 0x1b1922,
-  body: 0x3a3546,
-  bodyPressed: 0x2e2a38,
-  rim: 0x0d0b12,
-  shine: 0x58526a,
-  led: 0xffb02e,
-  ledOff: 0x8a6c3a
+  plate: 0x2c3046,
+  body: 0x454b69,
+  bodyPressed: 0x3a4059,
+  rim: 0x1d2030,
+  shine: 0xffffff,
+  led: 0xffb84d,
+  ledOff: 0xe9ecf5
 };
 
 export class DashButton {
@@ -70,62 +70,55 @@ export class DashButton {
     const { x, y, w, h } = this.rect;
     const g = this.g;
     g.clear();
-    // placa del tablero
-    g.fillStyle(dash.rim, 1);
-    g.fillRect(x, y, w, h);
+    // placa del tablero: tarjeta redondeada apenas más clara que el fondo
     g.fillStyle(dash.plate, 1);
-    g.fillRect(x + 2, y + 2, w - 4, h - 4);
+    g.fillRoundedRect(x + 2, y + 2, w - 4, h - 4, Math.min(14, w / 4, h / 4));
     const press = this.pressed ? 2 : 0;
     if (this.pedal) this.drawPedal(g, x, y, w, h, press);
     else this.drawPush(g, x, y, w, h, press);
-    const iconScale = Math.max(1, Math.floor(Math.min(w, h) / (this.pedal ? 22 : 20)));
     const on = this.lit || this.pressed;
-    this.icon.setScale(iconScale).setPosition(Math.round(x + w / 2), Math.round(y + h / 2 + press))
-      .setTint(on || this.pedal ? dash.led : dash.ledOff).setAlpha(this.fill > 0 ? 0.45 : 1);
+    const iconScale = Math.min(w, h) / (this.pedal ? 24 : 22);
+    this.icon.setScale(iconScale).setPosition(x + w / 2, y + h / 2 + press - 1)
+      .setTint(on ? 0x2a2d3e : dash.ledOff).setAlpha(this.fill > 0 ? 0.5 : 1);
   }
 
-  // Pulsador redondo con anillo de LED.
+  // Botón redondo: sombra, cuerpo de color y un aro que se vacía mientras recarga.
   drawPush(g, x, y, w, h, press) {
     const cx = x + w / 2;
-    const cy = y + h / 2;
-    const r = Math.max(8, Math.min(w, h) / 2 - 5);
-    g.fillStyle(dash.rim, 1);
-    g.fillCircle(cx, cy + 2, r + 2);
-    // anillo de LED (se vacía con la recarga)
-    const ringOn = this.lit || this.pressed;
-    g.fillStyle(ringOn ? dash.led : 0x2a2632, 1);
-    g.fillCircle(cx, cy, r + 1);
+    const cy = y + h / 2 - 1;
+    const r = Math.max(8, Math.min(w, h) / 2 - 6);
+    const on = this.lit || this.pressed;
+    g.fillStyle(0x10121c, 0.35);
+    g.fillCircle(cx, cy + 3, r);
+    g.fillStyle(on ? dash.led : this.pressed ? dash.bodyPressed : dash.body, 1);
+    g.fillCircle(cx, cy + press, r);
+    g.fillStyle(0xffffff, on ? 0.18 : 0.08);
+    g.fillEllipse(cx, cy + press - r * 0.45, r * 1.2, r * 0.6);
     if (this.fill > 0) {
-      g.fillStyle(0x2a2632, 1);
-      g.slice(cx, cy, r + 1, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * this.fill, false);
-      g.fillPath();
+      g.lineStyle(3, dash.led, 1);
+      g.beginPath();
+      g.arc(cx, cy + press, r + 3, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - this.fill), false);
+      g.strokePath();
     }
-    g.fillStyle(dash.rim, 1);
-    g.fillCircle(cx, cy + press, r - 1);
-    g.fillStyle(this.pressed ? dash.bodyPressed : dash.body, 1);
-    g.fillCircle(cx, cy + press, r - 3);
-    g.fillStyle(dash.shine, this.pressed ? 0.3 : 0.8);
-    g.fillRect(cx - r * 0.45, cy - r * 0.62 + press, r * 0.9, 2);
   }
 
-  // Pedal de goma con estrías.
+  // Pedal: rectángulo alto y redondeado con estrías suaves.
   drawPedal(g, x, y, w, h, press) {
-    const pw = w - 10;
-    const ph = h - 10;
-    const px = x + 5;
-    const py = y + 5 + press;
-    g.fillStyle(dash.rim, 1);
-    g.fillRoundedRect(px, py + 2, pw, ph, 6);
-    g.fillStyle(this.pressed ? dash.bodyPressed : dash.body, 1);
-    g.fillRoundedRect(px, py, pw, ph - 2, 6);
-    g.fillStyle(dash.rim, 0.55);
+    const pw = w - 14;
+    const ph = h - 14;
+    const px = x + 7;
+    const py = y + 7 + press;
+    const on = this.pressed;
+    g.fillStyle(0x10121c, 0.35);
+    g.fillRoundedRect(px, py + 3 - press, pw, ph, 12);
+    g.fillStyle(on ? dash.led : dash.body, 1);
+    g.fillRoundedRect(px, py, pw, ph - 2, 12);
+    g.fillStyle(0x000000, 0.12);
     const iconHalf = Math.min(w, h) * 0.3;
-    for (let sy = py + 8; sy < py + ph - 8; sy += 7) {
+    for (let sy = py + 12; sy < py + ph - 12; sy += 9) {
       if (Math.abs(sy - (y + h / 2)) < iconHalf) continue;
-      g.fillRect(px + 6, sy, pw - 12, 2);
+      g.fillRoundedRect(px + 8, sy, pw - 16, 3, 1.5);
     }
-    g.fillStyle(dash.shine, this.pressed ? 0.3 : 0.7);
-    g.fillRect(px + 6, py + 3, pw - 12, 2);
   }
 
   destroy() {

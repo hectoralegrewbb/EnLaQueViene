@@ -5,9 +5,8 @@ import { haptics } from '../core/haptics.js';
 import { sfx } from '../audio/sfx.js';
 import { ui, textStyle, titleStyle, drawPanel, TouchButton } from '../ui/widgets.js';
 import { BusStack } from '../ui/busStack.js';
-import { makeBusLayers } from '../art/busModelArt.js';
 
-// Selector de línea en carrusel: el colectivo elegido gira en el centro, los otros esperan a los costados.
+// Selector de línea en carrusel: el colectivo elegido en el centro, los otros esperan a los costados.
 export class GarageScene extends Phaser.Scene {
   constructor() {
     super('garage');
@@ -19,7 +18,7 @@ export class GarageScene extends Phaser.Scene {
     this.pos = this.index;
     this.angle = -0.6;
     this.floor = this.add.graphics().setDepth(1);
-    this.stacks = lineCatalog.map((line) => new BusStack(this, makeBusLayers(this, line), 5));
+    this.stacks = lineCatalog.map((line) => new BusStack(this, line, 5));
     this.g = this.add.graphics().setDepth(8);
     this.kicker = this.add.text(0, 0, 'ELEGÍ TU LÍNEA', textStyle(12, ui.muted)).setOrigin(0.5).setDepth(9);
     this.rank = this.add.text(0, 0, '', textStyle(11, ui.muted)).setOrigin(1, 0.5).setDepth(9);
@@ -31,7 +30,7 @@ export class GarageScene extends Phaser.Scene {
     this.prev = new TouchButton(this, { label: '◀', color: 0x34304a, depth: 10 });
     this.next = new TouchButton(this, { label: '▶', color: 0x34304a, depth: 10 });
     this.start = new TouchButton(this, { label: 'ARRANCAR', color: 0x2f7f4f, depth: 10 });
-    this.back = new TouchButton(this, { label: '◀ MENÚ', color: 0x2b2740, depth: 10 });
+    this.back = new TouchButton(this, { label: '◀ MENÚ', color: 0x3f4562, depth: 10 });
     this.input.on('pointerdown', (p) => this.onDown(p));
     this.input.on('pointerup', (p) => this.onUp(p));
     const k = this.input.keyboard;
@@ -79,25 +78,29 @@ export class GarageScene extends Phaser.Scene {
     this.drawFloor();
   }
 
-  // Plataforma giratoria con un foco de luz, como en una agencia de autos.
+  // Escenario flat: un sol grande detrás, la vereda y una plataforma con sombra.
   drawFloor() {
     const g = this.floor;
     const w = this.scale.width;
     const h = this.scale.height;
     const z = this.zoom;
+    const line = lineCatalog[this.index];
     g.clear();
-    g.fillStyle(0x1a1726, 1);
+    g.fillStyle(0x262a3b, 1);
     g.fillRect(0, 0, w, h);
-    g.fillStyle(0x221e31, 1);
-    g.fillRect(0, this.centerY + 20 * z, w, h);
     const cx = w / 2;
     const cy = this.centerY + 14 * z;
-    [[70, 0x2e2943], [62, 0x3a3554], [52, 0x2e2943]].forEach(([r, c]) => {
-      g.fillStyle(c, 1);
-      g.fillEllipse(cx, cy, r * 2 * z, r * 0.62 * z);
-    });
-    g.fillStyle(0xffb02e, 0.05);
-    g.fillTriangle(cx, -10, cx - 70 * z, cy, cx + 70 * z, cy);
+    const sun = Math.min(w * 0.42, 40 * z);
+    g.fillStyle(line.livery.body, 0.1);
+    g.fillCircle(cx, this.centerY - 4 * z, sun * 1.25);
+    g.fillStyle(line.livery.body, 0.14);
+    g.fillCircle(cx, this.centerY - 4 * z, sun);
+    g.fillStyle(0x2c3046, 1);
+    g.fillRect(0, cy - 2 * z, w, h);
+    g.fillStyle(0x3a4060, 1);
+    g.fillEllipse(cx, cy, 120 * z, 18 * z);
+    g.fillStyle(0x464d6e, 1);
+    g.fillEllipse(cx, cy - 1.5 * z, 110 * z, 15 * z);
   }
 
   refreshInfo() {
@@ -118,7 +121,7 @@ export class GarageScene extends Phaser.Scene {
     const g = this.g;
     g.clear();
     const signW = Math.min(w - u * 4, u * 14);
-    drawPanel(g, { x: w / 2 - signW / 2, y: this.infoY, w: signW, h: u * 3.6 }, 0x0d0b12, 0x000000, 5);
+    drawPanel(g, { x: w / 2 - signW / 2, y: this.infoY, w: signW, h: u * 3.6 }, 0x1d2030, 0x000000, 5);
     g.fillStyle(ui.amber, 0.06);
     for (let y = this.infoY + 4; y < this.infoY + u * 3.6 - 3; y += 3) g.fillRect(w / 2 - signW / 2 + 5, y, signW - 10, 1);
   }
@@ -133,6 +136,7 @@ export class GarageScene extends Phaser.Scene {
     sfx.coin();
     haptics.pulse(8);
     this.refreshInfo();
+    this.drawFloor();
   }
 
   onDown(p) {
@@ -207,7 +211,7 @@ export class GarageScene extends Phaser.Scene {
       }
       stack.setVisible(true);
       const zoom = this.zoom * (1 - Math.min(1, far) * 0.45);
-      stack.angle = this.angle + (far > 0.5 ? 0.9 : 0);
+      stack.angle = this.angle;
       stack.place(w / 2 + d * this.spacing, this.centerY, zoom, 1 - Math.min(1, far) * 0.6);
       stack.rt.setDepth(5 - far);
       stack.draw();
