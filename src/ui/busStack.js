@@ -11,7 +11,7 @@ export class BusStack {
     this.shadow = new Phaser.GameObjects.Ellipse(scene, 0, 1, bodyW * 0.95, 7, 0x10121c, 0.3);
     this.body = new Phaser.GameObjects.Image(scene, 0, 0, `busSide_${line.id}`).setOrigin(0.5, 1);
     this.wheels = [-bodyW / 2 + 18, bodyW / 2 - 26].map((x) => new Phaser.GameObjects.Image(scene, x, -7, 'sideWheel0'));
-    this.holder.add([this.shadow, ...this.wheels, this.body]);
+    this.holder.add([this.shadow, this.body, ...this.wheels]);
     // el garaje usa rt para ordenar la profundidad
     this.rt = this.holder;
     this.t = Math.random() * 10;
