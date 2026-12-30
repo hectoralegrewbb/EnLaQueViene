@@ -39,6 +39,17 @@ export class StreetLife {
     this.swayTrees();
   }
 
+  // Pedacitos de vidrio y plástico que saltan en un choque.
+  debris(x, y, k) {
+    const n = Math.round(6 + k * 8);
+    for (let i = 0; i < n; i++) {
+      const img = this.scene.add.rectangle(x + this.rng.range(-8, 8), y, this.rng.range(1, 2.4), this.rng.range(1, 2.4), this.rng.pick([0xcfe3f0, 0xe8604a, 0x2a2d3e, 0xfff1b8])).setDepth(7);
+      const a = this.rng.range(0, Math.PI * 2);
+      const d = this.rng.range(8, 26) * (0.6 + k * 0.5);
+      this.scene.tweens.add({ targets: img, x: img.x + Math.cos(a) * d, y: img.y + Math.sin(a) * d - 6, angle: this.rng.range(-200, 200), alpha: 0, duration: this.rng.range(350, 700), ease: 'Quad.easeOut', onComplete: () => img.destroy() });
+    }
+  }
+
   // ---------- semáforos ----------
 
   updateLights(bus) {

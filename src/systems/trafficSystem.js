@@ -1,7 +1,8 @@
 import { tuning } from '../data/tuning.js';
+import { resolveBus, separateCars } from './collisions.js';
+import { changeLane, laneGuard, courtesy, avoidParked, motoFilter, startDelay, taxiPickup } from './carBrain.js';
 
 // Autos, taxis, motos y camionetas. Algunos manejan mal a propósito.
-const behaviors = ['cutIn', 'brakeCheck', 'zigzag', 'weaver'];
 
 export class TrafficSystem {
   constructor(scene, rng, world) {
@@ -41,35 +42,59 @@ export class TrafficSystem {
       const y = behind ? bus.y + this.rng.range(170, 260) : bus.y - this.rng.range(view * 0.85 + 40, t.spawnAhead);
       if (y > this.world.endY + 120) this.spawn(y, behind);
     }
-    const events = { crash: null };
-    for (const car of this.cars) {
-      this.drive(car, dt, bus);
-      if (!events.crash && this.crashCooldown <= 0 && overlaps(bus.getRect(), carRect(car))) {
-        events.crash = car;
-        this.crashCooldown = 1.4;
-        // el que choca de atrás se queda quieto; el de adelante sale empujado
-        if (car.y > bus.y) car.speed = 0;
-        else car.speed = Math.max(car.speed, bus.speed + 60);
-        car.stunned = 1.6;
-        car.sprite.setTint(0xffb0a0);
-      }
-    }
-    // estacionados: chocarlos también es choque
-    if (!events.crash && this.crashCooldown <= 0) {
-      const hit = this.parked.find((c) => Math.abs(c.y - bus.y) < 80 && overlaps(bus.getRect(), carRect(c)));
-      if (hit) {
-        events.crash = hit;
-        this.crashCooldown = 1.4;
-        hit.sprite.setTint(0xffb0a0);
-        this.scene.time.delayedCall(600, () => hit.sprite.clearTint());
-      }
-    }
+    const events = { crash: null, strength: 0 };
+    for (const car of this.cars) this.drive(car, dt, bus);
+    // choques con cuerpo: el colectivo y los autos nunca quedan encimados
+    resolveBus(bus, this.cars.concat(this.parked), (car, hit, side) => {
+      // si te chocan de atrás no es culpa tuya: se ve y se siente, pero casi no suma
+      const strength = side === 'rear' ? hit * 0.3 : hit;
+      if ((car.hitCd || 0) > 0) return;
+      if (strength < 12) return;
+      car.hitCd = 1.2;
+      if (strength > events.strength) { events.crash = car; events.strength = strength; }
+      car.hazard = car.parked ? 0 : 5;
+      car.stunned = strength > 40 ? 1.4 : 0.5;
+      car.sprite.setTint(0xffb0a0);
+      if (car.parked) this.scene.time.delayedCall(500, () => car.sprite.clearTint());
+    });
+    separateCars(this.cars.concat(this.parked));
+    this.cars.forEach((car) => this.render(car, dt));
     this.cars = this.cars.filter((car) => {
       const gone = car.y > bus.y + t.despawnBehind || car.y < bus.y - t.spawnAhead - 260 || car.y < this.world.endY - 60;
-      if (gone) car.sprite.destroy();
+      if (gone) this.removeCar(car);
       return !gone;
     });
     return events;
+  }
+
+  removeCar(car) {
+    car.sprite.destroy();
+    if (car.sigL) { car.sigL.destroy(); car.sigR.destroy(); }
+    if (car.fare && car.fare.hail) car.fare.hail.destroy();
+  }
+
+  // Dibuja el auto: posición, trompa hacia donde va, un poco de giro si lo chocaron, y los giros o balizas.
+  render(car, dt) {
+    car.spin = (car.spin || 0) * Math.max(0, 1 - dt * 3);
+    car.hitCd = Math.max(0, (car.hitCd || 0) - dt);
+    car.hazard = Math.max(0, (car.hazard || 0) - dt);
+    car.signalT = Math.max(0, (car.signalT || 0) - dt);
+    const rot = Math.atan2(car.vx || 0, Math.max(50, car.speed)) * 0.9 + car.spin;
+    car.sprite.setPosition(car.x, car.y).setRotation(rot);
+    const blinkOn = Math.floor(this.t * 3 + car.zig) % 2 === 0;
+    const sig = car.signal || 0;
+    const showL = blinkOn && (car.hazard > 0 || sig < 0);
+    const showR = blinkOn && (car.hazard > 0 || sig > 0);
+    if (!showL && !showR && !car.sigL) return;
+    if (!car.sigL) {
+      car.sigL = this.scene.add.image(0, 0, 'blinker').setDepth(6).setScale(0.8);
+      car.sigR = this.scene.add.image(0, 0, 'blinker').setDepth(6).setScale(0.8);
+    }
+    const cos = Math.cos(rot);
+    const sin = Math.sin(rot);
+    const at = (img, dx, dy) => img.setPosition(car.x + dx * cos - dy * sin, car.y + dx * sin + dy * cos);
+    at(car.sigL, -car.w / 2 + 1, -car.h / 2 + 2).setVisible(showL);
+    at(car.sigR, car.w / 2 - 1, -car.h / 2 + 2).setVisible(showR);
   }
 
   // Autos estacionados contra el cordón derecho entre parada y parada (nunca en la parada ni en los cruces).
@@ -122,7 +147,8 @@ export class TrafficSystem {
     this.cars.push({
       x: lane, y, lane: laneIndex, targetX: lane, speed, cruise: speed, key, sprite,
       w: frame.realWidth, h: frame.realHeight, behavior, used: false, stunned: 0, brakeTimer: 0, zig: this.rng.range(0, 6), honked: 0,
-      weaveTimer: this.rng.range(2, 5)
+      weaveTimer: this.rng.range(2, 5), fromX: lane, vx: 0, spin: 0,
+      polite: this.rng.chance(0.65), reactTime: this.rng.range(0.15, 0.7), wantsFare: key === 'taxi' && !behavior && this.rng.chance(0.55)
     });
   }
 
@@ -157,6 +183,7 @@ export class TrafficSystem {
     const cutTo = Phaser.Math.Clamp(bus.x > car.x ? car.x + 32 : car.x - 32, lanes[0], lanes[2]);
     if (car.behavior === 'cutIn' && !car.used && dyBus > 70 && dyBus < 120 && Math.abs(car.x - bus.x) > 18
       && !this.cars.some((c) => c !== car && Math.abs(c.x - cutTo) < 18 && Math.abs(c.y - car.y) < 60)) {
+      car.fromX = car.x;
       car.targetX = cutTo;
       car.used = true;
       car.cruise *= 0.75;
@@ -185,7 +212,7 @@ export class TrafficSystem {
       if (car.weaveTimer <= 0) {
         car.weaveTimer = this.rng.range(2.5, 5);
         const free = lanes.filter((lx) => Math.abs(lx - car.x) > 20 && Math.abs(lx - car.x) < 40).find((lx) => this.laneFree(lx, car, bus) && !(Math.abs(bus.x - lx) < 28 && Math.abs(bus.y - car.y) < 170));
-        if (free !== undefined) car.targetX = free;
+        if (free !== undefined) changeLane(this, car, bus, free);
       }
     }
     // Si el colectivo está cerca atrás y toca bocina, se corre.
@@ -203,9 +230,17 @@ export class TrafficSystem {
     if (car.blockedFor > 0.8 && Math.abs(car.targetX - car.x) < 2) {
       const free = lanes.filter((lx) => Math.abs(lx - car.x) > 20 && Math.abs(lx - car.x) < 40)
         .find((lx) => this.laneFree(lx, car, bus));
-      if (free !== undefined) car.targetX = free;
+      if (free !== undefined) changeLane(this, car, bus, free);
       car.blockedFor = 0;
     }
+    // lo que ve alrededor: dejar salir al colectivo, esquivar estacionados, levantar pasajeros, arrancar sin apuro
+    [courtesy(car, bus), avoidParked(this, car, bus), taxiPickup(this, car, bus, dt)].forEach((cap) => {
+      if (cap !== null) desired = Math.min(desired, cap);
+    });
+    const hold = startDelay(car, dt, desired);
+    if (hold !== null) desired = hold;
+    motoFilter(car, ahead, bus);
+    if (car.behavior !== 'zigzag') laneGuard(this, car, bus);
 
     car.braking = desired < car.speed - 4;
     const accel = desired > car.speed ? 90 : 260;
@@ -217,8 +252,6 @@ export class TrafficSystem {
     car.x += car.vx * dt;
     car.y -= car.speed * dt;
     if (ahead && (car.y - car.h / 2) - (ahead.y + ahead.h / 2) < 2) car.y = ahead.y + ahead.h / 2 + car.h / 2 + 2;
-    car.sprite.setPosition(car.x, car.y);
-    car.sprite.setRotation(Math.atan2(car.vx, Math.max(50, car.speed)) * 0.9);
   }
 
   laneFree(lx, car, bus) {
@@ -254,7 +287,7 @@ export class TrafficSystem {
   }
 
   clear() {
-    this.cars.forEach((c) => c.sprite.destroy());
+    this.cars.forEach((c) => this.removeCar(c));
     this.parked.forEach((c) => c.sprite.destroy());
     this.cars = [];
     this.parked = [];

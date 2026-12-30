@@ -24,6 +24,8 @@ export class Hud {
     this.weatherG = scene.add.graphics().setDepth(30);
     this.weatherIcon = scene.add.image(0, 0, 'wx_sun').setDepth(31).setVisible(false);
     this.weatherText = scene.add.text(0, 0, '', textStyle(11, ui.white, true)).setOrigin(0, 0.5).setDepth(31);
+    this.missionText = scene.add.text(0, 0, '', textStyle(11, ui.white, true)).setOrigin(0, 0.5).setDepth(31);
+    this.missionClock = 0;
     this.hintText = scene.add.text(0, 0, '', textStyle(13, ui.white, true, { backgroundColor: '#1d2030', padding: { x: 8, y: 4 } })).setOrigin(1, 0).setDepth(31);
     this.stopLabels = [];
     this.highlightIndex = -1;
@@ -134,6 +136,26 @@ export class Hud {
     g.fillStyle(0x1d2030, 0.85);
     g.fillRoundedRect(x, y, pillW, h, h / 2);
     this.weatherIcon.setTexture(w.icon).setVisible(true).setPosition(x + h / 2 + u * 0.1, y + h / 2).setScale((h * 0.8) / 16);
+    this.drawMission(state, x, y + h + u * 0.3, h);
+  }
+
+  // Pastilla de misiones: cuántas van y, de a una, la que sigue con su avance.
+  drawMission(state, x, y, h) {
+    const list = state.missions;
+    const g = this.weatherG;
+    if (!list || !list.length || state.phase !== 'route') { this.missionText.setVisible(false); return; }
+    const u = this.l.unit;
+    this.missionClock += this.scene.game.loop.delta / 1000;
+    const open = list.filter((m) => !m.done && !m.failed);
+    const done = list.filter((m) => m.done).length;
+    let label = `★ ${done}/${list.length}`;
+    if (open.length) {
+      const m = open[Math.floor(this.missionClock / 4) % open.length];
+      label += ` · ${m.text}${m.def.kind === 'count' ? ` (${m.progress}/${m.n})` : ''}`;
+    }
+    this.missionText.setText(label).setFontSize(Math.round(u * 0.6)).setPosition(x + u * 0.4, y + h / 2).setVisible(true);
+    g.fillStyle(done === list.length ? 0x2f7f4f : 0x1d2030, 0.85);
+    g.fillRoundedRect(x, y, this.missionText.width + u * 0.8, h, h / 2);
   }
 
   drawStrip(state) {

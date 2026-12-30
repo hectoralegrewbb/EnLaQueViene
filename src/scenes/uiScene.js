@@ -80,6 +80,7 @@ export class UiScene extends Phaser.Scene {
       stress: ({ delta, reason }) => this.floatStress(delta, reason),
       money: ({ amount }) => this.toast(`+${formatMoney(amount)}`, 'good', true),
       toast: ({ text, tone }) => this.toast(text, tone),
+      missionsShow: () => (this.state.missions || []).forEach((m, i) => this.time.delayedCall(i * 1500, () => this.toast(`Misión: ${m.text}`, 'info'))),
       bell: () => { sfx.bell(); haptics.pulse(12); },
       stopArrived: ({ stop, isTerminal }) => this.arrived(stop, isTerminal),
       stopSkipped: () => this.flash(0xe0503a),
