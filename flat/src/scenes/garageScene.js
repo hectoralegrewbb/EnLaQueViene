@@ -90,10 +90,11 @@ export class GarageScene extends Phaser.Scene {
     g.fillRect(0, 0, w, h);
     const cx = w / 2;
     const cy = this.centerY + 14 * z;
-    g.fillStyle(line.livery.body, 0.16);
-    g.fillCircle(cx, this.centerY - 6 * z, 52 * z);
+    const sun = Math.min(w * 0.42, 40 * z);
     g.fillStyle(line.livery.body, 0.1);
-    g.fillCircle(cx, this.centerY - 6 * z, 64 * z);
+    g.fillCircle(cx, this.centerY - 4 * z, sun * 1.25);
+    g.fillStyle(line.livery.body, 0.14);
+    g.fillCircle(cx, this.centerY - 4 * z, sun);
     g.fillStyle(0x2c3046, 1);
     g.fillRect(0, cy - 2 * z, w, h);
     g.fillStyle(0x3a4060, 1);
@@ -135,6 +136,7 @@ export class GarageScene extends Phaser.Scene {
     sfx.coin();
     haptics.pulse(8);
     this.refreshInfo();
+    this.drawFloor();
   }
 
   onDown(p) {
