@@ -7,6 +7,7 @@ import { haptics } from '../core/haptics.js';
 import { CityBackdrop, backdropPlan } from '../world/cityBackdrop.js';
 import { el, root } from '../ui/dom.js';
 import { onAction } from '../ui/screen.js';
+import { goFull } from '../ui/settingsPanel.js';
 import { nextTramo, tramoDone } from '../core/progress.js';
 import { homePage } from '../ui/pages/homePage.js';
 import { linesPage } from '../ui/pages/linesPage.js';
@@ -99,6 +100,7 @@ export class TitleScene extends Phaser.Scene {
   drive(plan) {
     if (this.leaving) return;
     this.leaving = true;
+    if (loadSave().full) goFull(true);
     sfx.unlock();
     sfx.door();
     haptics.pulse(18);

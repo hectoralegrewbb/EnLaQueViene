@@ -42,7 +42,7 @@ export class TalkSystem {
       return;
     }
     if (this.timer > 0) return;
-    this.timer = this.rng.range(...tuning.talk.every);
+    this.timer = this.rng.range(...tuning.talk.every) * (s.rule.talk || 1);
     const talk = this.rng.chance(0.42) ? this.favors.offer() || this.question() : this.question() || this.favors.offer();
     if (talk) this.open(talk);
   }

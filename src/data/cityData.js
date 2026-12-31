@@ -40,7 +40,8 @@ const stopFrom = ([name, lat, lng, km, inferred, shelter, tags, zone]) => ({ nam
 // Lista corta de los tramos de una línea en un sentido, para el mapa y el menú.
 export function legInfo(doc, leg) {
   const data = doc.legs[leg];
-  const stops = data.stops.map(stopFrom);
+  // dos paradas seguidas con el mismo nombre (pasa en las grandes cabeceras): la segunda se numera
+  const stops = data.stops.map(stopFrom).map((s, i, all) => (i && all[i - 1].name === s.name ? { ...s, name: `${s.name} 2` } : s));
   const points = [];
   for (let i = 0; i < data.pts.length; i += 2) points.push({ lat: data.pts[i], lng: data.pts[i + 1] });
   const list = data.tramos.map(([a, b, km], n) => ({ n, a, b, km, from: stops[a].name, to: stops[b].name, stops: b - a + 1 }));

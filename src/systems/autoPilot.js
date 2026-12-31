@@ -31,12 +31,15 @@ export class AutoPilot {
     const needed = this.people || s.nextStopNeeded !== false;
     out.shift = this.chooseLane(dt, bus, needed ? dist : Infinity);
     const reach = bus.stoppingDistance();
-    const wantStop = needed && dist > -20 && (bus.braking || dist < 420) && reach >= dist - 3;
+    const wantStop = needed && dist > -20 && (bus.braking || dist < 420 + Math.max(0, bus.speed - 180) * 1.6) && reach >= dist - 3;
+    // al que va andando alcanza con acercarse de a poco; al que está parado hay que frenarle con todo el trecho
     const near = this.carAhead(bus.x, 20 + reach);
+    const closing = near && near.speed < bus.speed + 8
+      && bus.y - bus.halfL - (near.y + near.h / 2) < 14 + reach * Math.max(0, 1 - (Math.max(0, near.speed) / Math.max(1, bus.speed)) ** 2);
     // peatones cruzando y semáforos en rojo: frena antes
     const hold = sc.peds.holdLine(bus);
     const holdDist = hold === null ? Infinity : bus.y - bus.halfL - hold;
-    out.brake = wantStop || (holdDist > -6 && reach >= holdDist - 8) || !!(near && near.speed < bus.speed + 8);
+    out.brake = wantStop || (holdDist > -6 && reach >= holdDist - 8) || !!closing;
     return out;
   }
 
@@ -46,11 +49,12 @@ export class AutoPilot {
     const lanes = tuning.world.laneCenters;
     const here = bus.goalLane;
     if (this.laneWait > 0 || Math.abs(bus.x - lanes[here]) > 6) return 0;
-    let want = stopDist < 560 ? 2 : 1;
+    let want = stopDist < 560 + Math.max(0, bus.speed - 180) * 3 ? 2 : 1;
     const parked = this.scene.traffic.parked.some((c) => c.y < bus.y + bus.halfL + 20 && bus.y - c.y < 250 + Math.max(0, bus.speed));
     if (parked && stopDist > 200) want = 1;
     const slow = this.carAhead(lanes[here], 90 + Math.max(0, bus.speed) * 0.5, true);
-    if (slow && slow.speed < bus.speed * 0.8 && stopDist > 420) want = here === 1 ? (this.laneBusy(lanes[0]) ? 2 : 0) : 1;
+    const wish = tuning.bus.cruiseSpeed * this.scene.world.zoneAt(bus.y).speed * 0.86;
+    if (slow && slow.speed < wish && stopDist > 420) want = here === 1 ? (this.laneBusy(lanes[0]) ? 2 : 0) : 1;
     if (want === here) return 0;
     const dir = Math.sign(want - here);
     if (this.laneBusy(lanes[here + dir]) || (parked && here + dir === 2)) return 0;
@@ -63,14 +67,17 @@ export class AutoPilot {
     return this.scene.traffic.obstacles().some((c) => Math.min(Math.abs(c.x - laneX), Math.abs((c.targetX ?? c.x) - laneX)) < 18 && c.y - bus.y < bus.halfL * 2 + 60 && bus.y - c.y < bus.halfL * 2 + 34);
   }
 
-  // El de adelante en ese carril a menos de range, de paragolpe a paragolpe.
+  // El más cercano adelante en ese carril a menos de range, de paragolpe a paragolpe.
   carAhead(x, range, vehiclesOnly = false) {
     const { bus } = this.scene;
-    return this.scene.traffic.obstacles().find((c) => {
-      if (vehiclesOnly && c.ped) return false;
+    let best = null;
+    this.scene.traffic.obstacles().forEach((c) => {
+      if (vehiclesOnly && c.ped) return;
       const gap = bus.y - bus.halfL - (c.y + c.h / 2);
-      return gap > -20 && gap < range && c.y < bus.y && Math.min(Math.abs(c.x - x), Math.abs((c.targetX ?? c.x) - x)) < 22;
+      if (gap <= -20 || gap >= range || c.y >= bus.y || Math.min(Math.abs(c.x - x), Math.abs((c.targetX ?? c.x) - x)) >= 22) return;
+      if (!best || c.y > best.y) best = c;
     });
+    return best;
   }
 
   sleeperHere() {

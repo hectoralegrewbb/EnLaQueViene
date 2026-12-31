@@ -48,7 +48,7 @@ export class PassengerSystem {
     if (r.chance(0.5)) script.agresivo = r.int(1, Math.max(1, last - 2));
     if (r.chance(0.42)) script.borracho = r.int(1, Math.max(1, last - 2));
     if (r.chance(0.55)) script.colado = r.int(1, Math.max(1, last - 1));
-    if (last > 3 && r.chance(0.5)) script.inspector = r.int(Math.min(3, last - 1), last - 1);
+    if (last > 3 && (r.chance(0.5) || this.state.rule.inspector)) script.inspector = r.int(Math.min(3, last - 1), last - 1);
     return script;
   }
 
@@ -155,8 +155,8 @@ export class PassengerSystem {
       aggressive = Math.max(aggressive, t.aggressive || 0);
     });
     const room = tuning.bus.capacity - this.state.onboard.length;
-    const want = this.rng.range(0.9, 3.6) * Math.min(1.9, crowd) * this.cityCrowd * (this.state.crowdBoost || 1) * (this.state.weatherCrowd || 1);
-    const count = Math.max(0, Math.min(room, 6, Math.round(want)));
+    const want = this.rng.range(0.9, 3.6) * Math.min(1.9, crowd) * this.cityCrowd * (this.state.crowdBoost || 1) * (this.state.weatherCrowd || 1) * (this.state.rule.crowd || 1);
+    const count = Math.max(0, Math.min(room, this.state.rule.crowd ? 8 : 6, Math.round(want)));
     const queue = [];
     for (let i = 0; i < count; i++) {
       const weights = { ...this.cityWeights, borracho: drunk * 20 + (this.state.weatherDrunk || 0), agresivo: this.cityWeights.agresivo + aggressive * 30 };

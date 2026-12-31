@@ -52,7 +52,8 @@ export class CityWorld {
     const w = tuning.world;
     const y = c.lineY - 10;
     const left = this.path.leftEdgeAt(-y);
-    const imgs = [this.add(w.roadRight + 8, y, 'tl_g', 7, 30), this.add(left - 8, y, 'tl_g', 7, 30)];
+    const imgs = [this.add(w.roadRight + 8, y, 'tl_g', 8.3, 30), this.add(left - 8, y, 'tl_g', 8.3, 30)];
+    imgs.forEach((img) => img.setScale(1.3));
     return { ...c, imgs };
   }
 
@@ -69,7 +70,7 @@ export class CityWorld {
   placeBarrier(r) {
     const w = tuning.world;
     const y = r.lineY - 12;
-    r.lights = [this.add(w.roadRight + 9, y, 'railSignal0', 7, 26), this.add(w.roadLeft - 9, y, 'railSignal0', 7, 26)];
+    r.lights = [this.add(w.roadRight + 9, y, 'railSignal0', 8.3, 26), this.add(w.roadLeft - 9, y, 'railSignal0', 8.3, 26)];
     r.arms = [this.add(w.roadRight + 5, y, 'railArm', 6.9, 12).setOrigin(1, 0.5), this.add(w.roadLeft - 5, y, 'railArm', 6.9, 12).setOrigin(0, 0.5).setFlipX(true)];
     r.arms.forEach((arm) => { arm.baseRotation = arm.rotation; });
   }

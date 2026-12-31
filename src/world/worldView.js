@@ -14,6 +14,7 @@ export class WorldView {
     this.center = { x: 0, y: 0 };
     this.lookAhead = 60;
     this.shake = 0;
+    this.shift = 0;
     this.baseZoom = 1;
     this.zoomK = 1;
     this.onPre = () => this.preRender();
@@ -22,11 +23,12 @@ export class WorldView {
     scene.events.on('render', this.onPost);
   }
 
-  // look: { ahead, shake, zoom } en unidades del mundo.
+  // look: { ahead, shake, zoom, side } en unidades del mundo. side corre la vista a la derecha.
   tick(dt, look) {
     this.dt = dt;
     this.lookAhead = look.ahead;
     this.shake = look.shake;
+    this.shift += ((look.side || 0) - this.shift) * Math.min(1, dt * 3.2);
     this.zoomK += (look.zoom - this.zoomK) * Math.min(1, dt * 1.8);
   }
 
@@ -73,8 +75,8 @@ export class WorldView {
     const extra = w.roadLeft - this.path.leftEdgeAt(s);
     const side = w.width / 2 + (bus.x - w.width / 2) * 0.3 - Math.min(60, extra) * 0.22;
     const here = this.path.toWorld(side, bus.y);
-    const tx = here.x + fx * this.lookAhead;
-    const ty = here.y + fy * this.lookAhead;
+    const tx = here.x + fx * this.lookAhead - fy * this.shift;
+    const ty = here.y + fy * this.lookAhead + fx * this.shift;
     if (!this.smooth) this.smooth = { x: tx, y: ty };
     const k = Math.min(1, this.dt * 14);
     this.smooth.x += (tx - this.smooth.x) * k;

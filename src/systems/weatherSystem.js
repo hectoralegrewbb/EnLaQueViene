@@ -202,9 +202,10 @@ export class WeatherSystem {
       return img.setPosition(sprite.x + dx * c - dy * n, sprite.y + dx * n + dy * c).setRotation(r);
     };
     // luces traseras: de noche van siempre prendidas (por reglamento) y al frenar se intensifican
+    // de día solo se ven al frenar, para adivinar lo que hace el de adelante
     const tail = (img, sprite, dx, dy, braking, size, flip = false) => {
-      place(img, sprite, dx, dy, flip).setVisible(on)
-        .setAlpha(Math.min(1, (braking ? 1 : 0.6) * k + (braking ? 0.15 : 0)))
+      place(img, sprite, dx, dy, flip).setVisible(on || braking)
+        .setAlpha(on ? Math.min(1, (braking ? 1 : 0.6) * k + (braking ? 0.15 : 0)) : 0.8)
         .setScale((braking ? 0.8 : 0.5) * size);
     };
     const busBraking = (bus.braking && bus.speed > 1) || bus.speed < -0.5;
@@ -212,25 +213,23 @@ export class WeatherSystem {
     this.tails.forEach((t) => tail(t.img, bus.sprite, t.dx, bus.halfL - 1, busBraking, 1));
     // autos: faros adelante y luces traseras atrás mientras están cerca
     const seen = new Set();
-    if (on) {
-      traffic.cars.concat(this.scene.sideTraffic.cars).forEach((car) => {
-        if (Math.abs(car.y - bus.y) > 700) return;
-        const flip = car.dir === 1;
-        seen.add(car);
-        let lights = this.carBeams.get(car);
-        if (!lights) {
-          lights = {
-            beam: this.scene.add.image(0, 0, 'beam').setOrigin(0.5, 1).setDepth(8.6).setBlendMode(Phaser.BlendModes.ADD).setScale(0.75),
-            tails: [-1, 1].map((side) => ({ side, img: this.makeTail() }))
-          };
-          this.carBeams.set(car, lights);
-        }
-        const half = car.h / 2;
-        place(lights.beam, car.sprite, 0, -half + 1, flip).setAlpha(k * 0.8);
-        const braking = car.braking || car.speed < 4;
-        lights.tails.forEach((t) => tail(t.img, car.sprite, t.side * (car.w / 2 - 3), half - 1, braking, 0.7, flip));
-      });
-    }
+    traffic.cars.concat(this.scene.sideTraffic.cars).forEach((car) => {
+      const braking = car.braking || car.speed < 4;
+      if (Math.abs(car.y - bus.y) > 700 || (!on && !braking)) return;
+      const flip = car.dir === 1;
+      seen.add(car);
+      let lights = this.carBeams.get(car);
+      if (!lights) {
+        lights = {
+          beam: this.scene.add.image(0, 0, 'beam').setOrigin(0.5, 1).setDepth(8.6).setBlendMode(Phaser.BlendModes.ADD).setScale(0.75),
+          tails: [-1, 1].map((side) => ({ side, img: this.makeTail() }))
+        };
+        this.carBeams.set(car, lights);
+      }
+      const half = car.h / 2;
+      place(lights.beam, car.sprite, 0, -half + 1, flip).setVisible(on).setAlpha(k * 0.8);
+      lights.tails.forEach((t) => tail(t.img, car.sprite, t.side * (car.w / 2 - 3), half - 1, braking, 0.7, flip));
+    });
     this.carBeams.forEach((lights, car) => {
       if (!seen.has(car)) {
         lights.beam.destroy();

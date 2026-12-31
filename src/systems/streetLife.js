@@ -21,9 +21,11 @@ export class StreetLife {
     const cuts = Math.round(km * cycle.cutsPerKm * rng.range(0.7, 1.3));
     const pool = this.lights.filter((l) => l.y < world.stopYs[0] - 200);
     for (let i = 0; i < cuts && pool.length; i++) pool.splice(rng.int(0, pool.length - 1), 1)[0].wave = false;
+    // franja de luz sobre la línea del semáforo que toca: roja o amarilla, se ve de lejos
+    this.bar = scene.add.rectangle((tuning.world.roadLeft + tuning.world.roadRight) / 2, 0, tuning.world.roadRight - tuning.world.roadLeft - 3, 5, 0xff4a3a).setDepth(8.1).setVisible(false);
     this.birds = [];
     this.walkers = [];
-    this.clouds = [0, 1, 2].map(() => scene.add.image(0, 0, 'cloudShadow').setDepth(13).setScale(rng.range(3.4, 4.6)).setAlpha(0.32));
+    this.clouds = [0, 1, 2].map(() => scene.add.image(0, 0, 'cloudShadow').setDepth(13).setScale(rng.range(3.4, 4.6)).setAlpha(0.13));
     this.cloudsPlaced = false;
     world.lights = this;
   }
@@ -56,7 +58,16 @@ export class StreetLife {
 
   // ---------- semáforos ----------
 
+  showBar(bus) {
+    const front = bus.y - bus.halfL;
+    const next = this.lights.find((l) => !l.rail && l.state !== 'g' && l.lineY < front + 6 && front - l.lineY < 470);
+    this.bar.setVisible(!!next);
+    if (!next) return;
+    this.bar.setPosition(this.bar.x, next.lineY).setFillStyle(next.state === 'r' ? 0xff4a3a : 0xffc04d).setAlpha(0.6 + Math.sin(this.t * 7) * 0.25);
+  }
+
   updateLights(bus) {
+    this.showBar(bus);
     this.lights.forEach((l) => {
       if (l.rail) return;
       const ahead = bus.y - l.lineY;
@@ -219,7 +230,7 @@ export class StreetLife {
   // ---------- gente caminando por la vereda ----------
 
   updateWalkers(dt, bus) {
-    if (this.walkers.length < 12 && this.rng.chance(dt * 2.4)) {
+    if (this.walkers.length < 18 && this.rng.chance(dt * 3.2)) {
       const y = bus.y - this.rng.range(this.walkers.length < 4 ? 120 : 560, 1000);
       if (this.goodSpot(y)) {
         const right = this.rng.chance(0.55);

@@ -151,6 +151,8 @@ export const tuning = {
     density: 0.0042,
     speedMin: 110,
     speedMax: 190,
+    // en ruta y autopista: ritmo de cada carril, de izquierda a derecha
+    flowPace: [1.2, 1.02, 0.84],
     badDriverChance: 0.28
   },
   // Horario de llegada: según los metros reales del tramo, las paradas y los semáforos que cortan.

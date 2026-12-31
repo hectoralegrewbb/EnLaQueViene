@@ -69,7 +69,7 @@ async function showLeg(body, { save }, pick) {
   }).join('');
   const leg = (id, text) => `<button class="${pick.leg === id ? 'on' : ''}" data-go="leg" data-v="${id}">${text}</button>`;
   const total = info.stops[info.stops.length - 1].km;
-  body.innerHTML = `<div class="legrow"><div class="seg">${leg('ida', 'Ida')}${leg('vuelta', 'Vuelta')}</div><span>${total.toFixed(0)} km · ${info.stops.length} paradas reales</span></div>
+  body.innerHTML = `<div class="legrow"><div class="seg">${leg('ida', 'Ida')}${leg('vuelta', 'Vuelta')}</div><span>${total.toFixed(0)} km · ${info.stops.length} paradas</span></div>
     <canvas class="map"></canvas><div class="tramos">${rows}</div>`;
   drawLineMap(body.querySelector('canvas'), info, line, (n) => {
     if (open && save.tramos[tramoKey(line.id, pick.leg, n)]) return 'done';

@@ -9,7 +9,7 @@ import { sfx } from '../audio/sfx.js';
 export class TripWallet {
   constructor(state) {
     this.state = state;
-    this.tipFactor = upgradeMods(loadSave()).tips;
+    this.tipFactor = upgradeMods(loadSave()).tips * (state.rule.tips || 1);
     this.onTip = ({ passenger, amount }) => {
       const value = Math.round((amount * this.tipFactor) / 50) * 50;
       state.tips += value;

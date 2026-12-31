@@ -1,2 +1,7 @@
 node_modules/
 .DS_Store
+tools/mapBake/osm/
+tools/mapBake/pq/
+tools/mapBake/cells/
+tools/mapBake/cache/
+__pycache__/

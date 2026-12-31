@@ -3,11 +3,13 @@ import { shopColors } from './cityPalette.js';
 import { hex } from '../art/pixelCanvas.js';
 import { isLandmark } from '../data/places.js';
 
-const fontPx = 22;
 const perFrame = 2;
 // hasta dónde se ve a cada lado del centro en vertical, y el ancho máximo de un cartel de referencia
-const sideReach = 154;
+const sideReach = 142;
 const maxWidth = 84;
+
+// Nombres oficiales larguísimos: alcanza con el principio.
+const brief = (name) => (name.length <= 32 ? name : `${name.slice(0, 30).replace(/\s+\S*$/, '')}…`);
 
 const styles = {
   shop: { size: 8.4, color: '#ffffff', weight: '700', h: 28, depth: 9 },
@@ -42,7 +44,7 @@ export class CityLabels {
       const dx = x - near.x;
       const dy = y - near.y;
       const edge = side > 0 ? 70 : mid - this.track.leftEdgeAt(s) + 22;
-      put('mark', s, mid + side * Math.min(150, Math.max(edge, Math.hypot(dx, dy) * 0.6)), kind === 'subway' ? `Subte ${name}` : name, null, side);
+      put('mark', s, mid + side * Math.min(150, Math.max(edge, Math.hypot(dx, dy) * 0.6)), kind === 'subway' ? `Subte ${name}` : brief(name), null, side);
       taken[side].push(s);
     });
     data.cr.forEach(([, b, , , , name]) => {
@@ -87,11 +89,14 @@ export class CityLabels {
   create(e) {
     const st = styles[e.kind];
     const origin = e.side > 0 ? 0 : 1;
+    // la letra se dibuja al tamaño exacto en que se va a ver: nítida en cualquier resolución
+    const fontPx = Math.round(Math.min(44, Math.max(12, st.size * this.scene.cameras.main.zoom)));
     const scale = st.size / fontPx;
     const wide = e.kind === 'mark' || e.kind === 'stop';
     const label = this.scene.add.text(e.x, e.y, e.text, {
-      fontFamily: 'Rubik', fontStyle: st.weight, fontSize: `${fontPx}px`, color: st.color, backgroundColor: e.bg || st.bg, padding: { x: 9, y: 4 },
-      ...(wide ? { wordWrap: { width: maxWidth / scale }, lineSpacing: -3 } : {})
+      fontFamily: 'Rubik', fontStyle: st.weight, fontSize: `${fontPx}px`, color: st.color, backgroundColor: e.bg || st.bg,
+      padding: { x: Math.round(fontPx * 0.41), y: Math.round(fontPx * 0.18) },
+      ...(wide ? { wordWrap: { width: maxWidth / scale }, lineSpacing: -fontPx * 0.14 } : {})
     }).setOrigin(origin, 0.5).setScale(scale).setRotation(e.h).setDepth(st.depth).setAlpha(0);
     // los carteles que orientan (paradas y lugares) se corren hacia adentro para que entren enteros
     const extra = wide ? Math.max(0, Math.min(e.lateral - 58, e.lateral + label.width * scale - sideReach)) : 0;

@@ -66,7 +66,7 @@ export class TripScene extends Phaser.Scene {
       const quick = new URLSearchParams(location.search).has('play');
       await new Promise((ok) => setTimeout(ok, quick ? 0 : Math.max(0, minShow - (performance.now() - started))));
       if (!this.alive) return;
-      updateSave((s) => { s.last = { line: plan.line, leg: plan.leg, tramo: plan.tramo }; });
+      if (!plan.service) updateSave((s) => { s.last = { line: plan.line, leg: plan.leg, tramo: plan.tramo }; });
       this.scene.start('drive', { ...plan, route, data });
     } catch (e) {
       if (this.alive) this.fail(e);

@@ -21,7 +21,7 @@ export class TripClock {
     this.redTime = reds * cfg.secondsPerRed;
     const last = world.stopS[world.stopS.length - 1];
     this.total = last;
-    state.deadline = Math.round(this.driveTime(last) + (world.stopS.length - 1) * cfg.secondsPerStop + this.redTime + cfg.margin);
+    state.deadline = Math.round(this.driveTime(last) + (world.stopS.length - 1) * cfg.secondsPerStop + this.redTime + cfg.margin) * (state.rule.time || 1);
   }
 
   // Desde dónde arranca el colectivo.

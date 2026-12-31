@@ -187,14 +187,17 @@ export class DriveScene extends Phaser.Scene {
     this.view.baseZoom = portrait ? w / tuning.world.viewWidth : h / 452;
     // el colectivo va por debajo del medio: en vertical, justo arriba de los botones
     this.busShare = portrait ? 0.13 : 0.2;
+    // en un celular apaisado el cobro ocupa la derecha: en la parada la vista se corre para que se vean el colectivo y la gente
+    this.stopShift = !portrait && window.innerHeight < 500 ? (w / this.view.baseZoom) * 0.16 : 0;
     this.viewAhead = (h / this.view.baseZoom) * (0.5 + this.busShare + 0.1);
   }
 
   updateCamera(dt) {
-    const zoomed = this.stops.visit ? 1.16 : 1.03 - Math.min(0.13, Math.max(0, this.bus.speed) / 1750);
+    const zoomed = this.stops.visit ? 1.16 : 1.03 - Math.min(0.21, Math.max(0, this.bus.speed) / 1620);
     const height = this.scale.height / this.view.baseZoom;
     this.shake = Math.max(0, this.shake - dt * 22);
-    this.view.tick(dt, { ahead: height * this.busShare + Math.max(0, this.bus.speed) * 0.12, shake: this.shake + this.bus.bump * 2, zoom: zoomed });
+    this.view.tick(dt, { ahead: height * this.busShare + Math.max(0, this.bus.speed) * 0.12, shake: this.shake + this.bus.bump * 2, zoom: zoomed, side: this.stops.visit ? this.stopShift : 0 });
+    this.state.viewShift = this.view.shift * this.cameras.main.zoom;
     const tint = zoneBase[this.world.segmentAt(this.bus.y).zone] ?? zoneBase[0];
     if (tint !== this.tint) { this.tint = tint; this.cameras.main.setBackgroundColor(tint); }
   }
@@ -203,6 +206,11 @@ export class DriveScene extends Phaser.Scene {
     const s = this.state;
     if (s.finished || s.paused) return;
     sfx.unlock();
+    if (s.rule.noHonk) {
+      sfx.click();
+      gameBus.emit('toast', { text: 'La bocina está rota: hoy se frena', tone: 'warn' });
+      return;
+    }
     if (this.save.decoOn.includes('bocina')) sfx.hornSong(); else sfx.horn();
     haptics.pulse(25);
     gameBus.emit('honked');
@@ -306,7 +314,7 @@ export class DriveScene extends Phaser.Scene {
     if (!input.lanes) bus.assistX = this.assistLane();
     const laneBefore = bus.goalLane;
     const zone = world.zoneAt(bus.y);
-    const events = bus.update(dt, input, { cap: Math.min(path.speedCapAt(sNow), this.followSpeed()), speed: zone.speed, hold: !!this.stops.visit, wait: this.waitsAtLight(), stress: this.stress.ratio });
+    const events = bus.update(dt, input, { cap: Math.min(path.speedCapAt(sNow), this.followSpeed(), this.easeToStop(input)), speed: zone.speed, hold: !!this.stops.visit, wait: this.waitsAtLight(), stress: this.stress.ratio });
     if (bus.goalLane !== laneBefore) { sfx.lane(); gameBus.emit('laneChange'); }
     this.updateTurns(sNow);
     this.incidents.update(dt);
@@ -323,14 +331,23 @@ export class DriveScene extends Phaser.Scene {
   followSpeed() {
     if (this.save.follow === false) return 999;
     const { bus } = this;
+    const reach = 150 + Math.max(0, bus.speed - 180) * 0.9;
     let cap = 999;
     this.traffic.cars.forEach((c) => {
       const gap = bus.y - bus.halfL - (c.y + c.h / 2);
       const side = Math.min(Math.abs(c.x - bus.x), Math.abs(c.targetX - bus.x));
-      if (gap < -6 || gap > 150 || side > (c.w + bus.halfW * 2) / 2 - 2) return;
+      if (gap < -6 || gap > reach || side > (c.w + bus.halfW * 2) / 2 - 2) return;
       cap = Math.min(cap, Math.max(0, c.speed) + Math.max(0, gap - 12) * 1.5);
     });
     return cap;
+  }
+
+  // En ruta y autopista levanta el pie antes de una parada con gente, como en las esquinas. Acelerando, no.
+  easeToStop(input) {
+    const s = this.state;
+    const slow = tuning.bus.cruiseSpeed;
+    if (input.gas || s.nextStopNeeded === false || !(s.stopDistance > 0 && s.stopDistance < 1100)) return 999;
+    return Math.sqrt(slow * slow + 160 * Math.max(0, s.stopDistance - 420));
   }
 
   // La marcha atrás aparece solo cuando sirve: te pasaste un poco de la parada o quedaste contra algo.

@@ -18,8 +18,9 @@ export function dayKey(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
+// ?dia=2027-01-05 permite probar el servicio de otra fecha.
 export function dailyService(date = new Date()) {
-  const key = dayKey(date);
+  const key = new URLSearchParams(window.location.search).get('dia') || dayKey(date);
   const seed = Number(key.replace(/-/g, '')) * 7 + 13;
   const rng = createRng(seed);
   for (let i = 0; i < 8; i++) rng.next();

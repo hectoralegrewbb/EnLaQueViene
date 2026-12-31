@@ -13,6 +13,8 @@ export function createRunState(route, { aboard = [], stress = null, service = nu
     route,
     leg: route.leg,
     service,
+    // la regla del servicio del día; en un viaje común no cambia nada
+    rule: service ? service.rule : {},
     phase: 'route',
     stopIndex: -1,
     nextStopIndex: 0,

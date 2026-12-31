@@ -52,7 +52,7 @@ export function recordTrip(save, { route, stats, stars, score, pay, xp, missions
   save.xp += xp;
   save.money += pay;
   const c = save.career;
-  if (!c.lines.includes(route.lineId)) c.lines.push(route.lineId);
+  if (!service && !c.lines.includes(route.lineId)) c.lines.push(route.lineId);
   c.missions += missionsDone;
   c.perfect += stats.perfectStops;
   c.carried += stats.carried;

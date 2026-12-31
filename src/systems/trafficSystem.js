@@ -41,7 +41,7 @@ export class TrafficSystem {
     if (this.spawnTimer <= 0 && this.cars.length < t.population * this.wave() * (this.populationFactor || 1) * (this.weatherFactor || 1) * (metro ? 0.4 : 1)) {
       this.spawnTimer = 0.35;
       const view = this.scene.viewAhead || 420;
-      const behind = bus.speed < 150 && this.rng.chance(0.45);
+      const behind = bus.speed < 150 * this.world.zoneAt(bus.y).speed && this.rng.chance(0.45);
       const y = behind ? bus.y + this.rng.range(300, 420) : bus.y - this.rng.range(view + 90, t.spawnAhead);
       if (y > this.world.endY + 120) this.spawn(y, behind);
     }
@@ -140,10 +140,10 @@ export class TrafficSystem {
 
   spawn(y, behind = false) {
     const lanes = tuning.world.laneCenters;
-    const laneIndex = this.rng.int(0, 2);
-    const lane = lanes[laneIndex];
     const seg = this.world.segmentAt(y);
     const zone = this.world.zoneAt(y);
+    const laneIndex = zone.flow && behind ? this.rng.int(0, 1) : this.rng.int(0, 2);
+    const lane = lanes[laneIndex];
     if (this.world.path.nearCorner(-y, 40)) return null;
     const key = this.rng.weighted(seg.metro ? this.metroMix : this.mix);
     const tex = key === 'bus' ? this.rng.pick(this.otherBuses) : this.rng.pick(this.fleet[key]);
@@ -151,20 +151,23 @@ export class TrafficSystem {
     if (this.obstacles().some((c) => Math.abs(c.y - y) < 40 + frame.realHeight && Math.abs(c.x - lane) < 18)) return null;
     const bad = key !== 'bus' && this.rng.chance(tuning.traffic.badDriverChance * this.badFactor);
     let behavior = null;
-    if (bad) behavior = key === 'moto' ? 'zigzag' : key === 'taxi' ? 'brakeCheck' : this.rng.pick(['cutIn', 'brakeCheck', 'weaver']);
+    if (bad) behavior = key === 'moto' ? 'zigzag' : zone.flow ? this.rng.pick(['cutIn', 'weaver']) : key === 'taxi' ? 'brakeCheck' : this.rng.pick(['cutIn', 'brakeCheck', 'weaver']);
     // cada conductor tiene su ritmo: la abuela que va a 30 y el apurado que pasa a todos
     const temper = this.rng.chance(0.12) ? this.rng.range(0.6, 0.8) : this.rng.chance(0.15) ? this.rng.range(1.15, 1.35) : this.rng.range(0.9, 1.1);
-    let speed = this.rng.range(tuning.traffic.speedMin, tuning.traffic.speedMax) * temper * (key === 'moto' ? 1.25 : key === 'bus' ? 0.92 : 1) * (this.weatherSpeed || 1) * zone.speed;
+    const pace = zone.flow
+      ? this.rng.range(152, 172) * tuning.traffic.flowPace[laneIndex] * this.rng.range(0.95, 1.06)
+      : this.rng.range(tuning.traffic.speedMin, tuning.traffic.speedMax) * temper * (key === 'moto' ? 1.25 : key === 'bus' ? 0.92 : 1);
+    let speed = pace * (this.weatherSpeed || 1) * zone.speed;
     if (behind) speed = Math.max(speed, 195 * zone.speed);
-    return this.addCar({ y, lane, key, tex, speed, behavior });
+    return this.addCar({ y, lane, key, tex, speed, behavior, zoneSpeed: zone.speed });
   }
 
-  addCar({ y, lane, key, tex, speed, behavior }) {
+  addCar({ y, lane, key, tex, speed, behavior, zoneSpeed = this.world.zoneAt(y).speed }) {
     const frame = this.scene.textures.getFrame(tex);
     const sprite = this.scene.add.image(lane, y, tex).setDepth(5);
     const shadow = this.scene.add.image(lane + 2, y + 3, 'carShadow').setDepth(4).setAlpha(0.28).setDisplaySize(frame.realWidth, frame.realHeight);
     const car = {
-      x: lane, y, targetX: lane, speed, cruise: speed, key, sprite, shadow,
+      x: lane, y, targetX: lane, speed, cruise: speed, zoneSpeed, key, sprite, shadow,
       w: frame.realWidth, h: frame.realHeight, behavior, used: false, stunned: 0, brakeTimer: 0, zig: this.rng.range(0, 6), honked: 0,
       weaveTimer: this.rng.range(2, 5), fromX: lane, vx: 0, spin: 0,
       polite: this.rng.chance(0.65), reactTime: this.rng.range(0.15, 0.7), wantsFare: key === 'taxi' && !behavior && this.rng.chance(0.55)
@@ -188,6 +191,12 @@ export class TrafficSystem {
     car.honked = Math.max(0, car.honked - dt);
     if (car.stunned <= 0) car.sprite.clearTint();
     const ahead = this.leader(car);
+    // al entrar o salir de la autopista cada uno se acomoda a la velocidad de la zona
+    const zone = this.world.zoneAt(car.y);
+    if (zone.speed !== car.zoneSpeed) {
+      car.cruise *= zone.speed / car.zoneSpeed;
+      car.zoneSpeed = zone.speed;
+    }
     let desired = car.cruise;
     // Distancia al de adelante (paragolpe a paragolpe): se acomoda a su velocidad y nunca se le encima.
     const gapAhead = ahead ? (car.y - car.h / 2) - (ahead.y + ahead.h / 2) : Infinity;
@@ -218,7 +227,7 @@ export class TrafficSystem {
       car.fromX = car.x;
       car.targetX = cutTo;
       car.used = true;
-      car.cruise *= 0.75;
+      car.cruise *= zone.flow ? 0.86 : 0.75;
       this.scene.events.emit('trafficEvent', { type: 'cutIn', car });
     }
     // Taxi que clava los frenos para levantar a alguien.
@@ -257,7 +266,8 @@ export class TrafficSystem {
       if (gapToBus < 14) desired = 0;
       else if (gapToBus < stopDist + 20) desired = Math.min(desired, bus.speed * 0.9);
     }
-    const blocked = stuckBehindBus || (gapAhead < 60 && ahead.speed < car.cruise * 0.6);
+    // en ruta pasa apenas el de adelante va más despacio; en la calle recién cuando está casi parado
+    const blocked = stuckBehindBus || (gapAhead < (zone.flow ? 110 : 60) && ahead.speed < car.cruise * (zone.flow ? 0.92 : 0.6));
     car.blockedFor = blocked && car.behavior !== 'zigzag' ? (car.blockedFor || 0) + dt : 0;
     if (car.blockedFor > 0.8 && Math.abs(car.targetX - car.x) < 2) {
       const free = lanes.filter((lx) => Math.abs(lx - car.x) > 20 && Math.abs(lx - car.x) < 40)

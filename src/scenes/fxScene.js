@@ -50,23 +50,34 @@ export class FxScene extends Phaser.Scene {
   // En apaisado se ve más allá de lo que trae el mapa: los costados se funden con el fondo.
   makeFade() {
     if (this.textures.exists('sideFade')) return 'sideFade';
-    const tex = this.textures.createCanvas('sideFade', 64, 4);
+    // 65 x 3 a propósito: con medidas potencia de 2 la textura se repite y deja una línea en el borde
+    const tex = this.textures.createCanvas('sideFade', 65, 3);
     const ctx = tex.getContext();
-    const g = ctx.createLinearGradient(0, 0, 64, 0);
+    const g = ctx.createLinearGradient(0, 0, 65, 0);
     g.addColorStop(0, 'rgba(38,42,59,1)');
     g.addColorStop(0.45, 'rgba(38,42,59,0.72)');
     g.addColorStop(1, 'rgba(38,42,59,0)');
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 64, 4);
+    ctx.fillRect(0, 0, 65, 3);
     tex.refresh();
     return 'sideFade';
+  }
+
+  // shift: cuántos píxeles está corrida la vista; el lado donde se acaba el mapa se tapa más.
+  placeFades(shift) {
+    this.shift = shift;
+    this.fades.forEach((f, i) => {
+      const size = this.spare + (i ? shift : -shift);
+      f.setPosition(i ? this.scale.width : 0, 0).setDisplaySize(Math.max(1, size), this.scale.height).setVisible(this.spare > 20 && size > 20);
+    });
   }
 
   layout() {
     const w = this.scale.width;
     const h = this.scale.height;
     const spare = Math.max(0, w - h * 1.05) / 2;
-    this.fades.forEach((f, i) => f.setPosition(i ? w : 0, 0).setDisplaySize(Math.max(1, spare), h).setVisible(spare > 20));
+    this.spare = spare;
+    this.placeFades(0);
     this.rain.layout({ x: 0, y: 0, w, h });
     this.flash.setSize(w, h);
     this.edge.setDisplaySize(w, h);
@@ -98,6 +109,7 @@ export class FxScene extends Phaser.Scene {
     const dt = Math.min(0.05, delta / 1000);
     const s = viewport.dpr;
     const w = run.weather || {};
+    if (Math.abs((run.viewShift || 0) - this.shift) > 1) this.placeFades(run.viewShift || 0);
     this.rain.update(dt, w.rain || 0);
     this.flash.setAlpha((w.flash || 0) * 0.34);
     const heat = Math.max(0, (run.stress - 68) / 32);

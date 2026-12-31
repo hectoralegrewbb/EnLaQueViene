@@ -113,7 +113,7 @@
 .ctl.brake.call { animation: call .35s ease-in-out infinite alternate; } .ctl.lane.call { background: #c98a1c; animation: call .3s ease-in-out infinite alternate; }
 .ctl kbd { position: absolute; right: 8px; bottom: 5px; font: 700 10px Rubik; opacity: .65; }
 .ctl.wheel { width: 164px; overflow: hidden; }
-.ctl.wheel svg { width: 88px; height: 88px; transition: transform .06s linear; }
+.ctl.wheel svg { width: auto; height: 86%; aspect-ratio: 1; transition: transform .06s linear; }
 .go { position: absolute; left: calc(10px + var(--sal)); right: calc(10px + var(--sar)); bottom: calc(12px + var(--sab)); display: flex; justify-content: center; }
 .go button { pointer-events: auto; width: 100%; max-width: 440px; height: 78px; border-radius: 22px; background: var(--good); box-shadow: 0 6px 0 #2a7c4b; font-size: 20px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 11px; }
 .go button .ic { font-size: 29px; }
@@ -168,7 +168,7 @@
 
 /* ---------- apaisado y computadora ---------- */
 @media (orientation: landscape) {
-  .side { top: calc(10px + var(--sat)); } .alerts { top: calc(150px + var(--sat)); } .toasts { top: calc(62px + var(--sat)); left: 34%; } .turn { top: calc(112px + var(--sat)); left: 62%; } .ticker { top: calc(68px + var(--sat)); } .talk { bottom: calc(12px + var(--sab)); } .street { bottom: calc(124px + var(--sab)); }
+  .side { top: calc(10px + var(--sat)); } .alerts { top: calc(150px + var(--sat)); } .toasts { top: calc(62px + var(--sat)); left: calc(min(46vw, 430px) + 14px); } .turn { top: calc(112px + var(--sat)); left: 62%; } .ticker { top: calc(68px + var(--sat)); } .talk { bottom: calc(12px + var(--sab)); } .street { bottom: calc(124px + var(--sab)); }
   .top { right: auto; width: min(46vw, 430px); }
   .controls { height: min(26vh, 100px); }
   .ctl.lane { width: 88px; }
@@ -176,12 +176,17 @@
   .fare { left: auto; right: calc(12px + var(--sar)); bottom: 12px; width: min(48vw, 420px); border-radius: 22px; padding: 12px 12px 14px; }
   .seats { left: auto; right: 12px; bottom: 12px; width: min(56vw, 480px); border-radius: 22px; max-height: 88%; }
   .go { left: auto; width: min(44vw, 360px); } .go button { height: 66px; }
+  /* en la parada no hay flechas: el globo usa ese lugar y no se mete debajo del botón grande */
+  .at-stop .talk { left: calc(10px + var(--sal)); right: calc(min(44vw, 360px) + 24px); justify-content: flex-start; }
   .side { flex-direction: row; } .ticker { left: auto; right: calc(10px + var(--sar)); width: min(38vw, 360px); }
 }
 @media (orientation: landscape) and (max-height: 460px) {
   .bar { height: 42px; } .slot .rb { height: 42px; } .badge { width: 46px; font-size: 17px; } .badge small { display: none; } .sign { padding: 3px 9px; } .sign-n { font-size: 15px; }
   .rb { width: 42px; height: 42px; font-size: 21px; } .goal { display: none; } .talk .box { padding-top: 6px; } .talk .opts button { min-height: 38px; font-size: 13px; }
   .controls { height: 86px; }
+  /* celular apaisado: el globo va a la izquierda, debajo del tablero, y los avisos a la derecha; el colectivo queda libre */
+  .talk, .at-stop .talk { left: calc(10px + var(--sal)); right: auto; width: min(43vw, 390px); top: calc(142px + var(--sat)); bottom: auto; }
+  .alerts { left: auto; right: calc(10px + var(--sar)); top: calc(116px + var(--sat)); align-items: flex-end; }
 }
 
 /* ---------- consejos del primer viaje ---------- */

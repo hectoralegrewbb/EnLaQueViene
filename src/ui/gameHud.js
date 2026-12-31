@@ -82,7 +82,8 @@ export class GameHud {
   // Al llegar a una parada: si el lugar tiene su dato, se cuenta; si es el final, se avisa.
   arrived(stop, isTerminal) {
     this.talk.close();
-    const note = stop.places.map((p) => p.note).find(Boolean);
+    const place = stop.places.find((p) => p.note);
+    const note = place && `${place.label}. ${place.note}`;
     if (isTerminal) this.notices.toast(`Fin del tramo: ${stop.name}`, 'info');
     else if (note && !this.told) { this.told = true; this.notices.toast(note, 'info'); }
   }
@@ -112,6 +113,7 @@ export class GameHud {
     this.tick = 0.08;
     this.top.update(s, 0.08);
     this.controls.update(s, this.scene.stops.visit);
+    toggle(this.node, 'at-stop', !!this.scene.stops.visit);
     this.alerts.update(s, this.scene.passengers);
     if (this.streetName !== s.street) { this.streetName = s.street; this.street.textContent = s.street || ''; }
     toggle(this.street, 'hidden', !s.street || this.talk.node.childElementCount > 0 || !!this.coach.node || !!this.scene.stops.visit);

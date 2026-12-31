@@ -36,7 +36,7 @@ export class FavorSystem {
     const riders = s.onboard.filter((p) => p.type === 'normal' && !p.asleep && p.mood !== 'angry' && p.destIndex <= last && p.destIndex >= s.nextStopIndex);
     if (!riders.length) return null;
     const p = this.rng.pick(riders);
-    const pool = favors.filter((f) => !this.used.has(f.id) && (f.kind !== 'hurry' || p.destIndex > s.nextStopIndex) && !(f.kind === 'honkAt' && s.route.stops[p.destIndex].tags.includes('hospital')));
+    const pool = favors.filter((f) => !this.used.has(f.id) && (f.kind !== 'hurry' || p.destIndex > s.nextStopIndex) && !(f.kind === 'honkAt' && (s.rule.noHonk || s.route.stops[p.destIndex].tags.includes('hospital'))));
     if (!pool.length) return null;
     const def = this.rng.pick(pool);
     this.used.add(def.id);
