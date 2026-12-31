@@ -32,19 +32,30 @@ export class StressSystem {
     this.add(-amount * k, reason);
   }
 
+  // A dónde tiende el estrés si no pasa nada: sube con gente arriba, lluvia, noche y atraso.
+  get restLevel() {
+    const s = this.state;
+    const w = s.weather || { rain: 0, dark: 0 };
+    const late = Phaser.Math.Clamp((s.scheduleDelay || 0) * 0.4, 0, 14);
+    return 6 + s.onboard.length * 0.75 + w.rain * 8 + w.dark * 4 + late;
+  }
+
   update(dt, context) {
     const cfg = tuning.stress;
+    const s = this.state;
     this.sinceLastHit += dt;
+    s.calming = false;
     // Si no pasa nada, la paciencia vuelve sola, despacio (más lento con un problemático arriba).
     if (this.sinceLastHit > cfg.calmAfterSec) {
-      const rate = cfg.calmDecayPerSec * (context.problemAboard ? 0.4 : 1) * (this.state.autoDrive ? tuning.autoDrive.reliefFactor : 1) * (this.state.weatherCalm || 1);
-      this.state.stress = Math.max(0, this.state.stress - rate * dt);
-      this.state.calming = this.state.stress > 0;
-    } else {
-      this.state.calming = false;
+      const rest = this.restLevel;
+      if (s.stress > rest) {
+        const rate = cfg.calmDecayPerSec * (context.problemAboard ? 0.4 : 1) * (s.autoDrive ? tuning.autoDrive.reliefFactor : 1) * (s.weatherCalm || 1);
+        s.stress = Math.max(rest, s.stress - rate * dt);
+        s.calming = true;
+      } else s.stress += (rest - s.stress) * cfg.driftPerSec * dt;
     }
     // Atraso con el horario.
-    if (this.state.scheduleDelay > cfg.lateAfterSec) {
+    if (s.scheduleDelay > cfg.lateAfterSec) {
       this.lateAccumulator += cfg.lateRatePerSec * dt;
       if (this.lateAccumulator >= 1) {
         this.add(1, null, true);

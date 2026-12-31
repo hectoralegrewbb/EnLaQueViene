@@ -146,6 +146,49 @@ export const sfx = {
   reverse() {
     tone({ freq: 1500, type: 'square', dur: 0.14, vol: 0.06 });
   },
+  thunder() {
+    noise({ dur: 1.3, vol: 0.3 });
+    tone({ freq: 70, to: 30, type: 'sine', dur: 1.1, vol: 0.22 });
+  },
+  railBell() {
+    tone({ freq: 1180, type: 'triangle', dur: 0.16, vol: 0.1 });
+    tone({ freq: 940, type: 'triangle', dur: 0.14, vol: 0.07, delay: 0.16 });
+  },
+  siren(high) {
+    tone({ freq: high ? 960 : 720, type: 'square', dur: 0.42, vol: 0.05 });
+  },
+  // chillido de gomas
+  screech() {
+    tone({ freq: 1500, to: 900, type: 'sawtooth', dur: 0.32, vol: 0.05 });
+    noise({ dur: 0.35, vol: 0.14, high: true });
+  },
+  // la bocina de un colega, más lejos
+  hornFar() {
+    [330, 415].forEach((f, i) => tone({ freq: f, type: 'square', dur: 0.16, vol: 0.05, delay: i * 0.18 }));
+  },
+  // bocina musical del taller: cinco notas propias
+  hornSong() {
+    [392, 523, 494, 392, 587].forEach((f, i) => tone({ freq: f, type: 'square', dur: 0.13, vol: 0.13, delay: i * 0.12 }));
+  },
+  star(i = 0) {
+    [659, 784, 1047].slice(0, 2).forEach((f, k) => tone({ freq: f * (1 + i * 0.12), type: 'triangle', dur: 0.22, vol: 0.18, delay: k * 0.08 }));
+  },
+  click() {
+    tone({ freq: 700, to: 500, type: 'triangle', dur: 0.05, vol: 0.12 });
+  },
+  lane() {
+    noise({ dur: 0.09, vol: 0.05, high: true });
+  },
+  tick() {
+    tone({ freq: 1900, type: 'square', dur: 0.03, vol: 0.05 });
+  },
+  chat() {
+    tone({ freq: 620, type: 'triangle', dur: 0.05, vol: 0.09 });
+    tone({ freq: 830, type: 'triangle', dur: 0.06, vol: 0.08, delay: 0.05 });
+  },
+  sticker() {
+    [784, 988, 1175].forEach((f, i) => tone({ freq: f, type: 'triangle', dur: 0.12, vol: 0.12, delay: i * 0.07 }));
+  },
   heartbeat() {
     tone({ freq: 70, type: 'sine', dur: 0.1, vol: 0.25 });
     tone({ freq: 60, type: 'sine', dur: 0.12, vol: 0.2, delay: 0.16 });

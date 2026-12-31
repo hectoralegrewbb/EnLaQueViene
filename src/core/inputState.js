@@ -1,19 +1,25 @@
-// Estado de entrada unificado: teclado y botones táctiles escriben acá, el colectivo lo lee.
+// Estado de entrada unificado: teclado, botones y gestos escriben acá, el colectivo lo lee.
 export const inputState = {
-  gas: false,
-  brake: false,
-  left: false,
-  right: false,
   touchGas: false,
   touchBrake: false,
-  touchLeft: false,
-  touchRight: false,
+  holdBrake: false,
   touchSteer: 0,
-  usingTouch: false,
+  shift: 0,
+  // pide pasar un carril a la izquierda (-1) o a la derecha (1)
+  shiftLane(dir) {
+    this.shift = Math.max(-2, Math.min(2, this.shift + dir));
+  },
+  takeShift() {
+    const d = Math.sign(this.shift);
+    this.shift -= d;
+    return d;
+  },
   reset() {
-    this.gas = this.brake = this.left = this.right = false;
-    this.touchGas = this.touchBrake = this.touchLeft = this.touchRight = false;
+    this.touchGas = false;
+    this.touchBrake = false;
+    this.holdBrake = false;
     this.touchSteer = 0;
+    this.shift = 0;
   }
 };
 

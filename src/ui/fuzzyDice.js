@@ -1,7 +1,6 @@
 import { makeTexture, shade, mix } from '../art/pixelCanvas.js';
 
 // Dados de peluche colgando del cartel del menú, como los del espejo de un colectivo.
-// Se mecen muy suave, como con una brisa que entra por la ventanilla.
 const red = 0xd23a44;
 const pipsFront = { A: [[0.28, 0.28], [0.72, 0.72]], B: [[0.25, 0.25], [0.75, 0.25], [0.5, 0.5], [0.25, 0.75], [0.75, 0.75]] };
 const pipsSide = { A: [[0.5, 0.3], [0.5, 0.7]], B: [[0.5, 0.5]] };
@@ -19,7 +18,7 @@ function makeDie(scene, key, which) {
       const t = i / 12;
       p.circle(shade(red, -20), face.x + t * face.s, face.y + face.s + 0.4, 1.6);
       p.circle(red, face.x - 0.4, face.y + t * face.s, 1.5);
-      p.circle(mix(red, 0xffffff, 0.12), face.x + t * face.s + 4.5 * (1 - t) * 0 , face.y - 0.3, 1.4);
+      p.circle(mix(red, 0xffffff, 0.12), face.x + t * face.s, face.y - 0.3, 1.4);
     }
     for (let i = 0; i <= 8; i++) {
       const t = i / 8;
@@ -55,40 +54,11 @@ function makeDie(scene, key, which) {
   });
 }
 
-export class FuzzyDice {
-  constructor(scene, depth = 3.5) {
-    this.scene = scene;
-    makeDie(scene, 'fuzzyDieA', 'A');
-    makeDie(scene, 'fuzzyDieB', 'B');
-    this.t = 0;
-    this.items = ['fuzzyDieA', 'fuzzyDieB'].map((key, i) => {
-      const cord = scene.add.rectangle(0, 0, 1, 10, 0xd8d4dc).setOrigin(0.5, 0);
-      const die = scene.add.image(0, 0, key).setOrigin(0.42, 0.12);
-      const box = scene.add.container(0, 0, [cord, die]).setDepth(depth);
-      return { box, cord, die, phase: i * 1.7, base: i === 0 ? 0.06 : -0.05 };
-    });
-  }
-
-  // x, y: donde se atan (abajo del cartel); size: lado del dado en pantalla.
-  layout(x, y, size, gap) {
-    const scale = size / 26;
-    const lengths = [gap * 0.14, gap * 0.44];
-    this.items.forEach((it, i) => {
-      it.box.setPosition(x + (i === 0 ? -size * 0.62 : size * 0.48), y);
-      it.cord.setSize(Math.max(1, size / 26), lengths[i]);
-      it.die.setScale(scale).setPosition(0, lengths[i] - size * 0.05);
-    });
-  }
-
-  update(delta) {
-    this.t += delta / 1000;
-    const t = this.t;
-    this.items.forEach((it) => {
-      // brisa: dos ondas lentas que se mezclan, nunca un vaivén mecánico
-      const sway = Math.sin(t * 0.9 + it.phase) * 0.05 + Math.sin(t * 0.37 + it.phase * 2) * 0.03;
-      it.box.setRotation(it.base + sway);
-      // giran apenas sobre el hilo
-      it.die.setScale(it.die.scaleY * (1 - Math.abs(Math.sin(t * 0.5 + it.phase)) * 0.06), it.die.scaleY);
-    });
-  }
+// Los dos dados como imágenes para colgarlos del cartel (se mecen con CSS).
+export function diceArt(scene) {
+  return ['A', 'B'].map((which) => {
+    const key = `fuzzyDie${which}`;
+    if (!scene.textures.exists(key)) makeDie(scene, key, which);
+    return scene.textures.get(key).getSourceImage().toDataURL();
+  });
 }

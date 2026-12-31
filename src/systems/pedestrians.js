@@ -19,7 +19,7 @@ export class Pedestrians {
   }
 
   update(dt, bus) {
-    const events = { hit: null, nearMiss: null, redRun: false, redAhead: false };
+    const events = { hit: null, nearMiss: null, redRun: false, redAhead: false, barrier: null };
     if (!this.life) return events;
     this.spawnAtLights(bus);
     this.spawnJaywalker(dt, bus);
@@ -39,7 +39,7 @@ export class Pedestrians {
           this.dodge(p, bus);
         }
       }
-      const off = p.x < w.roadLeft - 14 || p.x > w.roadRight + 14;
+      const off = p.x < this.edge(p.y) - 14 || p.x > w.roadRight + 14;
       const gone = (p.done && off) || p.y > bus.y + 500 || p.y < bus.y - 1400;
       if (gone) p.img.destroy();
       return !gone;
@@ -48,20 +48,24 @@ export class Pedestrians {
     return events;
   }
 
+  edge(y) {
+    return this.world.leftEdgeAt(y);
+  }
+
   // ---------- por la senda, con el semáforo ----------
 
   spawnAtLights(bus) {
     for (const l of this.life.lights) {
       const prev = this.lastLight.get(l);
       this.lastLight.set(l, l.state);
-      if (l.state !== 'r' || prev === 'r' || prev === undefined) continue;
+      if (l.rail || l.state !== 'r' || prev === 'r' || prev === undefined) continue;
       if (Math.abs(l.y - bus.y) > 900) continue;
-      // cruzan por las dos sendas; a veces nadie, a veces un montón
-      [l.y + 19, l.y - 19].forEach((zy) => {
+      // cruzan por las sendas reales; a veces nadie, a veces un montón
+      l.zebras.forEach((zy) => {
         const n = this.rng.weighted({ 0: 3, 1: 4, 2: 3, 3: 2, 4: 1 });
         for (let i = 0; i < Number(n); i++) {
           const fromLeft = this.rng.chance(0.5);
-          this.add(fromLeft, zy + this.rng.range(-4, 4), this.rng.range(18, 28), { delay: this.rng.range(0.6, 1.6) });
+          this.add(fromLeft, zy + this.rng.range(-7, 7), this.rng.range(24, 34) * Math.min(1.6, (tuning.world.roadRight - this.edge(zy)) / 96), { delay: this.rng.range(0.6, 1.6) });
         }
       });
     }
@@ -72,9 +76,9 @@ export class Pedestrians {
   spawnJaywalker(dt, bus) {
     this.jayCooldown -= dt;
     if (this.jayCooldown > 0 || bus.speed < 40 || !this.rng.chance(jayRate * dt * 60)) return;
-    const y = bus.y - this.rng.range(420, 560);
+    const y = bus.y - this.rng.range(480, 640);
     const world = this.world;
-    if (!world.zoneAt(y).crossings || world.stopYs.some((sy) => Math.abs(sy - y) < 140)) return;
+    if (!world.zoneAt(y).crossings || world.segmentAt(y).metro || world.nearStop(y, 150)) return;
     const near = world.isNearCrossing(y, 70);
     if (world.isNearCrossing(y, 30)) return;
     this.jayCooldown = this.rng.range(90, 160);
@@ -87,7 +91,7 @@ export class Pedestrians {
   add(fromLeft, y, speed, opts = {}) {
     const w = tuning.world;
     const look = createLook(this.rng, 'walker', this.rng.weighted({ teen: 2, young: 4, adult: 4, old: 2 }));
-    const x = fromLeft ? w.roadLeft - 8 : w.roadRight + 8;
+    const x = fromLeft ? this.edge(y) - 8 : w.roadRight + 8;
     const dir = fromLeft ? 1 : -1;
     const img = this.scene.add.image(x, y, walkerKey(this.scene, look)).setDepth(3.4).setRotation(dir * Math.PI / 2);
     const p = {
@@ -113,7 +117,8 @@ export class Pedestrians {
     let speed = p.walk;
     if (p.dodging) speed = 70;
     // si se puso verde antes de bajar a la calle, se queda en la vereda
-    const curb = p.x < w.roadLeft - 2 || p.x > w.roadRight + 2;
+    const left = this.edge(p.y);
+    const curb = p.x < left - 2 || p.x > w.roadRight + 2;
     if (!p.jay && !p.done && !p.dodging && curb && !p.started && this.lightGreenAt(p.y)) { p.done = true; p.dir = -p.dir; }
     if (!curb) p.started = true;
     // con verde apuran el paso
@@ -128,7 +133,7 @@ export class Pedestrians {
     if (!p.dodging && speed > 0 && !this.laneClear(p)) speed = 0;
     p.x += p.dir * speed * dt;
     p.y += p.vy * dt * (speed > 0 ? 1 : 0);
-    if ((p.dir > 0 && p.x > w.roadRight + 8) || (p.dir < 0 && p.x < w.roadLeft - 8)) p.done = true;
+    if ((p.dir > 0 && p.x > w.roadRight + 8) || (p.dir < 0 && p.x < left - 8)) p.done = true;
     p.step += dt * speed * 0.6;
     p.img.setPosition(p.x, p.y).setScale(1 + Math.sin(p.step) * 0.05, 1 - Math.abs(Math.sin(p.step)) * 0.06);
   }
@@ -137,6 +142,9 @@ export class Pedestrians {
   laneClear(p) {
     const lanes = tuning.world.laneCenters;
     const nextX = p.x + p.dir * 7;
+    // carriles del costado: espera a que frenen los autos
+    const side = this.scene.sideTraffic;
+    if (side && side.cars.some((c) => c.speed > 25 && Math.abs(c.x - nextX) < 15 && (p.y - c.y) * c.dir > -8 && (p.y - c.y) * c.dir < c.speed * 1.1)) return false;
     const lane = lanes.find((l) => Math.abs(l - nextX) < 16);
     if (lane === undefined || Math.abs(lane - p.x) < 15) return true;
     const cars = this.scene.traffic ? this.scene.traffic.cars : [];
@@ -157,7 +165,7 @@ export class Pedestrians {
   }
 
   lightGreenAt(y) {
-    const l = this.life.lights.find((li) => Math.abs(li.y - y) < 30);
+    const l = this.life.lights.find((li) => !li.rail && y < li.from + 50 && y > li.to - 50);
     return l ? l.state === 'g' : true;
   }
 
@@ -198,11 +206,11 @@ export class Pedestrians {
     let best = null;
     for (const l of this.life.lights) {
       if (l.state === 'g') continue;
-      const lineY = l.y + 27;
+      const lineY = l.lineY;
       const dist = front - lineY;
-      if (dist < -2 || dist > 300) continue;
+      if (dist < -2 || dist > 320) continue;
       // amarillo, o rojo que cambió cuando ya no se podía frenar: se pasa
-      if ((l.state === 'y' || !l.canStop) && bus.stoppingDistance() > dist - 4) continue;
+      if (!l.rail && (l.state === 'y' || !l.canStop) && bus.stoppingDistance() > dist - 4) continue;
       if (best === null || lineY > best) best = lineY;
     }
     return best;
@@ -211,14 +219,14 @@ export class Pedestrians {
   checkRed(dt, bus, front, events) {
     for (const l of this.life.lights) {
       // se cuenta cuando la trompa ya entró a la senda, no por pasarse un poquito de la línea
-      const lineY = l.y + 14;
+      const lineY = l.lineY - 13;
       l.redFor = l.state === 'r' ? (l.redFor || 0) + dt : 0;
       if (l.state === 'r' && l.redFor <= dt) l.canStop = front - lineY > bus.stoppingDistance() + 6;
       const was = l.busBefore;
       l.busBefore = front > lineY;
       // cuenta como rojo solo si cuando cambió todavía se podía frenar (entrar en amarillo vale)
-      if (was && !l.busBefore && l.state === 'r' && l.canStop) events.redRun = true;
-      if (!this.warnedRed && l.state === 'r' && front - lineY > 0 && front - lineY < 260) {
+      if (was && !l.busBefore && l.state === 'r' && l.canStop) { if (l.rail) events.barrier = l; else events.redRun = true; }
+      if (!this.warnedRed && !l.rail && l.state === 'r' && front - lineY > 0 && front - lineY < 300) {
         this.warnedRed = true;
         events.redAhead = true;
       }

@@ -2,112 +2,98 @@ import { tuning } from '../data/tuning.js';
 import { gameBus } from '../core/gameBus.js';
 import { correctSectionIndex } from './fareSystem.js';
 
-// Piloto automático para pruebas (?auto). Maneja, para en cada parada y cobra bien.
+// Manejo automático: elige carril, frena en paradas, rojos y peatones. Con handlePeople también cobra
+// y contesta (piloto de pruebas, ?auto); sin eso, los pasajeros los atiende el jugador.
 export class AutoPilot {
-  // handlePeople: false para el manejo automático del jugador (los pasajeros los atiende él).
   constructor(scene, { handlePeople = true } = {}) {
     this.scene = scene;
-    this.thinkTimer = 0;
     this.people = handlePeople;
+    this.think = 0;
+    this.laneWait = 0;
+    this.leaveWait = 0;
   }
 
-  input() {
+  input(dt) {
     const sc = this.scene;
     const s = sc.state;
     const bus = sc.bus;
-    const out = { gas: false, brake: false, left: false, right: false };
-    if (this.people) this.handlePeople();
-    if (s.phase === 'base') return this.leaveBase(bus, out);
-    const nextIndex = s.nextStopIndex;
-    const stopY = nextIndex < sc.world.stopYs.length ? sc.world.stopYs[nextIndex] : null;
-    let targetX = tuning.world.laneCenters[2] - 4;
-    const blocker = this.carAhead(bus.x, 150 + Math.max(0, bus.speed), true) || this.parkedNear(bus);
-    const hold = sc.peds ? sc.peds.holdLine(bus) : null;
-    // frenando por un rojo o un peatón no cambia de carril
-    if (blocker && (blocker.parked || hold === null) && (stopY === null || bus.y - stopY > 260)) targetX = tuning.world.laneCenters[1];
-    // no cambia de carril si hay un auto al lado en el carril de destino: se queda en el suyo
-    const hereLane = sc.nearestLane(bus.x);
-    if (Math.abs(sc.nearestLane(targetX) - hereLane) > 1 && this.laneBusy(sc.nearestLane(targetX))) targetX = hereLane;
-    const predicted = bus.x + bus.lateral * 0.35;
-    if (Math.abs(targetX - predicted) > 3) {
-      out.left = targetX < predicted;
-      out.right = targetX > predicted;
-    }
+    const out = { lanes: true, gas: false, brake: false, shift: 0, steer: 0, left: false, right: false };
+    if (this.people) this.handlePeople(dt);
     if (sc.stops.visit) {
-      out.brake = !s.boardingDone || s.fareRequest !== null;
-      out.gas = !out.brake && !sc.stops.visit.isTerminal;
+      this.leaveWait += dt;
+      const ready = s.boardingDone && !s.fareRequest && !s.runner && !sc.stops.visit.isTerminal && !this.sleeperHere();
+      if (ready && this.leaveWait > 0.8) gameBus.emit('action:depart');
       return out;
     }
-    let wantStop = false;
-    if (stopY !== null) {
-      const dist = bus.y - stopY;
-      // usa la misma cuenta que la guía de frenado: frena cuando la silueta llega al cartel
-      // en manejo automático sigue de largo si nadie espera ni baja
-      const needed = this.people || s.nextStopNeeded !== false;
-      wantStop = needed && dist > -20 && (bus.braking || dist < 400) && bus.stoppingDistance() >= dist - 3;
-    }
-    const near = this.carAhead(bus.x, 70 + bus.stoppingDistance());
+    this.leaveWait = 0;
+    const stopY = sc.world.stopYs[s.nextStopIndex];
+    const dist = stopY === undefined ? Infinity : bus.y - stopY;
+    const needed = this.people || s.nextStopNeeded !== false;
+    out.shift = this.chooseLane(dt, bus, needed ? dist : Infinity);
+    const reach = bus.stoppingDistance();
+    const wantStop = needed && dist > -20 && (bus.braking || dist < 420) && reach >= dist - 3;
+    const near = this.carAhead(bus.x, 20 + reach);
     // peatones cruzando y semáforos en rojo: frena antes
+    const hold = sc.peds.holdLine(bus);
     const holdDist = hold === null ? Infinity : bus.y - bus.halfL - hold;
-    const holdBrake = hold !== null && holdDist > -6 && bus.stoppingDistance() >= holdDist - 8;
-    out.brake = wantStop || holdBrake || (near && near.speed < bus.speed + 10) || this.slowForCorner(bus);
-    out.gas = !out.brake && bus.speed < tuning.bus.maxSpeed * 0.8;
+    out.brake = wantStop || (holdDist > -6 && reach >= holdDist - 8) || !!(near && near.speed < bus.speed + 8);
     return out;
   }
 
-  // Sale del playón: avanza despacio y dobla por el portón hacia el carril derecho.
-  leaveBase(bus, out) {
-    const b = tuning.base;
-    const sNow = this.scene.world.path.sAt(bus.y);
-    out.gas = bus.speed < 50;
-    if (sNow - bus.halfL > b.gateFrom - 10) out.left = bus.x > tuning.world.laneCenters[2];
-    return out;
-  }
-
-  // Llega a la esquina a menos de la velocidad segura y la dobla despacio.
-  slowForCorner(bus) {
-    const path = this.scene.world.path;
-    const sNow = path.sAt(bus.y);
-    const safe = tuning.corners.safeSpeed - 15;
-    if (path.cornerAt(sNow) && path.cornerAt(sNow).turn) return bus.speed > safe;
-    const next = path.nextTurn(sNow);
-    if (!next || bus.speed <= safe) return false;
-    const dist = next.sStart - sNow;
-    return dist < (bus.speed * bus.speed - safe * safe) / (2 * tuning.bus.brake * (bus.brakeGrip || 1) * 0.5) + 30;
+  // Va por la derecha cerca de una parada y por el medio el resto; esquiva estacionados y lentos.
+  chooseLane(dt, bus, stopDist) {
+    this.laneWait -= dt;
+    const lanes = tuning.world.laneCenters;
+    const here = bus.goalLane;
+    if (this.laneWait > 0 || Math.abs(bus.x - lanes[here]) > 6) return 0;
+    let want = stopDist < 560 ? 2 : 1;
+    const parked = this.scene.traffic.parked.some((c) => c.y < bus.y + bus.halfL + 20 && bus.y - c.y < 250 + Math.max(0, bus.speed));
+    if (parked && stopDist > 200) want = 1;
+    const slow = this.carAhead(lanes[here], 90 + Math.max(0, bus.speed) * 0.5, true);
+    if (slow && slow.speed < bus.speed * 0.8 && stopDist > 420) want = here === 1 ? (this.laneBusy(lanes[0]) ? 2 : 0) : 1;
+    if (want === here) return 0;
+    const dir = Math.sign(want - here);
+    if (this.laneBusy(lanes[here + dir]) || (parked && here + dir === 2)) return 0;
+    this.laneWait = 1.2;
+    return dir;
   }
 
   laneBusy(laneX) {
     const bus = this.scene.bus;
-    return this.scene.traffic.obstacles().some((c) => Math.abs(c.x - laneX) < 16 && c.y - bus.y < bus.halfL * 2 + 60 && bus.y - c.y < bus.halfL * 2 + 30);
+    return this.scene.traffic.obstacles().some((c) => Math.min(Math.abs(c.x - laneX), Math.abs((c.targetX ?? c.x) - laneX)) < 18 && c.y - bus.y < bus.halfL * 2 + 60 && bus.y - c.y < bus.halfL * 2 + 34);
   }
 
-  // Estacionados en el carril derecho desde el costado del colectivo hasta bien adelante: no volver todavía.
-  parkedNear(bus) {
-    const range = 220 + Math.max(0, bus.speed) * 1.4;
-    return this.scene.traffic.parked.find((c) => c.y < bus.y + bus.halfL + 16 && bus.y - c.y < range);
-  }
-
+  // El de adelante en ese carril a menos de range, de paragolpe a paragolpe.
   carAhead(x, range, vehiclesOnly = false) {
-    const bus = this.scene.bus;
-    return this.scene.traffic.obstacles().find((c) => !(vehiclesOnly && c.ped) && Math.abs(c.x - x) < 20 && bus.y - c.y > 20 && bus.y - c.y < range);
+    const { bus } = this.scene;
+    return this.scene.traffic.obstacles().find((c) => {
+      if (vehiclesOnly && c.ped) return false;
+      const gap = bus.y - bus.halfL - (c.y + c.h / 2);
+      return gap > -20 && gap < range && c.y < bus.y && Math.min(Math.abs(c.x - x), Math.abs((c.targetX ?? c.x) - x)) < 22;
+    });
   }
 
-  handlePeople() {
+  sleeperHere() {
     const s = this.scene.state;
-    this.thinkTimer -= this.scene.stepDt || 1 / 60;
-    if (this.thinkTimer > 0) return;
-    this.thinkTimer = 0.6;
+    return s.onboard.some((p) => p.asleep && p.destIndex === s.stopIndex);
+  }
+
+  handlePeople(dt) {
+    const s = this.scene.state;
+    this.think -= dt;
+    if (this.think > 0) return;
+    this.think = 0.6;
     const req = s.fareRequest;
     if (req && req.waited > 0.5) {
       if (req.mode === 'sections') gameBus.emit('action:answer', correctSectionIndex(req.passenger.km));
-      else if (req.mode === 'noBalance') gameBus.emit('action:answer', 'pass');
-      else gameBus.emit('action:answer', 'insist');
+      else gameBus.emit('action:answer', req.mode === 'noBalance' ? 'pass' : 'insist');
       return;
     }
-    const target = s.onboard.find((p) => (p.type === 'colado' && p.flagged)
-      || (p.quirkActive && p.calm <= 0)
-      || ((p.type === 'borracho' || p.type === 'agresivo') && p.calm <= 0 && p.mood !== 'ok')
-      || (p.type === 'distraido' && p.asleep && s.doorsOpen && p.destIndex === s.stopIndex));
+    if (s.talk && s.talk.total - s.talk.left > 2) {
+      gameBus.emit('action:talk', 0);
+      return;
+    }
+    const target = s.onboard.find((p) => this.scene.passengers.problemOf(p));
     if (target) gameBus.emit('action:passenger', target);
   }
 }

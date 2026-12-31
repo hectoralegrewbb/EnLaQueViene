@@ -1,3 +1,5 @@
+import { viewport } from '../core/viewport.js';
+
 // Lluvia sobre la vista de la calle: rayitas que caen en diagonal, más o menos según cuánto llueve.
 const maxDrops = 90;
 
@@ -22,7 +24,7 @@ export class RainLayer {
     const want = Math.round(maxDrops * amount);
     while (this.drops.length < want) this.drops.push(this.spawn(true));
     if (this.drops.length > want) this.drops.length = want;
-    g.lineStyle(1.4, 0xdce8f5, 0.35 + amount * 0.2);
+    g.lineStyle(1.3 * viewport.dpr, 0xdce8f5, 0.35 + amount * 0.2);
     this.drops.forEach((d, i) => {
       d.y += d.v * dt;
       d.x -= d.v * 0.18 * dt;
@@ -37,8 +39,8 @@ export class RainLayer {
     return {
       x: r.x + Math.random() * (r.w + r.h * 0.2),
       y: anywhere ? r.y + Math.random() * r.h : r.y - Math.random() * 40,
-      v: 520 + Math.random() * 260,
-      len: 8 + Math.random() * 10
+      v: (620 + Math.random() * 300) * viewport.dpr,
+      len: (9 + Math.random() * 11) * viewport.dpr
     };
   }
 }

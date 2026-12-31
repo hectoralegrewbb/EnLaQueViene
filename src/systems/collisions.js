@@ -66,7 +66,7 @@ export function separateCars(cars) {
     const a = cars[i];
     for (let j = i + 1; j < cars.length; j++) {
       const b = cars[j];
-      if (Math.abs(a.y - b.y) > 50 || Math.abs(a.x - b.x) > 24) continue;
+      if (Math.abs(a.y - b.y) > 74 || Math.abs(a.x - b.x) > 26) continue;
       const pen = penetration(rectOf(a, a.w / 2 - 0.5, a.h / 2 - 0.5), rectOf(b, b.w / 2 - 0.5, b.h / 2 - 0.5));
       if (!pen) continue;
       if (pen.py <= pen.px) {

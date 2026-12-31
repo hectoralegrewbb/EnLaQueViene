@@ -1,27 +1,30 @@
 // Números de diseño. Todo lo que se ajusta probando va acá.
 
 export const tuning = {
+  // Espacio de calle: x lateral (nuestra calzada va de roadLeft a roadRight), y = -distancia. 8 unidades = 1 metro real.
   world: {
     width: 224,
     roadLeft: 64,
     roadRight: 160,
     laneCenters: [80, 112, 144],
-    stopSpacing: 1500,
-    introLength: 640,
-    outroLength: 420,
-    blockLength: 300,
-    // Avenida derecha: el recorrido real se recorre en línea recta y las calles cambian de nombre en cada cruce.
-    straightAvenue: true
+    // carriles del costado izquierdo: mano contraria o el resto de una avenida ancha
+    sideLane: 27,
+    divider: 4,
+    unitsPerMeter: 8,
+    // cuánta calle entra a lo ancho de la pantalla
+    viewWidth: 318
   },
   bus: {
     width: 26,
     length: 66,
-    maxSpeed: 240,
+    // el colectivo acelera solo hasta la velocidad de crucero; con el acelerador llega a la máxima
+    cruiseSpeed: 176,
+    maxSpeed: 236,
     // marcha atrás: mantener el freno parado
     reverseSpeed: 45,
     reverseAccel: 60,
-    reverseDelay: 0.45,
-    accel: 78,
+    reverseDelay: 0.9,
+    accel: 88,
     brake: 230,
     drag: 16,
     steerRate: 100,
@@ -35,10 +38,12 @@ export const tuning = {
     dockWindow: 120,
     // parada perfecta: el centro del colectivo a menos de esto del cartel, pegado al cordón y sin frenazo
     perfectRange: 18,
-    // asistencia de carril: al soltar el volante el colectivo se acomoda solo al carril más cercano
+    // cambio de carril con un toque
+    laneGain: 4.2,
+    laneMax: 92,
+    // asistencia de carril con volante: al soltarlo el colectivo se acomoda solo
     assistGain: 2.6,
     assistMax: 60,
-    // volante analógico (táctil): zona muerta al centro
     steerDeadZone: 0.12
   },
   boarding: {
@@ -78,6 +83,8 @@ export const tuning = {
     start: 10,
     calmDecayPerSec: 0.45,
     calmAfterSec: 5,
+    // lo que tarda en volver a su nivel cuando un mimo lo bajó de más
+    driftPerSec: 0.035,
     cornerFast: 6,
     badParking: 4,
     collision: 14,
@@ -107,19 +114,6 @@ export const tuning = {
     kickOut: 6,
     highThreshold: 70
   },
-  // Playón de la línea al costado de la calle, antes de la primera parada (en distancia desde el inicio).
-  base: {
-    sFrom: 250,
-    sTo: 650,
-    gateFrom: 470,
-    gateTo: 650,
-    x0: 186,
-    x1: 300,
-    busX: 212,
-    busS: 320,
-    parkedX: 264,
-    speedCap: 80
-  },
   temper: {
     // desde este estrés, cada queja de un pasajero puede terminar en pelea
     from: 65,
@@ -129,16 +123,13 @@ export const tuning = {
     snapEverySec: 14,
     complaintFine: 1000
   },
+  // Esquinas reales: el colectivo dobla solo y levanta el pie antes de cada una.
   corners: {
-    radius: 110,
-    // giros menores a ~26 grados son curvitas: no se anuncian ni frenan a nadie
-    minTurn: 0.45,
-    safeSpeed: 120,
-    fastSpeed: 165,
-    // empuje hacia afuera en la curva (px/s por velocidad² × curvatura)
-    drift: 0.2,
-    secondsPerTurn: 3,
-    announceAhead: 520
+    minTurn: 0.6,
+    lateralGrip: 190,
+    minSpeed: 88,
+    easeBrake: 92,
+    announceAhead: 560
   },
   // Manejo automático: maneja solo, pero lo que calma y la experiencia rinden menos.
   autoDrive: {
@@ -147,29 +138,41 @@ export const tuning = {
   },
   // Autos estacionados en la mano derecha entre paradas: obligan a cambiar de carril.
   parked: {
-    chance: 0.75,
-    groupMin: 2,
-    groupMax: 4,
-    gap: 36,
+    chance: 0.62,
+    groupMin: 1,
+    groupMax: 3,
+    gap: 40,
     x: 150
   },
   traffic: {
-    spawnAhead: 760,
-    despawnBehind: 420,
-    population: 8,
+    spawnAhead: 980,
+    despawnBehind: 520,
+    population: 10,
     density: 0.0042,
     speedMin: 110,
     speedMax: 190,
     badDriverChance: 0.28
   },
+  // Horario de llegada: según los metros reales del tramo, las paradas y los semáforos que cortan.
   schedule: {
-    secondsPerStop: 26,
-    secondsPerBoarding: 2.2,
-    // Horario de llegada a la terminal: segundos por parada más un margen.
-    deadlinePerStop: 20,
-    deadlineBase: 20,
+    unitsPerSecond: 128,
+    secondsPerStop: 11.5,
+    secondsPerRed: 2.4,
+    margin: 14,
     lateFinePer10s: 500
-  }
+  },
+  // Semáforos: la mayoría va en onda verde; estos son los que cortan por kilómetro.
+  lights: {
+    cutsPerKm: 1.6,
+    green: 7,
+    yellow: 2,
+    red: 5.5
+  },
+  // El que viene corriendo el colectivo cuando ya cerrabas.
+  runner: { chance: 0.2, seconds: 3.4 },
+  // Propinas y charlas con pasajeros
+  talk: { firstDelay: 9, every: [17, 27], answerSeconds: 7 },
+  events: { ambulanceChance: 0.5, stopBusChance: 0.35 }
 };
 
 export function kmh(speed) {
