@@ -1,92 +1,114 @@
-import { makeCityTextures } from '../art/cityArt.js';
-import { createRng } from '../core/rng.js';
 import { loadSave } from '../core/saveData.js';
-import { haptics } from '../core/haptics.js';
-import { sfx } from '../audio/sfx.js';
-import { ui, textStyle, titleStyle, drawPanel, TouchButton } from '../ui/widgets.js';
-import { MenuBackdrop } from '../ui/menuBackdrop.js';
-import { FuzzyDice } from '../ui/fuzzyDice.js';
+import { loadLine } from '../data/cityData.js';
+import { dailyService, dailyTramo } from '../data/daily.js';
 import { radio } from '../audio/radio.js';
+import { sfx } from '../audio/sfx.js';
+import { haptics } from '../core/haptics.js';
+import { CityBackdrop, backdropPlan } from '../world/cityBackdrop.js';
+import { el, root } from '../ui/dom.js';
+import { onAction } from '../ui/screen.js';
+import { goFull } from '../ui/settingsPanel.js';
+import { nextTramo, tramoDone } from '../core/progress.js';
+import { homePage } from '../ui/pages/homePage.js';
+import { linesPage } from '../ui/pages/linesPage.js';
+import { workshopPage } from '../ui/pages/workshopPage.js';
+import { albumPage } from '../ui/pages/albumPage.js';
+import { settingsPage } from '../ui/pages/settingsPage.js';
 
-// Menú de inicio: cartel con el nombre y tres botones. Nada más.
+const pages = { home: homePage, lines: linesPage, workshop: workshopPage, album: albumPage, settings: settingsPage };
+
+// Menú: las páginas en HTML van pasando sobre la ciudad real, con un colectivo que la recorre solo.
 export class TitleScene extends Phaser.Scene {
   constructor() {
     super('title');
   }
 
+  init(data) {
+    this.first = (data && data.page) || new URLSearchParams(location.search).get('page') || 'home';
+  }
+
   create() {
-    const save = loadSave();
-    sfx.setMuted(!save.sound);
-    haptics.enabled = save.haptics;
-    makeCityTextures(this, createRng(1234));
     radio.off();
-    this.backdrop = new MenuBackdrop(this);
-    this.dice = new FuzzyDice(this, 3.5);
-    this.g = this.add.graphics().setDepth(3.6);
-    this.title = this.add.text(0, 0, 'EN LA QUE VIENE', titleStyle(32)).setOrigin(0.5).setDepth(4);
-    this.subtitle = this.add.text(0, 0, 'Chofer de colectivo', textStyle(14, ui.white)).setOrigin(0.5).setDepth(4);
-    this.buttons = [
-      { btn: new TouchButton(this, { label: 'JUGAR', color: 0x2f7f4f, depth: 5 }), go: () => this.open('garage') },
-      { btn: new TouchButton(this, { label: 'OPCIONES', color: 0x34304a, depth: 5 }), go: () => this.open('menuPage', { page: 'options' }) },
-      { btn: new TouchButton(this, { label: 'FAQ', color: 0x34304a, depth: 5 }), go: () => this.open('menuPage', { page: 'faq' }) }
-    ];
-    this.focus = 0;
-    this.input.on('pointerdown', (p) => {
-      sfx.unlock();
-      const hit = this.buttons.find((b) => b.btn.contains(p.x, p.y));
-      if (hit) hit.go();
-    });
-    const k = this.input.keyboard;
-    k.on('keydown-UP', () => this.moveFocus(-1));
-    k.on('keydown-DOWN', () => this.moveFocus(1));
-    k.on('keydown-ENTER', () => this.buttons[this.focus].go());
-    k.on('keydown-SPACE', () => this.buttons[this.focus].go());
-    this.layout();
+    radio.touched = false;
+    this.cameras.main.setBackgroundColor('#262a3b');
+    this.backdrop = new CityBackdrop(this, backdropPlan(loadSave()));
+    this.open(this.first);
     this.scale.on('resize', this.layout, this);
-    this.events.once('shutdown', () => this.scale.off('resize', this.layout, this));
-    this.cameras.main.fadeIn(250, 20, 18, 31);
+    this.input.keyboard.on('keydown-ESC', () => this.page !== 'home' && this.open('home'));
+    this.input.keyboard.on('keydown-ENTER', () => this.page === 'home' && this.continue());
+    this.events.once('shutdown', () => {
+      this.scale.off('resize', this.layout, this);
+      if (this.node) this.node.remove();
+    });
+  }
+
+  open(page) {
+    const keep = this.node && this.page === page ? this.node.scrollTop : 0;
+    if (this.node) this.node.remove();
+    this.page = page;
+    const ctx = { scene: this, save: loadSave(), refresh: () => this.open(page), drive: (plan) => this.drive(plan) };
+    const view = pages[page](ctx);
+    this.node = el('section', `screen ${view.cls || ''}`, view.html);
+    root().append(this.node);
+    const own = view.ready ? view.ready(this.node) : {};
+    onAction(this.node, {
+      page: (id) => { sfx.unlock(); sfx.click(); this.open(id); },
+      continue: () => this.continue(),
+      daily: () => this.daily(),
+      ...own
+    });
+    this.node.scrollTop = keep;
+    if (page === 'home') this.showNext();
+  }
+
+  // Debajo del botón principal: qué tramo toca.
+  async showNext() {
+    const node = this.node;
+    const plan = await this.nextPlan();
+    const label = node.querySelector('[data-next]');
+    if (label && loadSave().last) label.textContent = `Línea ${plan.line} · ${plan.leg === 'vuelta' ? 'vuelta' : 'ida'} · tramo ${plan.tramo + 1}`;
   }
 
   layout() {
-    const w = this.scale.width;
-    const h = this.scale.height;
-    const u = Math.max(11, Math.min(w, h) / 30);
     this.backdrop.layout();
-    const g = this.g;
-    g.clear();
-    const signW = Math.min(w - u * 2, u * 26);
-    const signH = u * 5;
-    const signY = h * 0.16;
-    drawPanel(g, { x: w / 2 - signW / 2, y: signY, w: signW, h: signH }, 0x1d2030, 0x000000, 6);
-    this.title.setFontSize(Math.round(Math.min(u * 2.4, signW / 9))).setPosition(w / 2, signY + signH * 0.42);
-    this.subtitle.setFontSize(Math.round(u * 0.85)).setPosition(w / 2, signY + signH * 0.8);
-    const bw = Math.min(w - u * 4, u * 18);
-    const bh = u * 3.4;
-    const top = Math.max(signY + signH + u * 3, h * 0.48);
-    // los dados cuelgan del cartel, en el hueco hasta los botones
-    const gap = top - (signY + signH);
-    this.dice.layout(w / 2, signY + signH - u * 0.3, Math.max(u * 2, Math.min(u * 6, gap * 0.34)), gap);
-    this.buttons.forEach(({ btn }, i) => {
-      btn.setRect({ x: w / 2 - bw / 2, y: top + i * (bh + u * 0.9), w: bw, h: bh }, Math.round(u * (i === 0 ? 1.5 : 1.15)));
-    });
-    this.moveFocus(0);
   }
 
-  moveFocus(dir) {
-    this.focus = (this.focus + dir + this.buttons.length) % this.buttons.length;
-    this.buttons.forEach(({ btn }, i) => btn.setPressed(i === this.focus && dir !== 0));
-    if (dir !== 0) sfx.coin();
+  // Sigue en el último tramo, o en el siguiente si ya estaba hecho.
+  async nextPlan() {
+    const save = loadSave();
+    const last = save.last || { line: '60', leg: 'ida', tramo: 0 };
+    if (!tramoDone(save, last.line, last.leg, last.tramo)) return last;
+    try {
+      const doc = await loadLine(last.line);
+      return nextTramo(last.line, last.leg, last.tramo, doc.legs[last.leg].tramos.length);
+    } catch (e) {
+      return last;
+    }
   }
 
-  open(key, data) {
-    haptics.pulse(10);
+  async continue() {
+    this.drive(await this.nextPlan());
+  }
+
+  async daily() {
+    const service = dailyService();
+    let tramo = 0;
+    try { tramo = dailyTramo(service, await loadLine(service.line)); } catch (e) { /* el aviso lo da la pantalla de carga */ }
+    this.drive({ line: service.line, leg: service.leg, tramo, seed: service.seed, weather: service.weather, service });
+  }
+
+  drive(plan) {
+    if (this.leaving) return;
+    this.leaving = true;
+    if (loadSave().full) goFull(true);
+    sfx.unlock();
     sfx.door();
-    this.cameras.main.fadeOut(160, 20, 18, 31);
-    this.time.delayedCall(170, () => this.scene.start(key, data));
+    haptics.pulse(18);
+    this.cameras.main.fadeOut(200, 38, 42, 59);
+    this.time.delayedCall(210, () => { this.leaving = false; this.scene.start('trip', plan); });
   }
 
   update(time, delta) {
-    this.backdrop.update(delta);
-    this.dice.update(delta);
+    this.backdrop.update(Math.min(0.05, delta / 1000));
   }
 }

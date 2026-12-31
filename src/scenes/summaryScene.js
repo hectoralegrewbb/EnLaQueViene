@@ -1,156 +1,139 @@
-import { missionReward, careerGoals } from '../data/missions.js';
-import { tuning } from '../data/tuning.js';
 import { loadSave, writeSave, levelFromXp, rankName } from '../core/saveData.js';
-import { formatTime } from '../ui/hud.js';
-import { ui, textStyle, titleStyle, drawPanel, TouchButton } from '../ui/widgets.js';
+import { recordTrip, nextTramo, nextLine, totalStars } from '../core/progress.js';
+import { recordDaily, currentStreak } from '../data/daily.js';
+import { missionReward } from '../data/missions.js';
+import { tuning } from '../data/tuning.js';
+import { places } from '../data/places.js';
+import { tripStars, tripPay, tripScore } from '../systems/tripWallet.js';
+import { noteTrip, testReport, shareText } from '../core/testReport.js';
+import { mountScreen, onAction } from '../ui/screen.js';
+import { esc, money, clockText } from '../ui/dom.js';
+import { icon } from '../ui/icons.js';
 import { sfx } from '../audio/sfx.js';
-import { formatMoney } from '../systems/fareSystem.js';
 import { haptics } from '../core/haptics.js';
 
-// Resumen al llegar a la terminal (o al quemarte): números, estrellas y experiencia.
+const titles = ['Llegaste, que no es poco', 'Bien ahí, chofer', '¡Gran viaje!', '¡Viaje impecable!'];
+
+// Resultado del tramo: estrellas, recibo de sueldo, novedades y adónde seguir.
 export class SummaryScene extends Phaser.Scene {
   constructor() {
     super('summary');
   }
 
-  init(data) {
-    this.run = data.state;
-    this.burnout = data.burnout;
+  init({ state, trip, travellers }) {
+    this.run = state;
+    this.trip = trip;
+    this.travellers = travellers;
   }
 
   create() {
+    this.cameras.main.setBackgroundColor('#262a3b');
     const s = this.run;
-    const st = s.stats;
-    this.stars = this.burnout ? 0 : this.computeStars(s);
-    const baseXp = this.burnout ? 40 : 120 + this.stars * 60 + st.cleanInspections * 40;
-    // el manejo automático rinde menos experiencia, en proporción al tiempo que estuvo prendido
-    const autoShare = Math.min(1, (st.autoSeconds || 0) / Math.max(1, s.elapsed));
-    this.goalLine = '';
+    const { route, stats } = s;
+    const rules = tripStars(s);
+    const stars = rules.filter((r) => r.ok).length;
+    const pay = tripPay(s, stars);
+    const score = tripScore(s, stars);
     const missions = s.missions || [];
-    const missionsDone = this.burnout ? 0 : missions.filter((m) => m.done).length;
+    const missionsDone = missions.filter((m) => m.done).length;
+    // el manejo automático rinde menos experiencia, según cuánto estuvo prendido
+    const autoShare = Math.min(1, stats.autoSeconds / Math.max(1, s.elapsed));
+    const xp = Math.round((100 + stars * 60 + missionsDone * missionReward.xp + stats.cleanInspections * 40) * (1 - autoShare * tuning.autoDrive.xpPenalty));
     const save = loadSave();
-    const goalXp = this.burnout ? 0 : this.updateCareer(save, s, missionsDone);
-    const xpGain = Math.round((baseXp + missionsDone * missionReward.xp) * (1 - autoShare * tuning.autoDrive.xpPenalty)) + goalXp;
-    const before = levelFromXp(save.xp);
-    save.xp += xpGain;
-    if (!this.burnout && s.leg === 'vuelta') save.best[s.route.lineId] = Math.max(save.best[s.route.lineId] || 0, this.stars);
+    const before = levelFromXp(save.xp).level;
+    const news = recordTrip(save, { route, stats, stars, score, pay: pay.total, xp, missionsDone, service: this.trip.service });
+    const daily = this.trip.service ? recordDaily(save, this.trip.service, score, stars) : null;
     writeSave(save);
-    const after = levelFromXp(save.xp);
-    this.levelUp = after.level > before.level;
-    this.g = this.add.graphics();
-    const title = this.burnout ? 'TE QUEMASTE' : s.leg === 'ida' ? `LLEGASTE A ${s.route.to.toUpperCase()}` : 'VUELTA COMPLETA';
-    this.title = this.add.text(0, 0, title, { ...titleStyle(26, this.burnout ? ui.badText : ui.amberText), align: 'center' }).setOrigin(0.5);
-    this.starsText = this.add.text(0, 0, this.burnout ? 'Dejaste el colectivo y saliste a tomar aire.' : '★'.repeat(this.stars) + '☆'.repeat(3 - this.stars), textStyle(28, ui.amberText, true)).setOrigin(0.5);
-    const rows = [
-      ...missions.map((m) => [`${m.done ? '✓' : '✗'} ${m.text}`, m.done ? `+${formatMoney(missionReward.money)}` : '—']),
-      ['Pasajeros llevados', st.carried],
-      ['Recaudación', formatMoney(s.money)],
-      ['Evasiones', st.evasions],
-      ['Olvidados', st.forgotten],
-      ['Dejados en la parada', st.leftWaiting],
-      ['Paradas salteadas', st.skippedStops],
-      ['Llegada a la terminal', s.lateSeconds > 0 ? `${s.lateSeconds} s tarde (-${formatMoney(st.lateFines)})` : 'en horario'],
-      ['Choques', st.collisions],
-      ...(st.pedestrianScares || st.redLights ? [['Sustos a peatones · en rojo', `${st.pedestrianScares || 0} · ${st.redLights || 0}`]] : []),
-      ['Manejo automático', `${Math.round(autoShare * 100)} % del tiempo`],
-      ['Paradas perfectas', `${st.perfectStops || 0} (racha ${st.bestStreak || 0})`],
-      ['Mal estacionado', st.badParking || 0],
-      ['Peleas con pasajeros', st.fights || 0],
-      ['Inspecciones limpias', `${st.cleanInspections}/${st.inspections}`],
-      ['Estrés máximo', `${Math.round(s.maxStress)}%`],
-      ['Tiempo', formatTime(s.elapsed)]
-    ];
-    this.rows = rows.map(([k, v]) => [
-      this.add.text(0, 0, k, textStyle(13, ui.muted)),
-      this.add.text(0, 0, String(v), textStyle(13, ui.white, true)).setOrigin(1, 0)
-    ]);
-    this.xpText = this.add.text(0, 0, `+${xpGain} XP · ${rankName(after.level)} (nivel ${after.level})${this.levelUp ? '  ¡SUBISTE DE NIVEL!' : ''}\n${this.goalLine}`, textStyle(13, ui.goodText, true, { align: 'center' })).setOrigin(0.5);
-    const nextLeg = !this.burnout && s.leg === 'ida';
-    this.primary = new TouchButton(this, { label: nextLeg ? 'ARRANCAR LA VUELTA' : 'OTRA VUELTA', sub: nextLeg ? `${s.route.to} > ${s.route.from}` : `desde ${s.leg === 'ida' ? s.route.from : s.route.to}`, color: 0x2f7f4f });
-    this.secondary = new TouchButton(this, { label: 'MENÚ', color: 0x34304a });
-    this.input.on('pointerdown', (p) => {
-      if (this.primary.contains(p.x, p.y)) this.next(nextLeg);
-      if (this.secondary.contains(p.x, p.y)) this.scene.start('title');
+    const level = levelFromXp(save.xp);
+    this.score = score;
+    this.stars = stars;
+    this.streak = currentStreak(save);
+    this.next = nextTramo(route.lineId, route.leg, route.tramo, route.tramoCount);
+    noteTrip(`línea ${route.lineId} ${route.leg} tramo ${route.tramo + 1}, ${stars} estrellas, ${score} puntos, ${clockText(s.elapsed)}, ${stats.collisions} choques`);
+    this.node = mountScreen(this, 'center', this.html({ rules, stars, pay, score, missions, news, daily, level, levelUp: level.level > before, xp, save }));
+    onAction(this.node, {
+      next: () => this.go(),
+      retry: () => this.scene.start('trip', this.trip.service ? this.planDaily() : { line: route.lineId, leg: route.leg, tramo: route.tramo }),
+      lines: () => this.scene.start('title', { page: 'lines' }),
+      home: () => this.scene.start('title', { page: 'home' }),
+      workshop: () => this.scene.start('title', { page: 'workshop' }),
+      share: (_, b) => this.share(b),
+      report: (_, b) => this.report(b)
     });
-    this.input.keyboard.on('keydown-ENTER', () => this.next(nextLeg));
-    this.layout();
-    this.scale.on('resize', this.layout, this);
-    this.events.once('shutdown', () => this.scale.off('resize', this.layout, this));
-    if (this.levelUp) { sfx.fanfare(); haptics.pattern([30, 50, 30, 50, 60]); }
-    this.cameras.main.fadeIn(300, 20, 18, 31);
+    this.input.keyboard.on('keydown-ENTER', () => (this.trip.service ? this.scene.start('title', { page: 'home' }) : this.go()));
+    for (let i = 0; i < stars; i++) this.time.delayedCall(350 + i * 350, () => { sfx.star(i); haptics.pulse(20); });
+    this.cameras.main.fadeIn(250, 29, 32, 48);
   }
 
-  computeStars(s) {
-    const st = s.stats;
-    let score = 3;
-    if (st.forgotten + st.leftWaiting > 0) score--;
-    if (s.lateSeconds > 0) score--;
-    if (st.collisions > 1) score--;
-    if ((st.fights || 0) > 1) score--;
-    if (st.evasions > 2 || st.fines > 0) score--;
-    if (s.maxStress > 85) score--;
-    return Math.max(1, score);
+  html({ rules, stars, pay, score, missions, news, daily, level, levelUp, xp, save }) {
+    const s = this.run;
+    const { route, stats } = s;
+    const left = s.deadline - s.elapsed;
+    const stat = (n, text) => `<div><b>${n}</b>${text}</div>`;
+    const items = [];
+    const promoted = rankName(level.level) !== rankName(level.level - 1);
+    if (levelUp) items.push(`<div class="gold">${icon('flame')}<span><b>¡Subiste a nivel ${level.level}!</b>${promoted ? ` Ahora sos ${esc(rankName(level.level))}` : ''}</span></div>`);
+    news.lines.forEach((l) => items.push(`<div class="green">${icon('bus')}<span><b>¡Te dieron la línea ${l.id}!</b> ${esc(l.terminals.join(' ↔ '))}</span></div>`));
+    news.goals.forEach((g) => items.push(`<div class="gold">${icon('star')}<span><b>Meta de carrera:</b> ${esc(g.text)}. ${money(g.money)}</span></div>`));
+    const figs = s.stickers.map((id) => places.find((p) => p.id === id).title);
+    if (figs.length) items.push(`<div>${icon('album')}<span><b>${figs.length > 1 ? `${figs.length} figuritas nuevas` : 'Figurita nueva'}:</b> ${esc(figs.join(', '))}</span></div>`);
+    const ahead = nextLine(save);
+    if (!news.lines.length && ahead && !this.trip.service) items.push(`<div style="background:var(--ink)">${icon('lock')}<span>Con ${ahead.stars - totalStars(save)} estrellas más te dan la línea ${ahead.id}</span></div>`);
+    const travellers = this.travellers.length;
+    const main = this.trip.service
+      ? `<button class="btn main" data-go="share">${icon('share')} Compartir resultado</button><div class="acts two" style="margin:0"><button class="btn" data-go="retry">${icon('retry')} Otra vez</button><button class="btn" data-go="home">${icon('home')} Inicio</button></div>`
+      : `<button class="btn main" data-go="next">${icon('play')}<span>${this.next.leg !== route.leg ? 'ARRANCAR LA OTRA MANO' : 'SEGUIR AL TRAMO ' + (this.next.tramo + 1)}<small>${travellers ? `${travellers} ${travellers > 1 ? 'pasajeros siguen' : 'pasajero sigue'} viaje con vos` : `Desde ${esc(route.to)}`}</small></span></button>
+        <div class="acts two" style="margin:0"><button class="btn" data-go="retry">${icon('retry')} Repetir</button><button class="btn" data-go="workshop">${icon('wrench')} Taller</button><button class="btn" data-go="lines">${icon('map')} Líneas</button></div>`;
+    return `<div class="card">
+      <div style="text-align:center"><small style="color:var(--amber2);font-weight:700">${this.trip.service ? 'SERVICIO DEL DÍA' : `LÍNEA ${route.lineId} · TRAMO ${route.tramo + 1} DE ${route.tramoCount}`}</small><h2>${titles[stars]}</h2></div>
+      <div class="bigstars">${[0, 1, 2].map((i) => icon('star', i < stars ? 'y' : '')).join('')}</div>
+      <div style="text-align:center;font-size:15px"><b style="font-size:23px">${score.toLocaleString('es-AR')}</b> puntos${daily ? (daily.better && !daily.first ? ' · ¡tu mejor de hoy!' : '') + ` · racha de ${this.streak} ${this.streak === 1 ? 'día' : 'días'}` : ''}</div>
+      <div class="news">${items.join('')}</div>
+      <h4>Estrellas</h4><ul class="rules">${rules.map((r) => `<li class="${r.ok ? 'yes' : 'no'}">${icon('star')}<div><b>${esc(r.title)}</b><span>${esc(this.why(r, left))}</span></div></li>`).join('')}</ul>
+      ${missions.length ? `<h4>Misiones</h4><ul class="rules">${missions.map((m) => `<li class="${m.done ? 'yes' : 'no'}">${icon(m.done ? 'check' : 'cross')}<div><b>${esc(m.text)}</b></div></li>`).join('')}</ul>` : ''}
+      <div class="bill">${pay.rows.filter((r) => r.amount).map((r) => `<div class="${r.amount < 0 ? 'neg' : ''}"><span>${esc(r.label)}</span><b>${r.amount < 0 ? '-' : ''}${money(Math.abs(r.amount))}</b></div>`).join('')}<div class="sum"><span>Cobraste</span><b>${money(pay.total)}</b></div></div>
+      <div class="nums">${stat(stats.carried, 'pasajeros')}${stat(stats.perfectStops, 'paradas perfectas')}${stat(stats.talks, 'charlas')}${stat(money(stats.fares), 'recaudación')}${stat(`+${xp}`, 'experiencia')}${stat(clockText(s.elapsed), 'de viaje')}</div>
+      <button class="btn quiet" data-go="report">Copiar informe de prueba</button><div class="acts sticky">${main}</div></div>`;
   }
 
-  layout() {
-    const w = this.scale.width;
-    const h = this.scale.height;
-    const u = Math.max(11, Math.min(w, h) / 30);
-    const pw = Math.min(w - u * 2, u * 24);
-    const px = w / 2 - pw / 2;
-    const py = u * 1.2;
-    const ph = h - u * 2.4;
-    this.g.clear();
-    drawPanel(this.g, { x: px, y: py, w: pw, h: ph }, ui.panel, ui.border, 6);
-    this.title.setFontSize(Math.round(Math.min(u * 1.4, pw / 15))).setPosition(w / 2, py + u * 1.0).setOrigin(0.5, 0).setWordWrapWidth(pw - u * 2);
-    this.starsText.setFontSize(Math.round(this.burnout ? u * 0.85 : u * 2)).setOrigin(0.5, 0).setPosition(w / 2, this.title.y + this.title.height + u * 0.4);
-    const bh = u * 3.5;
-    const listTop = this.starsText.y + this.starsText.height + u * 1.0;
-    const listBottom = py + ph - bh * 2 - u * 4.2;
-    const rowH = Math.min(u * 1.9, (listBottom - listTop) / this.rows.length);
-    const fs = Math.round(Math.min(u * 0.95, rowH * 0.7));
-    let y = listTop;
-    this.rows.forEach(([k, v]) => {
-      k.setFontSize(fs).setPosition(px + u, y);
-      v.setFontSize(fs).setPosition(px + pw - u, y);
-      y += rowH;
-    });
-    this.xpText.setFontSize(Math.round(u * 0.85)).setPosition(w / 2, y + u * 1.0).setWordWrapWidth(pw - u * 2);
-    this.primary.setRect({ x: px + u, y: py + ph - bh * 2 - u * 1.4, w: pw - u * 2, h: bh }, Math.round(u * 1.1));
-    this.secondary.setRect({ x: px + u, y: py + ph - bh - u * 0.8, w: pw - u * 2, h: bh * 0.8 }, Math.round(u * 0.9));
+  // Por qué se ganó o se perdió cada estrella, con los números del viaje.
+  why(rule, left) {
+    const st = this.run.stats;
+    if (rule.id === 'onTime') return left >= 0 ? `Llegaste ${clockText(left)} antes` : `Llegaste ${clockText(-left)} tarde`;
+    if (rule.id === 'service') {
+      const lost = [st.leftWaiting && `${st.leftWaiting} en la vereda`, st.forgotten && `${st.forgotten} ${st.forgotten === 1 ? 'pasado' : 'pasados'} de su parada`].filter(Boolean);
+      return lost.length ? lost.join(' y ') : 'No quedó nadie tirado';
+    }
+    const bad = [[st.collisions, 'choques'], [st.redLights, 'rojos'], [st.pedestrianScares, 'sustos'], [st.fights, 'peleas']].filter(([n]) => n).map(([n, t]) => `${n} ${n === 1 ? t.slice(0, -1) : t}`);
+    return bad.length ? bad.join(', ') : 'Ni un raspón';
   }
 
-  // Metas de carrera: avanzan con cada tramo y dan experiencia al cumplirse.
-  updateCareer(save, s, missionsDone) {
-    const c = save.career || { lines: [], missions: 0, perfect: 0, carried: 0, done: [] };
-    const st = s.stats;
-    const start = s.legStart || { perfectStops: 0, carried: 0 };
-    if (!c.lines.includes(s.route.lineId)) c.lines.push(s.route.lineId);
-    c.missions += missionsDone;
-    c.perfect += (st.perfectStops || 0) - start.perfectStops;
-    c.carried += (st.carried || 0) - start.carried;
-    const value = { lines: c.lines.length, missions: c.missions, perfect: c.perfect, carried: c.carried };
-    let xp = 0;
-    const reached = [];
-    careerGoals.forEach((g) => {
-      if (!c.done.includes(g.id) && value[g.id] >= g.target) {
-        c.done.push(g.id);
-        xp += g.xp;
-        reached.push(g.text);
-      }
-    });
-    save.career = c;
-    // la meta que muestra: la recién cumplida o la más cerca de cumplirse
-    const open = careerGoals.filter((g) => !c.done.includes(g.id)).sort((a, b) => value[b.id] / b.target - value[a.id] / a.target);
-    this.goalLine = reached.length ? `¡Meta cumplida: ${reached[0]}! +${xp} XP`
-      : open.length ? `Meta: ${open[0].text} (${Math.min(value[open[0].id], open[0].target)}/${open[0].target})` : 'Cumpliste todas las metas';
-    return xp;
+  planDaily() {
+    const t = this.trip;
+    return { line: t.line, leg: t.leg, tramo: t.tramo, seed: t.service.seed, weather: t.service.weather, service: t.service };
   }
 
-  next(nextLeg) {
-    sfx.unlock();
-    const line = this.run.route.lineId;
-    if (nextLeg) this.scene.start('drive', { leg: 'vuelta', line, carry: this.run });
-    else this.scene.start('drive', { leg: 'ida', line });
+  // El tramo que sigue: los que van más lejos siguen arriba, con el mismo clima y el mismo colectivo.
+  go() {
+    const { route } = this.run;
+    const same = this.next.leg === route.leg;
+    this.scene.start('trip', { ...this.next, aboard: same ? this.travellers : [], stress: this.run.stress, livery: this.run.livery, weather: { time: this.run.weather.time, sky: this.run.weather.sky, next: true } });
+  }
+
+  async share(button) {
+    const { route } = this.run;
+    const { service } = this.trip;
+    const [, m, d] = service.key.split('-');
+    const text = `🚌 En La Que Viene · Servicio del día ${d}/${m}\nLínea ${route.lineId} · ${service.rule.name}\n${'★'.repeat(this.stars)}${'☆'.repeat(3 - this.stars)} · ${this.score.toLocaleString('es-AR')} puntos · racha ${this.streak}\n${location.origin}${location.pathname}`;
+    this.tell(button, await shareText(text));
+  }
+
+  async report(button) {
+    this.tell(button, await shareText(testReport()));
+  }
+
+  tell(button, result) {
+    if (result === 'copied') button.textContent = 'Copiado: pegalo en el chat';
+    if (result === 'failed') button.textContent = 'No pude copiarlo en este navegador';
   }
 }

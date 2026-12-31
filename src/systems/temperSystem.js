@@ -2,14 +2,7 @@ import { tuning } from '../data/tuning.js';
 import { gameBus } from '../core/gameBus.js';
 import { addStat } from '../core/runState.js';
 import { formatMoney } from './fareSystem.js';
-
-const replies = [
-  '¡¿Y a mí qué me gritás?!',
-  '¡Qué mal humor, chofer!',
-  '¡Te voy a denunciar a la empresa!',
-  '¡Tratame bien que te pago el sueldo!',
-  '¡Andá a gritarle a tu jefe!'
-];
+import { reactions } from '../data/dialogues/boarding.js';
 
 // Sin paciencia no perdés: te peleás con la gente. Cada pelea es una queja a la empresa.
 export class TemperSystem {
@@ -50,8 +43,8 @@ export class TemperSystem {
     addStat(s, 'fights');
     s.money -= cfg.complaintFine;
     p.mood = 'angry';
-    gameBus.emit('passengerSays', { passenger: p, text: this.rng.pick(replies), trouble: true, fight: true });
-    gameBus.emit('toast', { text: `Te peleaste con ${p.name}: queja a la empresa (-${formatMoney(cfg.complaintFine)})`, tone: 'bad' });
+    gameBus.emit('passengerSays', { passenger: p, text: this.rng.pick(reactions.fight), trouble: true, fight: true });
+    gameBus.emit('toast', { text: `Te peleaste con ${p.name}: queja a la empresa, -${formatMoney(cfg.complaintFine)}`, tone: 'bad' });
   }
 
   destroy() {

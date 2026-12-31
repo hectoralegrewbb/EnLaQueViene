@@ -87,6 +87,13 @@ export const radio = {
     return this.station;
   },
 
+  // Deja puesta una radio por su id (cumbia, cuarteto, rock).
+  tune(id) {
+    const i = stations.findIndex((st) => st.id === id);
+    if (i >= 0 && i !== index) this.play(i);
+    return this.station;
+  },
+
   off() {
     const audio = ensureOut();
     if (audio && index >= 0) tuneNoise(audio.ctx);

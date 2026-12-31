@@ -3,7 +3,8 @@ import { makeTexture, shade, mix, palette } from './pixelCanvas.js';
 // Vehículos vistos desde arriba en estilo flat, el frente mira hacia arriba (y = 0).
 // Sin contornos: el volumen sale de dos o tres tonos del mismo color.
 
-export function makeBusTexture(scene, key, livery) {
+// deco: adornos del taller (fileteado, luces, banderín, estrella, nombre).
+export function makeBusTexture(scene, key, livery, deco = []) {
   const w = 26;
   const h = 66;
   makeTexture(scene, key, w, h, (p) => {
@@ -45,8 +46,53 @@ export function makeBusTexture(scene, key, livery) {
     // espejos
     p.round(0x2a2d3e, -0.2, 5.5, 1.6, 2.6, 0.7);
     p.round(0x2a2d3e, w - 1.4, 5.5, 1.6, 2.6, 0.7);
+    deco.forEach((id) => busDeco[id] && busDeco[id](p, w, h, livery));
   });
 }
+
+// Adornos que se pintan sobre el techo.
+const busDeco = {
+  // fileteado: volutas de color en las puntas del techo
+  filete(p, w, h) {
+    const gold = 0xffd36b;
+    [[6, 31, 1], [w - 6, 31, -1], [6, 58, 1], [w - 6, 58, -1]].forEach(([x, y, d]) => {
+      p.arc(gold, x + 1.5 * d, y, 2.4, 0.4, 4.6, 0.8);
+      p.arc(0xe8604a, x + 4.6 * d, y + 1.4, 1.5, 3.2, 7.4, 0.7);
+      p.circle(0x4fc07a, x + 1.4 * d, y, 0.8);
+    });
+    p.circle(0xe8604a, w / 2, 33, 1.7);
+    p.circle(gold, w / 2, 33, 0.8);
+  },
+  // tira de luces de colores alrededor del techo
+  luces(p, w, h) {
+    const tones = [0xff6a5a, 0xffc94d, 0x4fd88a, 0x5fa8ff, 0xd97ae0];
+    for (let i = 0, y = 13; y < h - 7; y += 3.6, i++) {
+      p.circle(tones[i % 5], 4.2, y, 0.9);
+      p.circle(tones[(i + 2) % 5], w - 4.2, y, 0.9);
+    }
+  },
+  // banderín celeste y blanco cruzado
+  bandera(p, w) {
+    p.rect(0x7ec3ee, 4, 43.4, w - 8, 1.5);
+    p.rect(0xfbf8f1, 4, 44.9, w - 8, 1.5);
+    p.rect(0x7ec3ee, 4, 46.4, w - 8, 1.5);
+    p.circle(0xffc94d, w / 2, 45.6, 0.9);
+  },
+  // estrella grande en el techo
+  estrella(p, w) {
+    const pts = [];
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 ? 1.9 : 4.4;
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      pts.push(w / 2 + Math.cos(a) * r, 51 + Math.sin(a) * r);
+    }
+    p.poly(0xffd36b, pts);
+  },
+  // techo a rayas, bien de barrio
+  rayas(p, w, h, livery) {
+    [32, 55].forEach((y) => { p.rect(livery.stripe, 4, y, w - 8, 1.6); p.rect(0xfbf8f1, 4, y + 2.4, w - 8, 0.9); });
+  }
+};
 
 // Puertas abiertas: dos franjas claras a la derecha del colectivo.
 export function makeDoorTexture(scene) {
@@ -75,52 +121,5 @@ export function makeLightTextures(scene) {
   makeTexture(scene, 'puff', 10, 10, (p) => {
     p.circle(0xd6d8de, 5, 5, 4.6);
     p.circle(0xeceef2, 4, 4, 2.8);
-  });
-}
-
-function drawCar(p, w, h, body, roof, extra) {
-  p.round(shade(body, -36), 0.5, 0.5, w - 1, h - 1, 4);
-  p.round(body, 1.2, 0.8, w - 2.4, h - 2, 3.5);
-  // capó con brillo
-  p.round(mix(body, 0xffffff, 0.18), 2.5, 2, w - 5, 4, 2);
-  // parabrisas, techo y luneta
-  p.round(palette.glass, 2, 7, w - 4, 4.2, [2, 2, 0.5, 0.5]);
-  p.poly(palette.glassLight, [3.5, 7.6, 6.5, 7.6, 5, 10.6, 3, 10.6]);
-  p.round(roof, 2.2, 11, w - 4.4, h - 19, 1.5);
-  p.round(palette.glass, 2, h - 8, w - 4, 3.2, [0.5, 0.5, 2, 2]);
-  p.round(0xfff1b8, 2, 0.6, 2.6, 1.2, 0.6);
-  p.round(0xfff1b8, w - 4.6, 0.6, 2.6, 1.2, 0.6);
-  p.round(0xf0584a, 2, h - 1.8, 2.6, 1.2, 0.6);
-  p.round(0xf0584a, w - 4.6, h - 1.8, 2.6, 1.2, 0.6);
-  if (extra) extra(p);
-}
-
-export function makeTrafficTextures(scene) {
-  const carColors = [0xe0675a, 0x5b8fd9, 0xf3efe4, 0x6f7486, 0x7fbf6a, 0xf0b84a, 0x9a7ad0, 0x3f4458];
-  carColors.forEach((color, index) => {
-    makeTexture(scene, `car${index}`, 16, 28, (p, w, h) => drawCar(p, w, h, color, shade(color, -22)));
-  });
-  // Taxi porteño: negro con techo amarillo y su cartelito.
-  makeTexture(scene, 'taxi', 16, 28, (p, w, h) => drawCar(p, w, h, 0x2f3242, 0xf6c453, (pp) => {
-    pp.round(0x2a2d3e, 5, 13.5, 6, 2.4, 1);
-    pp.round(0xfff1b8, 5.8, 14.1, 4.4, 1.2, 0.6);
-  }));
-  // Camioneta de reparto con franja roja.
-  makeTexture(scene, 'van', 18, 36, (p, w, h) => {
-    p.round(0xcfc8ba, 0.5, 0.5, w - 1, h - 1, 4);
-    p.round(0xf3efe4, 1.2, 0.8, w - 2.4, h - 2, 3.5);
-    p.round(palette.glass, 2, 3, w - 4, 4.2, [2, 2, 0.5, 0.5]);
-    p.round(0xe2dccf, 2.5, 9, w - 5, h - 12, 2);
-    p.rect(0xe8604a, 2.5, 16, w - 5, 2.2);
-    p.round(0xf0584a, 2, h - 1.8, 3, 1.2, 0.6);
-    p.round(0xf0584a, w - 5, h - 1.8, 3, 1.2, 0.6);
-  });
-  // Moto con casco naranja.
-  makeTexture(scene, 'moto', 8, 16, (p) => {
-    p.round(0x2a2d3e, 3, 0, 2, 16, 1);
-    p.round(0x4a4f5e, 2, 3, 4, 10, 2);
-    p.circle(0xf08a3c, 4, 7.5, 3);
-    p.circle(0xf6b06a, 3.3, 6.6, 1.2);
-    p.round(0xfff1b8, 3, 0, 2, 1, 0.5);
   });
 }

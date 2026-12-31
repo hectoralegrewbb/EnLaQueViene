@@ -11,7 +11,7 @@ export class MissionSystem {
     const picked = [];
     // una de cada tipo cuando se puede, para que no salgan tres "sin..." juntas
     ['count', 'clean', 'end'].forEach((kind) => {
-      const options = pool.filter((m) => m.kind === kind);
+      const options = pool.filter((m) => m.kind === kind || (kind === 'count' && m.kind === 'max'));
       const m = rng.pick(options);
       pool.splice(pool.indexOf(m), 1);
       picked.push(m);
@@ -19,7 +19,8 @@ export class MissionSystem {
     this.list = picked.map((def) => {
       let n = def.n ? rng.int(def.n[0], def.n[1]) : 0;
       if (def.perStop) n = Math.max(def.n[0], Math.round(Math.min(n, stops * def.perStop * 0.8)));
-      return { def, n, text: def.text(n), base: state.stats[def.stat] || 0, progress: 0, done: false, failed: false };
+      if (def.step) n = Math.round(n / def.step) * def.step;
+      return { def, n, text: def.text(n), progress: 0, done: false, failed: false };
     });
     state.missions = this.list;
   }
@@ -28,13 +29,13 @@ export class MissionSystem {
     const s = this.state;
     this.list.forEach((m) => {
       if (m.done || m.failed) return;
-      const value = (s.stats[m.def.stat] || 0) - m.base;
-      if (m.def.kind === 'count') {
+      const value = s.stats[m.def.stat] || 0;
+      if (m.def.kind === 'count' || m.def.kind === 'max') {
         m.progress = Math.min(m.n, value);
         if (value >= m.n) this.complete(m);
       } else if (m.def.kind === 'clean' && value > 0) {
         m.failed = true;
-        gameBus.emit('toast', { text: `Misión perdida: ${m.text}`, tone: 'bad' });
+        gameBus.emit('missionLost', m);
       }
     });
   }
@@ -52,10 +53,8 @@ export class MissionSystem {
 
   complete(m) {
     m.done = true;
-    this.state.money += missionReward.money;
-    sfx.coin();
-    gameBus.emit('toast', { text: `★ Misión cumplida: ${m.text}`, tone: 'good' });
-    gameBus.emit('money', { amount: missionReward.money });
+    sfx.sticker();
+    gameBus.emit('missionDone', { ...m, reward: missionReward.money });
   }
 
   doneCount() {

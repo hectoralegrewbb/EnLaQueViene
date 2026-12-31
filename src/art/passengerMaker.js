@@ -57,8 +57,17 @@ export function createLook(rng, kind, age = null, cold = false) {
   };
   if (!look.glasses && rng.chance(0.07)) look.shades = true;
   applyKind(look, rng);
+  return stamp(look);
+}
+
+// Retoca un look ya armado: los habitués tienen rasgos fijos y no a cualquiera le va una barba.
+export function customLook(look, changes) {
+  return stamp({ ...look, ...changes });
+}
+
+function stamp(look) {
   look.id = [
-    kind, look.skin, look.head, look.hairStyle, look.hair, look.shirt, look.shirt2, look.top, look.hat,
+    look.kind, look.skin, look.head, look.hairStyle, look.hair, look.shirt, look.shirt2, look.top, look.hat,
     look.glasses, look.shades, look.facial, look.freckles, look.blush, look.earring, look.piercing, look.scarf, look.wrinkles
   ].map(String).join('-');
   return look;

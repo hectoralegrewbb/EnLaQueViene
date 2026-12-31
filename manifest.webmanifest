@@ -1,0 +1,17 @@
+{
+  "name": "En La Que Viene",
+  "short_name": "En La Que Viene",
+  "description": "Manejá un colectivo argentino por el mapa real de su recorrido.",
+  "lang": "es-AR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#262a3b",
+  "theme_color": "#262a3b",
+  "icons": [
+    { "src": "img/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" }
+  ]
+}

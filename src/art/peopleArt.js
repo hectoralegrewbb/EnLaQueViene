@@ -29,4 +29,4 @@ function drawWalker(p, shirt, hair, skin) {
 }
 
 // Las caras y el armador de pasajeros viven en passengerMaker.js.
-export { faceKey, createLook, walkerKey } from './passengerMaker.js';
+export { faceKey, createLook, customLook, walkerKey } from './passengerMaker.js';

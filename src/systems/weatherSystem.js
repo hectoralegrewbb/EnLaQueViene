@@ -1,5 +1,6 @@
 import { tuning } from '../data/tuning.js';
 import { gameBus } from '../core/gameBus.js';
+import { sfx } from '../audio/sfx.js';
 
 // Clima del recorrido: hora (día, atardecer o noche) y cielo (sol, nublado o lluvia).
 // Cambia cómo se ve la calle y también el juego:
@@ -30,11 +31,11 @@ export function rollWeather(rng) {
 }
 
 const describe = {
-  rain: 'Llueve: el piso resbala, frená antes. La gente sube mojada.',
-  night: 'De noche: menos gente y más trasnochados. Prendé los faros.',
-  dusk: 'Atardece: en un rato se hace de noche.',
-  sun: 'Día de sol: la paciencia vuelve más rápido.',
-  cloud: 'Día nublado: tranquilo.'
+  rain: 'Llueve: el piso resbala, frená antes',
+  night: 'De noche: menos gente, más trasnochados',
+  dusk: 'Atardece: en un rato es de noche',
+  sun: 'Día de sol: la paciencia vuelve más rápido',
+  cloud: 'Nublado y tranquilo'
 };
 
 export class WeatherSystem {
@@ -42,9 +43,9 @@ export class WeatherSystem {
     this.scene = scene;
     this.state = state;
     this.rng = rng;
-    // la vuelta sigue con el clima de la ida; si atardecía, ya es de noche
-    const prev = scene.carry && scene.carry.weather;
-    const w = prev ? { time: prev.time === 'dusk' ? 'night' : prev.time, sky: prev.sky } : rollWeather(rng);
+    // el tramo siguiente sigue con el mismo clima; si atardecía, ya es de noche
+    const prev = scene.trip.weather;
+    const w = prev ? { time: prev.next && prev.time === 'dusk' ? 'night' : prev.time, sky: prev.sky } : rollWeather(rng);
     this.time = w.time;
     this.sky = w.sky;
     this.rain = w.sky === 'rain' ? 1 : 0;
@@ -53,24 +54,27 @@ export class WeatherSystem {
     state.weather = { time: this.time, sky: this.sky, rain: this.rain, dark: this.dark };
     state.weatherMoodRoll = () => this.moodRoll();
     state.weatherCold = () => this.rain > 0.4 || this.dark > 0.5;
-    this.overlay = scene.add.rectangle(0, 0, 10, 10, 0x0a1030, 0).setDepth(30);
+    this.overlay = scene.add.rectangle(0, 0, 10, 10, 0x0a1030, 0).setDepth(7.5);
     this.overlay.__fixed = true;
-    this.sunTint = scene.add.rectangle(0, 0, 10, 10, 0xffcf7a, 0).setDepth(30.5).setBlendMode(Phaser.BlendModes.ADD);
+    this.sunTint = scene.add.rectangle(0, 0, 10, 10, 0xffcf7a, 0).setDepth(13.5).setBlendMode(Phaser.BlendModes.ADD);
     this.sunTint.__fixed = true;
     this.beams = [];
     this.carBeams = new Map();
-    this.lamps = [];
     this.splashes = [];
     this.tails = [-8, 8].map((dx) => ({ dx, img: this.makeTail() }));
-    [-7, 7].forEach((dx) => this.beams.push({ dx, img: scene.add.image(0, 0, 'beam').setOrigin(0.5, 1).setDepth(31).setBlendMode(Phaser.BlendModes.ADD).setVisible(false) }));
-    scene.time.delayedCall(1800, () => {
+    [-7, 7].forEach((dx) => this.beams.push({ dx, img: scene.add.image(0, 0, 'beam').setOrigin(0.5, 1).setDepth(8.6).setBlendMode(Phaser.BlendModes.ADD).setVisible(false) }));
+    // el sol sale por el este: a la mañana las sombras van para un lado y a la tarde para el otro
+    this.morning = rng.chance(0.5) ? -1 : 1;
+    this.flash = 0;
+    this.flashTimer = rng.range(6, 14);
+    scene.time.delayedCall(2600, () => {
       const key = this.sky === 'rain' ? 'rain' : this.time !== 'day' ? this.time : this.sky;
       gameBus.emit('toast', { text: describe[key], tone: 'info' });
     });
   }
 
   makeTail() {
-    return this.scene.add.image(0, 0, 'glow').setDepth(31).setBlendMode(Phaser.BlendModes.ADD).setTint(0xff3a2e).setVisible(false);
+    return this.scene.add.image(0, 0, 'glow').setDepth(8.6).setBlendMode(Phaser.BlendModes.ADD).setTint(0xff3a2e).setVisible(false);
   }
 
   get label() {
@@ -96,13 +100,16 @@ export class WeatherSystem {
   update(dt, bus, traffic, world) {
     this.updateSky(dt);
     this.applyRules(bus, traffic);
+    this.updateStorm(dt);
     this.updateOverlay();
-    this.updateLights(bus, traffic, world);
+    this.updateCity(world);
+    this.updateLights(bus, traffic);
     this.updateSplashes(dt, bus);
     const w = this.state.weather;
     w.rain = this.rain;
     w.dark = this.dark;
     w.sky = this.sky;
+    w.flash = this.flash;
     w.label = this.label;
     w.icon = this.icon;
   }
@@ -141,36 +148,64 @@ export class WeatherSystem {
     traffic.weatherSpeed = 1 - 0.15 * this.rain;
   }
 
+  // Con lluvia fuerte cada tanto un relámpago ilumina la calle.
+  updateStorm(dt) {
+    this.flash = Math.max(0, this.flash - dt * 2.6);
+    if (this.rain < 0.8) return;
+    this.flashTimer -= dt;
+    if (this.flashTimer > 0) return;
+    this.flashTimer = this.rng.range(9, 24);
+    this.flash = 1;
+    this.scene.time.delayedCall(this.rng.int(500, 1400), () => sfx.thunder());
+  }
+
   updateOverlay() {
+    const c = this.scene.view.center;
     const cam = this.scene.cameras.main;
     const size = (Math.max(cam.width, cam.height) / cam.zoom) * 2.4;
-    const cx = cam.scrollX + cam.width / 2;
-    const cy = cam.scrollY + cam.height / 2;
     // noche azul profundo, lluvia gris azulada; se suman
-    const night = 0.55 * this.dark;
-    const gray = 0.22 * this.rain * (1 - this.dark * 0.5);
-    const alpha = Math.min(0.7, night + gray);
+    const night = 0.56 * this.dark;
+    const gray = 0.2 * this.rain * (1 - this.dark * 0.5);
+    const alpha = Math.min(0.68, night + gray) * (1 - 0.75 * this.flash);
     const color = night >= gray ? 0x0a1030 : 0x2a3448;
-    this.overlay.setPosition(cx, cy).setSize(size, size).setDisplayOrigin(size / 2, size / 2).setFillStyle(color, alpha);
+    this.veil = { alpha, color };
+    this.overlay.setPosition(c.x, c.y).setSize(size, size).setDisplayOrigin(size / 2, size / 2).setFillStyle(color, alpha);
     const warm = this.time === 'dusk' ? 0.2 * (1 - this.dark * 0.7) : this.sky === 'sun' ? 0.05 : 0;
-    this.sunTint.setPosition(cx, cy).setSize(size, size).setDisplayOrigin(size / 2, size / 2).setFillStyle(this.time === 'dusk' ? 0xff8a4a : 0xffcf7a, warm * (1 - this.rain));
+    this.sunTint.setPosition(c.x, c.y).setSize(size, size).setDisplayOrigin(size / 2, size / 2).setFillStyle(this.time === 'dusk' ? 0xff8a4a : 0xffcf7a, warm * (1 - this.rain));
+  }
+
+  // Le pasa el momento a la ciudad: ventanas y vidrieras prendidas, piso mojado y largo de las sombras.
+  updateCity(world) {
+    const look = world.city.look;
+    const { alpha, color } = this.veil;
+    look.veil = [((color >> 16) & 255) / 255, ((color >> 8) & 255) / 255, (color & 255) / 255, alpha];
+    look.night = Math.min(1, Math.max(0, (this.dark - 0.12) * 1.5) + this.rain * 0.22);
+    look.glow = Math.min(1, Math.max(0, (this.dark - 0.2) * 1.5));
+    look.wet = this.rain;
+    const low = this.time === 'dusk' ? 0.75 : this.sky === 'sun' ? 0.3 : 0.2;
+    look.sun = [this.morning * (this.time === 'dusk' ? 0.62 : 0.26), low];
+    const clear = this.sky === 'sun' ? 1 : this.sky === 'cloud' ? 0.5 : 0.3;
+    look.shadow = 0.27 * clear * (1 - this.dark);
+    this.scene.life.wet = this.rain;
   }
 
   // Faros del colectivo y de los autos, luz trasera y faroles de la vereda cuando oscurece.
-  updateLights(bus, traffic, world) {
+  updateLights(bus, traffic) {
     const on = this.dark > 0.3 || this.rain > 0.6;
     const k = Math.min(1, (this.dark - 0.2) * 1.6 + this.rain * 0.4);
     // las luces van pegadas a la carrocería: se giran con ella alrededor de su centro
-    const place = (img, sprite, dx, dy) => {
-      const r = sprite.rotation;
+    // flip: los que vienen de frente
+    const place = (img, sprite, dx, dy, flip = false) => {
+      const r = sprite.rotation + (flip ? Math.PI : 0);
       const c = Math.cos(r);
       const n = Math.sin(r);
       return img.setPosition(sprite.x + dx * c - dy * n, sprite.y + dx * n + dy * c).setRotation(r);
     };
     // luces traseras: de noche van siempre prendidas (por reglamento) y al frenar se intensifican
-    const tail = (img, sprite, dx, dy, braking, size) => {
-      place(img, sprite, dx, dy).setVisible(on)
-        .setAlpha(Math.min(1, (braking ? 1 : 0.6) * k + (braking ? 0.15 : 0)))
+    // de día solo se ven al frenar, para adivinar lo que hace el de adelante
+    const tail = (img, sprite, dx, dy, braking, size, flip = false) => {
+      place(img, sprite, dx, dy, flip).setVisible(on || braking)
+        .setAlpha(on ? Math.min(1, (braking ? 1 : 0.6) * k + (braking ? 0.15 : 0)) : 0.8)
         .setScale((braking ? 0.8 : 0.5) * size);
     };
     const busBraking = (bus.braking && bus.speed > 1) || bus.speed < -0.5;
@@ -178,24 +213,23 @@ export class WeatherSystem {
     this.tails.forEach((t) => tail(t.img, bus.sprite, t.dx, bus.halfL - 1, busBraking, 1));
     // autos: faros adelante y luces traseras atrás mientras están cerca
     const seen = new Set();
-    if (on) {
-      traffic.cars.forEach((car) => {
-        if (Math.abs(car.y - bus.y) > 700) return;
-        seen.add(car);
-        let lights = this.carBeams.get(car);
-        if (!lights) {
-          lights = {
-            beam: this.scene.add.image(0, 0, 'beam').setOrigin(0.5, 1).setDepth(31).setBlendMode(Phaser.BlendModes.ADD).setScale(0.75),
-            tails: [-1, 1].map((side) => ({ side, img: this.makeTail() }))
-          };
-          this.carBeams.set(car, lights);
-        }
-        const half = car.h / 2;
-        place(lights.beam, car.sprite, 0, -half + 1).setAlpha(k * 0.8);
-        const braking = car.braking || car.speed < 4;
-        lights.tails.forEach((t) => tail(t.img, car.sprite, t.side * (car.w / 2 - 3), half - 1, braking, 0.7));
-      });
-    }
+    traffic.cars.concat(this.scene.sideTraffic.cars).forEach((car) => {
+      const braking = car.braking || car.speed < 4;
+      if (Math.abs(car.y - bus.y) > 700 || (!on && !braking)) return;
+      const flip = car.dir === 1;
+      seen.add(car);
+      let lights = this.carBeams.get(car);
+      if (!lights) {
+        lights = {
+          beam: this.scene.add.image(0, 0, 'beam').setOrigin(0.5, 1).setDepth(8.6).setBlendMode(Phaser.BlendModes.ADD).setScale(0.75),
+          tails: [-1, 1].map((side) => ({ side, img: this.makeTail() }))
+        };
+        this.carBeams.set(car, lights);
+      }
+      const half = car.h / 2;
+      place(lights.beam, car.sprite, 0, -half + 1, flip).setVisible(on).setAlpha(k * 0.8);
+      lights.tails.forEach((t) => tail(t.img, car.sprite, t.side * (car.w / 2 - 3), half - 1, braking, 0.7, flip));
+    });
     this.carBeams.forEach((lights, car) => {
       if (!seen.has(car)) {
         lights.beam.destroy();
@@ -203,29 +237,6 @@ export class WeatherSystem {
         this.carBeams.delete(car);
       }
     });
-    // faroles cada 150 a los dos lados, solo en ciudad, barrio y pueblo
-    const lampsOn = this.dark > 0.35;
-    const spacing = 150;
-    const from = Math.floor((bus.y - 900) / spacing);
-    const to = Math.floor((bus.y + 300) / spacing);
-    let used = 0;
-    if (lampsOn) {
-      const w = tuning.world;
-      for (let i = from; i <= to; i++) {
-        const y = i * spacing;
-        if (!world.zoneAt(y).crossings) continue;
-        [w.roadLeft - 4, w.roadRight + 4].forEach((x) => {
-          let img = this.lamps[used];
-          if (!img) {
-            img = this.scene.add.image(0, 0, 'glow').setDepth(31).setBlendMode(Phaser.BlendModes.ADD).setTint(0xffd88a);
-            this.lamps.push(img);
-          }
-          img.setVisible(true).setPosition(x, y).setScale(2.2).setAlpha(0.55 * Math.min(1, (this.dark - 0.35) * 3));
-          used++;
-        });
-      }
-    }
-    for (let i = used; i < this.lamps.length; i++) this.lamps[i].setVisible(false);
   }
 
   // Gotas que pican en el asfalto alrededor del colectivo.
@@ -235,7 +246,7 @@ export class WeatherSystem {
     for (let i = 0; i < Math.floor(n) + (this.rng.chance(n % 1) ? 1 : 0); i++) {
       const img = this.splashes.find((s) => !s.visible) || this.scene.add.image(0, 0, 'splash').setDepth(4.5);
       if (!this.splashes.includes(img)) this.splashes.push(img);
-      img.setVisible(true).setPosition(this.rng.range(w.roadLeft - 20, w.roadRight + 20), bus.y - this.rng.range(-200, 500)).setScale(0.3).setAlpha(0.8);
+      img.setVisible(true).setPosition(this.rng.range(w.roadLeft - 70, w.roadRight + 26), bus.y - this.rng.range(-160, 520)).setScale(0.3).setAlpha(0.8);
       img.life = 0.45;
     }
     this.splashes.forEach((img) => {

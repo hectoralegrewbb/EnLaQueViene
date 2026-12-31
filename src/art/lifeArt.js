@@ -16,12 +16,9 @@ export function makeLifeTextures(scene) {
       });
     });
   });
-  // Sombra de nube que pasa: un óvalo blando y translúcido.
+  // Sombra de nube que pasa: una silueta plana; la transparencia la pone quien la usa.
   makeTexture(scene, 'cloudShadow', 90, 54, (p) => {
-    const blobs = [[30, 28, 22], [50, 22, 20], [64, 32, 18], [42, 36, 16], [20, 34, 12]];
-    for (let k = 4; k >= 1; k--) {
-      p.alpha(0.12, () => blobs.forEach(([x, y, r]) => p.circle(0x10121c, x, y, r * (0.7 + k * 0.1))));
-    }
+    [[30, 27, 20], [50, 22, 19], [66, 31, 16], [44, 36, 15], [18, 34, 11], [78, 36, 8]].forEach(([x, y, r]) => p.circle(0x10121c, x, y, r));
   });
   // Palomas: parada (vista de arriba) y volando con las alas en dos posiciones.
   makeTexture(scene, 'pigeon', 6, 6, (p) => {

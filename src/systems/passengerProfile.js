@@ -1,7 +1,8 @@
-import { ages, namesByAge, reasons, greetings, destPhrases, oldDest, teenDest, bags, bagSlow, bagLines, quirks } from '../data/passengerTraits.js';
+import { ages, namesByAge, reasons, bags, bagSlow, quirks } from '../data/passengerTraits.js';
+import { greetings, destPhrases, oldDest, teenDest, tails, bagLines, typeLines } from '../data/dialogues/boarding.js';
 
-// Arma la persona detrás de cada pasajero: edad, nombre, motivo del viaje, carácter,
-// equipaje y manía. Todo sale al azar con la semilla de la partida, así que nunca se repite igual.
+// Arma la persona detrás de cada pasajero: edad, nombre, motivo del viaje, carácter, equipaje y manía.
+// Todo sale al azar con la semilla de la partida, así que nunca se repite igual.
 export function createProfile(rng, type, mood) {
   const age = type === 'inspector' ? 'adult' : type === 'borracho' ? rng.pick(['young', 'adult', 'adult', 'old']) : rng.weighted(ages);
   const reasonKey = pickReason(rng, age, type);
@@ -9,8 +10,7 @@ export function createProfile(rng, type, mood) {
   const patience = clamp(rng.range(0.1, 1) - (type === 'agresivo' ? 0.4 : 0) + (age === 'old' ? 0.1 : 0), 0, 1);
   const politeness = clamp(rng.range(0, 1) + (age === 'old' ? 0.3 : 0) - (type === 'agresivo' ? 0.5 : 0), 0, 1);
   const bag = type === 'inspector' || type === 'colado' ? 'none' : rng.weighted(bags);
-  const special = ['borracho', 'agresivo', 'colado', 'inspector'].includes(type);
-  const quirk = !special && rng.chance(0.3) ? rng.weighted(Object.fromEntries(Object.entries(quirks).map(([k, q]) => [k, q.w]))) : null;
+  const special = ['borracho', 'agresivo', 'colado', 'inspector', 'habitue'].includes(type);
   return {
     age,
     name: rng.pick(namesByAge[age]),
@@ -19,11 +19,16 @@ export function createProfile(rng, type, mood) {
     politeness,
     bag,
     slow: bagSlow[bag] * (age === 'old' ? 1.35 : age === 'teen' ? 0.85 : 1),
-    quirk,
+    quirk: !special && rng.chance(0.34) ? pickQuirk(rng, age) : null,
     label: special ? null : reason.label,
     sleepy: !!reason.sleepy,
     startMood: startMood(rng, patience, mood)
   };
+}
+
+function pickQuirk(rng, age) {
+  const options = Object.entries(quirks).filter(([, q]) => !q.ages || q.ages.includes(age)).map(([k, q]) => [k, q.w]);
+  return rng.weighted(Object.fromEntries(options));
 }
 
 function pickReason(rng, age, type) {
@@ -49,23 +54,21 @@ function startMood(rng, patience, weatherMood) {
   return 'ok';
 }
 
-// Lo que dice al subir. Los tipos con frase propia (borracho, agresivo...) usan la suya.
-export function boardingLine(rng, profile, typeLines, type) {
-  if (type !== 'normal') return rng.pick(typeLines);
+// Lo que dice al subir: saludo, destino y un comentario. Cada tipo especial usa sus frases.
+export function boardingLine(rng, profile, type) {
+  if (typeLines[type]) return rng.pick(typeLines[type]);
   const tone = profile.politeness > 0.6 ? 'polite' : profile.politeness < 0.25 ? 'rude' : 'plain';
-  const dest = profile.age === 'old' && rng.chance(0.6) ? rng.pick(oldDest) : profile.age === 'teen' && rng.chance(0.6) ? rng.pick(teenDest) : rng.pick(destPhrases);
-  let line = rng.pick(greetings[tone]) + dest;
-  if (bagLines[profile.bag] && rng.chance(0.6)) line += ' ' + bagLines[profile.bag];
-  else if (rng.chance(0.45)) line += ' ' + rng.pick(reasons[profile.reason].tails);
-  return line;
+  const own = profile.age === 'old' ? oldDest : profile.age === 'teen' ? teenDest : null;
+  const dest = own && rng.chance(0.6) ? rng.pick(own) : rng.pick(destPhrases);
+  const line = (/^(Hola|Buen)/.test(dest) ? '' : rng.pick(greetings[tone])) + dest;
+  if (bagLines[profile.bag] && rng.chance(0.6)) return `${line} ${rng.pick(bagLines[profile.bag])}`;
+  return tails[profile.reason] && rng.chance(0.5) ? `${line} ${rng.pick(tails[profile.reason])}` : line;
 }
 
 // Peso de cada parada como destino según el motivo del viaje.
 export function reasonBias(profile, tags) {
   const r = reasons[profile.reason];
-  let k = 1;
-  tags.forEach((tag) => { k *= r.tags[tag] || 1; });
-  return k;
+  return tags.reduce((k, tag) => k * (r.tags[tag] || 1), 1);
 }
 
 function clamp(v, a, b) {

@@ -1,9 +1,10 @@
 import { tuning } from '../data/tuning.js';
 import { passengerTypes, passengerWeights } from '../data/passengerTypes.js';
-import { quirks } from '../data/passengerTraits.js';
+import { quirks, noBeard } from '../data/passengerTraits.js';
+import { reactions, trouble, calmed } from '../data/dialogues/boarding.js';
 import { createProfile, boardingLine, reasonBias } from './passengerProfile.js';
 import { placeTags } from '../data/lines.js';
-import { createLook } from '../art/peopleArt.js';
+import { createLook, customLook } from '../art/peopleArt.js';
 import { gameBus } from '../core/gameBus.js';
 import { createRng } from '../core/rng.js';
 import { addStat } from '../core/runState.js';
@@ -13,6 +14,7 @@ import { sfx } from '../audio/sfx.js';
 let nextId = 1;
 
 // Pasajeros: quién sube en cada parada, adónde va y qué hace arriba del colectivo.
+// destIndex es la parada del tramo donde baja; el que sigue más lejos tiene un índice que pasa la última.
 export class PassengerSystem {
   constructor(state, rng, stress) {
     this.state = state;
@@ -27,32 +29,45 @@ export class PassengerSystem {
       distraido: passengerWeights.distraido * r.range(0.4, 1.8),
       agresivo: passengerWeights.agresivo * r.range(0.3, 2.2)
     };
-    this.cityCrowd = r.range(0.8, 1.25);
+    this.cityCrowd = r.range(0.85, 1.2);
     this.script = this.buildScript();
+    this.guests = {};
+    // las manías molestas no se pisan: una por vez y con aire entre una y otra
+    this.annoyGap = 12;
+  }
+
+  get stops() {
+    return this.state.route.stops;
   }
 
   // Eventos especiales al azar: puede haber inspector o no, y el colado o el borracho suben en cualquier parada.
   buildScript() {
-    const last = this.state.route.stops.length - 1;
+    const last = this.stops.length - 1;
     const r = this.rng;
     const script = {};
-    if (r.chance(0.55)) script.agresivo = r.int(1, Math.max(1, last - 2));
-    if (r.chance(0.5)) script.borracho = r.int(1, Math.max(1, last - 2));
-    if (r.chance(0.6)) script.colado = r.int(1, Math.max(1, last - 1));
-    if (last > 3 && r.chance(0.6)) script.inspector = r.int(Math.min(3, last - 1), last - 1);
+    if (r.chance(0.5)) script.agresivo = r.int(1, Math.max(1, last - 2));
+    if (r.chance(0.42)) script.borracho = r.int(1, Math.max(1, last - 2));
+    if (r.chance(0.55)) script.colado = r.int(1, Math.max(1, last - 1));
+    if (last > 3 && (r.chance(0.5) || this.state.rule.inspector)) script.inspector = r.int(Math.min(3, last - 1), last - 1);
     return script;
   }
 
-  create(type, boardIndex, destIndex, profile) {
+  // El que sube sí o sí en una parada: los habitués.
+  invite(stopIndex, passenger) {
+    this.guests[stopIndex] = passenger;
+  }
+
+  create(type, boardIndex, dest, profile, look = null) {
     const def = passengerTypes[type];
-    const prof = profile || createProfile(this.rng, type, type !== 'inspector' && this.state.weatherMoodRoll ? this.state.weatherMoodRoll() : 'ok');
-    const look = createLook(this.lookRng, type, prof.age, this.state.weatherCold?.());
+    const prof = profile || this.profile(type);
+    const base = look || createLook(this.lookRng, type, prof.age, this.state.weatherCold?.());
     const quirk = prof.quirk ? quirks[prof.quirk] : null;
+    const km = Math.max(0.1, dest.km - this.stops[Math.max(0, boardIndex)].km);
     return {
       id: nextId++,
       type,
       def,
-      look,
+      look: !look && base.facial && noBeard(prof.name) ? customLook(base, { facial: null }) : base,
       profile: prof,
       tagLabel: prof.label,
       name: prof.name,
@@ -60,10 +75,12 @@ export class PassengerSystem {
       quirk,
       quirkTimer: quirk ? this.rng.range(...quirk.every) * 0.6 : 0,
       boardIndex,
-      destIndex,
+      destIndex: dest.index,
+      destName: dest.name,
+      destG: dest.g,
       noBalanceRoll: this.rng.chance(def.noBalance),
       unregistered: this.rng.chance(tuning.fare.unregisteredChance),
-      km: this.state.route.kmAt[destIndex] - this.state.route.kmAt[boardIndex],
+      km,
       paid: 'pending',
       mood: prof.startMood,
       calm: 0,
@@ -73,35 +90,60 @@ export class PassengerSystem {
       rang: false,
       flagged: false,
       leaveNext: false,
-      line: boardingLine(this.rng, prof, def.lines, type)
+      line: boardingLine(this.rng, prof, type)
     };
+  }
+
+  profile(type) {
+    return createProfile(this.rng, type, type !== 'inspector' && this.state.weatherMoodRoll ? this.state.weatherMoodRoll() : 'ok');
   }
 
   // Nuevo pasajero con su destino elegido según por qué viaja.
   spawn(type, boardIndex, minAhead) {
-    const profile = createProfile(this.rng, type, type !== 'inspector' && this.state.weatherMoodRoll ? this.state.weatherMoodRoll() : 'ok');
+    const profile = this.profile(type);
     return this.create(type, boardIndex, this.pickDestination(boardIndex, minAhead, profile), profile);
   }
 
+  localDest(index) {
+    const stop = this.stops[index];
+    return { index, name: stop.name, km: stop.km, g: this.state.route.first + index };
+  }
+
+  // Algunos bajan en este tramo y otros siguen viaje: por eso las secciones del boleto cambian.
   pickDestination(boardIndex, minAhead = 1, profile = null) {
-    const stops = this.state.route.stops;
-    const weights = {};
-    for (let i = boardIndex + minAhead; i < stops.length; i++) {
-      const distance = i - boardIndex;
-      let w = distance <= 6 ? 7 - distance * 0.6 : 2;
-      stops[i].tags.forEach((tag) => { w *= (placeTags[tag]?.crowd || 1) * 0.5 + 0.5; });
-      if (profile) w *= reasonBias(profile, stops[i].tags);
-      weights[i] = w * this.rng.range(0.6, 1.4);
+    const { beyond, first } = this.state.route;
+    const last = this.stops.length - 1;
+    const options = [];
+    const weigh = (stop, base) => {
+      let w = base;
+      stop.tags.forEach((tag) => { w *= (placeTags[tag]?.crowd || 1) * 0.5 + 0.5; });
+      return (profile ? w * reasonBias(profile, stop.tags) : w) * this.rng.range(0.6, 1.4);
+    };
+    for (let i = Math.max(0, boardIndex + minAhead); i <= last; i++) options.push([this.localDest(i), weigh(this.stops[i], 6)]);
+    beyond.forEach((stop, k) => {
+      const base = 3.4 * Math.exp(-k / 14);
+      if (base > 0.05) options.push([{ index: stop.g - first, name: stop.name, km: stop.km, g: stop.g }, weigh(stop, base)]);
+    });
+    if (!options.length) return this.localDest(last);
+    const key = this.rng.weighted(Object.fromEntries(options.map(([, w], i) => [i, w])));
+    return options[Number(key)][0];
+  }
+
+  // Cuando se arranca a mitad del recorrido el colectivo ya viene con gente.
+  prefill(count) {
+    for (let i = 0; i < count; i++) {
+      const p = this.spawn(this.rng.chance(0.1) ? 'distraido' : 'normal', 0, 0);
+      if (p.destIndex === 0 && this.rng.chance(0.6)) continue;
+      p.paid = 'ok';
+      p.boardIndex = -1;
+      this.state.onboard.push(p);
     }
-    if (Object.keys(weights).length === 0) return stops.length - 1;
-    return Number(this.rng.weighted(weights));
   }
 
   // Cola de gente esperando en una parada.
   generateQueue(stopIndex) {
-    const stops = this.state.route.stops;
-    if (stopIndex >= stops.length - 1) return [];
-    const stop = stops[stopIndex];
+    if (stopIndex >= this.stops.length - 1) return [];
+    const stop = this.stops[stopIndex];
     let crowd = 1;
     let drunk = 0;
     let aggressive = 0;
@@ -113,7 +155,8 @@ export class PassengerSystem {
       aggressive = Math.max(aggressive, t.aggressive || 0);
     });
     const room = tuning.bus.capacity - this.state.onboard.length;
-    const count = Math.max(0, Math.min(room, Math.round(this.rng.range(1.2, 3.8) * crowd * this.cityCrowd * (this.state.crowdBoost || 1) * (this.state.weatherCrowd || 1))));
+    const want = this.rng.range(0.9, 3.6) * Math.min(1.9, crowd) * this.cityCrowd * (this.state.crowdBoost || 1) * (this.state.weatherCrowd || 1) * (this.state.rule.crowd || 1);
+    const count = Math.max(0, Math.min(room, this.state.rule.crowd ? 8 : 6, Math.round(want)));
     const queue = [];
     for (let i = 0; i < count; i++) {
       const weights = { ...this.cityWeights, borracho: drunk * 20 + (this.state.weatherDrunk || 0), agresivo: this.cityWeights.agresivo + aggressive * 30 };
@@ -121,23 +164,18 @@ export class PassengerSystem {
       if (type === 'borracho' && this.countType('borracho') > 0) type = 'normal';
       queue.push(this.spawn(type, stopIndex, type === 'distraido' ? 2 : 1));
     }
-    const forced = Object.entries(this.script).filter(([, idx]) => idx === stopIndex).map(([type]) => type);
-    forced.forEach((type) => {
+    Object.entries(this.script).filter(([, idx]) => idx === stopIndex).forEach(([type]) => {
       if (type === 'colado') return; // el colado entra por atrás, no hace la cola
-      if (type === 'inspector') {
-        queue.push(this.create('inspector', stopIndex, Math.min(stopIndex + 1, stops.length - 1)));
-        return;
-      }
-      queue.unshift(this.spawn(type, stopIndex, 2));
+      if (type === 'inspector') queue.push(this.create('inspector', stopIndex, this.localDest(stopIndex + 1)));
+      else queue.unshift(this.spawn(type, stopIndex, 2));
     });
+    if (this.guests[stopIndex]) queue.unshift(this.guests[stopIndex]);
     return queue;
   }
 
   shouldSneak(stopIndex) {
-    const stop = this.state.route.stops[stopIndex];
     if (this.script.colado === stopIndex) return true;
-    const shops = stop.tags.includes('shops') ? placeTags.shops.colado : 0.08;
-    return this.rng.chance(shops);
+    return this.rng.chance(this.stops[stopIndex].tags.includes('shops') ? 0.16 : 0.05);
   }
 
   createColado(stopIndex) {
@@ -150,6 +188,10 @@ export class PassengerSystem {
 
   countType(type) {
     return this.state.onboard.filter((p) => p.type === type).length;
+  }
+
+  say(passenger, text, trouble = false) {
+    gameBus.emit('passengerSays', { passenger, text, trouble });
   }
 
   board(passenger) {
@@ -169,7 +211,7 @@ export class PassengerSystem {
     const b = list.indexOf(p);
     list[a] = p;
     list[b] = giver;
-    gameBus.emit('passengerSays', { passenger: giver, text: this.rng.pick(['Siéntese, por favor.', 'Tome mi lugar, señora.', 'Vaya, siéntese tranquilo.']) });
+    this.say(giver, this.rng.pick(reactions.seat));
     this.stress.relieve(1, 'Le dejaron el asiento');
   }
 
@@ -181,7 +223,7 @@ export class PassengerSystem {
     return this.state.onboard.indexOf(passenger) >= tuning.bus.seats;
   }
 
-  // Quiénes se bajan solos al abrir la puerta en esta parada.
+  // Quiénes se bajan solos al abrir la puerta. En la cabecera de verdad bajan todos.
   autoAlighting(stopIndex, isTerminal) {
     return this.state.onboard.filter((p) => {
       if (isTerminal) return true;
@@ -201,7 +243,8 @@ export class PassengerSystem {
       p.destIndex = stopIndex + 1;
       addStat(this.state, 'forgotten');
       this.stress.add(tuning.stress.forgotPassenger, `Te olvidaste a ${p.name}`);
-      gameBus.emit('passengerSays', { passenger: p, text: '¡Era acá! ¡Me pasé!' });
+      this.say(p, this.rng.pick(reactions.missed));
+      gameBus.emit('forgotten', { passenger: p });
     });
     return forgotten;
   }
@@ -216,7 +259,8 @@ export class PassengerSystem {
     });
   }
 
-  update(dt, ctx) {
+  update(dt) {
+    this.annoyGap = Math.max(0, this.annoyGap - dt);
     for (const p of this.state.onboard) {
       p.calm = Math.max(0, p.calm - dt);
       if (p.type === 'distraido' && !p.asleep) {
@@ -232,24 +276,16 @@ export class PassengerSystem {
       p.behaviorTimer -= dt;
       if (p.behaviorTimer > 0) continue;
       p.behaviorTimer = this.rng.range(...behavior.every);
-      this.misbehave(p, behavior, ctx);
+      this.misbehave(p, behavior);
     }
   }
 
-  misbehave(p, behavior, ctx) {
-    if (p.type === 'borracho') {
-      const lines = ['¡Y dale alegría, alegría a mi corazón!', '¿Me prestás el volante, maestro?', 'Hic... ¿ya llegamos?', '¡Chofer, sos mi ídolo!'];
-      sfx.hic();
-      gameBus.emit('passengerSays', { passenger: p, text: this.rng.pick(lines), trouble: true });
-      this.stress.add(behavior.stress, `${p.name} está pasado`);
-      p.mood = 'annoyed';
-    } else if (p.type === 'agresivo') {
-      const lines = ['¡Dale que no llego!', '¿Aprendiste a manejar ayer?', '¡Esto es una vergüenza!'];
-      gameBus.emit('passengerSays', { passenger: p, text: this.rng.pick(lines), trouble: true });
-      this.stress.add(behavior.stress, `${p.name} te grita`);
-      p.mood = 'angry';
-    }
-    ctx?.onMisbehave?.(p);
+  misbehave(p, behavior) {
+    if (!trouble[p.type]) return;
+    if (p.type === 'borracho') sfx.hic();
+    this.say(p, this.rng.pick(trouble[p.type]), true);
+    this.stress.add(behavior.stress, p.type === 'borracho' ? `${p.name} está pasado` : `${p.name} te grita`);
+    p.mood = p.type === 'borracho' ? 'annoyed' : 'angry';
   }
 
   // Manías a bordo: el que habla por teléfono a los gritos, el de la música, el que charla...
@@ -257,9 +293,14 @@ export class PassengerSystem {
     p.quirkTimer -= dt;
     if (p.quirkTimer > 0) return;
     const q = p.quirk;
+    if (q.stress > 0 && this.annoyGap > 0) {
+      p.quirkTimer = this.annoyGap + this.rng.range(1, 7);
+      return;
+    }
+    if (q.stress > 0) this.annoyGap = 13;
     p.quirkTimer = this.rng.range(...q.every);
     p.quirkActive = q.stress > 0;
-    gameBus.emit('passengerSays', { passenger: p, text: this.rng.pick(q.lines), trouble: q.stress > 0 });
+    this.say(p, this.rng.pick(q.lines), q.stress > 0);
     if (q.stress > 0) {
       this.stress.add(q.stress, `${p.name} molesta a todos`);
       if (p.mood === 'happy') p.mood = 'ok';
@@ -273,14 +314,14 @@ export class PassengerSystem {
     let complaints = 0;
     this.state.onboard.forEach((p) => {
       if (p.type === 'borracho') {
-        gameBus.emit('passengerSays', { passenger: p, text: '¡Uuuh! Me fui al piso...', trouble: true });
+        this.say(p, this.rng.pick(reactions.brakedDrunk), true);
         p.calm = 0;
         p.behaviorTimer = Math.min(p.behaviorTimer, 2);
         complaints++;
       } else if (p.type === 'agresivo' && p.calm <= 0) {
         p.mood = 'angry';
         this.stress.add(p.def.onboard.onHardBrake, `${p.name} se golpeó`);
-        gameBus.emit('passengerSays', { passenger: p, text: '¡Pero frená despacio!', trouble: true });
+        this.say(p, this.rng.pick(reactions.braked), true);
       } else if (this.isStanding(p) && this.rng.chance(0.15 + 0.4 * (1 - (p.profile?.patience ?? 0.5)))) {
         p.mood = 'annoyed';
         complaints++;
@@ -297,59 +338,86 @@ export class PassengerSystem {
     });
   }
 
-  // Tocar a un pasajero en el panel del interior.
+  // ¿Qué se puede hacer con este pasajero ahora? null si está tranquilo.
+  problemOf(p) {
+    const s = this.state;
+    if (p.type === 'colado' && p.flagged) return { kind: 'sneak', label: 'Se coló', urgent: true };
+    if (p.asleep && s.doorsOpen && p.destIndex === s.stopIndex) return { kind: 'wake', label: 'Baja acá', urgent: true };
+    if ((p.type === 'borracho' || p.type === 'agresivo') && p.calm <= 0 && p.mood !== 'ok') return { kind: 'calm', label: p.type === 'borracho' ? 'Pasado' : 'A los gritos' };
+    if (p.quirkActive && p.calm <= 0) return { kind: 'quirk', label: 'Molesta' };
+    return null;
+  }
+
+  // Tocar a un pasajero: hablarle, despertarlo, cobrarle o pedirle que la corte.
   interact(p, ctx) {
-    if (p.type === 'colado' && p.flagged) {
-      p.flagged = false;
-      if (this.rng.chance(0.55)) {
-        const price = sectionPrice(correctSectionIndex(p.km), p.unregistered);
-        p.paid = 'ok';
-        this.state.money += price;
-        sfx.sube();
-        gameBus.emit('passengerSays', { passenger: p, text: 'Uh, bueno... ahí apoyo la SUBE.' });
-        gameBus.emit('money', { amount: price });
-      } else {
-        p.leaveNext = true;
-        p.mood = 'angry';
-        gameBus.emit('passengerSays', { passenger: p, text: 'Ufa... me bajo en la próxima.' });
-      }
-      return true;
-    }
-    if (p.quirkActive && p.calm <= 0) {
-      p.quirkActive = false;
-      p.calm = p.quirk.calmFor || 20;
-      p.quirkTimer = Math.max(p.quirkTimer, p.calm);
-      sfx.calm();
-      gameBus.emit('passengerSays', { passenger: p, text: this.rng.pick(p.quirk.calmed || ['Perdón.']) });
-      this.stress.relieve(1, 'Le pediste que pare');
-      addStat(this.state, 'calmed');
-      return true;
-    }
-    if (p.type === 'distraido' && p.asleep) {
-      p.asleep = false;
-      p.mood = 'ok';
-      p.sleepTimer = this.rng.range(6, 10);
-      const atHisStop = ctx.doorsOpen && ctx.stopIndex === p.destIndex;
-      gameBus.emit('passengerSays', { passenger: p, text: atHisStop ? '¡Ah, es acá! Gracias, querido.' : '¿Eh? ¿Ya llegamos? Ah, no...' });
-      if (atHisStop) ctx.requestAlight(p);
-      return true;
-    }
-    if ((p.type === 'borracho' || p.type === 'agresivo') && p.calm <= 0) {
-      p.calm = p.def.onboard.calmFor;
-      p.mood = 'ok';
-      sfx.calm();
-      const lines = p.type === 'borracho'
-        ? ['Tenés razón, maestro. Me quedo piola.', 'Ssshh... ya me callo.']
-        : ['Bueno, está bien. Perdón.', 'Ok, ok. Es que vengo de un día largo.'];
-      gameBus.emit('passengerSays', { passenger: p, text: this.rng.pick(lines) });
-      this.stress.relieve(2, 'Lo calmaste');
-      addStat(this.state, 'calmed');
-      return true;
-    }
+    if (p.type === 'colado' && p.flagged) return this.catchSneak(p);
+    if (p.quirkActive && p.calm <= 0) return this.quietDown(p);
+    if (p.type === 'distraido' && p.asleep) return this.wake(p, ctx);
+    if ((p.type === 'borracho' || p.type === 'agresivo') && p.calm <= 0) return this.calmDown(p);
     return false;
+  }
+
+  catchSneak(p) {
+    p.flagged = false;
+    if (this.rng.chance(0.55)) {
+      const price = sectionPrice(correctSectionIndex(p.km), p.unregistered);
+      p.paid = 'ok';
+      this.state.money += price;
+      addStat(this.state, 'fares', price);
+      sfx.sube();
+      this.say(p, this.rng.pick(reactions.caught));
+      gameBus.emit('money', { amount: price });
+    } else {
+      p.leaveNext = true;
+      p.mood = 'angry';
+      this.say(p, this.rng.pick(reactions.caughtNo));
+    }
+    return true;
+  }
+
+  quietDown(p) {
+    p.quirkActive = false;
+    p.calm = p.quirk.calmFor || 20;
+    p.quirkTimer = Math.max(p.quirkTimer, p.calm);
+    sfx.calm();
+    this.say(p, this.rng.pick(p.quirk.calmed || ['Perdón.']));
+    this.stress.relieve(1, 'Le pediste que pare');
+    addStat(this.state, 'calmed');
+    return true;
+  }
+
+  wake(p, ctx) {
+    p.asleep = false;
+    p.mood = 'ok';
+    p.sleepTimer = this.rng.range(6, 10);
+    const here = ctx.doorsOpen && ctx.stopIndex === p.destIndex;
+    this.say(p, this.rng.pick(here ? reactions.wokeAtStop : reactions.wokeEarly));
+    if (here) {
+      ctx.requestAlight(p);
+      gameBus.emit('tip', { passenger: p, amount: 500 });
+    }
+    return true;
+  }
+
+  calmDown(p) {
+    p.calm = p.def.onboard.calmFor;
+    p.mood = 'ok';
+    sfx.calm();
+    this.say(p, this.rng.pick(calmed[p.type]));
+    this.stress.relieve(2, 'Lo calmaste');
+    addStat(this.state, 'calmed');
+    return true;
   }
 
   hasProblemAboard() {
     return this.state.onboard.some((p) => (p.type === 'borracho' || p.type === 'agresivo') && p.calm <= 0);
+  }
+
+  // Los que siguen viaje después de este tramo, con el índice corrido para el que viene.
+  travellers() {
+    const { last } = this.state.route;
+    const shift = this.stops.length - 1;
+    return this.state.onboard.filter((p) => p.type !== 'inspector' && p.destG > last && !p.leaveNext)
+      .map((p) => { p.destIndex -= shift; p.boardIndex = -1; return p; });
   }
 }

@@ -2,11 +2,10 @@ import { tuning } from '../data/tuning.js';
 import { createLook, walkerKey } from '../art/passengerMaker.js';
 
 // Vida de la calle: humo de los escapes, semáforos con onda verde, sombras de nubes,
-// palomas que vuelan cuando pasa el colectivo, gente caminando y árboles que se mecen.
-// Todo es decorado: lo único que toca el juego es que los autos frenan en rojo.
-const cycle = { green: 7, yellow: 2, red: 5 };
+// palomas que vuelan cuando pasa el colectivo y gente caminando por las veredas reales.
+const cycle = tuning.lights;
 const period = cycle.green + cycle.yellow + cycle.red;
-const greenWave = 480;
+const greenWave = 640;
 
 export class StreetLife {
   constructor(scene, world, rng) {
@@ -16,16 +15,24 @@ export class StreetLife {
     this.t = 0;
     this.puffs = [];
     this.pool = [];
-    // Algunos semáforos van en onda verde con el colectivo; los otros cortan y dejan cruzar a la gente.
-    const waveChance = rng.range(0.45, 0.75);
-    this.lights = (world.trafficLights || []).map((l) => ({ ...l, phase: rng.range(0, period), state: '', wave: rng.chance(waveChance) }));
-    this.trees = (world.trees || []).map((obj) => ({ obj, base: obj.rotation, phase: rng.range(0, 6.28) }));
+    this.lights = world.trafficLights.map((l) => ({ ...l, farY: l.to - 28, phase: rng.range(0, period), state: 'g', wave: true }));
+    // casi todos van en onda verde con el colectivo; unos pocos cortan y dejan cruzar a la gente
+    const km = world.length / 8000;
+    const cuts = Math.round(km * cycle.cutsPerKm * rng.range(0.7, 1.3));
+    const pool = this.lights.filter((l) => l.y < world.stopYs[0] - 200);
+    for (let i = 0; i < cuts && pool.length; i++) pool.splice(rng.int(0, pool.length - 1), 1)[0].wave = false;
+    // franja de luz sobre la línea del semáforo que toca: roja o amarilla, se ve de lejos
+    this.bar = scene.add.rectangle((tuning.world.roadLeft + tuning.world.roadRight) / 2, 0, tuning.world.roadRight - tuning.world.roadLeft - 3, 5, 0xff4a3a).setDepth(8.1).setVisible(false);
     this.birds = [];
     this.walkers = [];
-    this.clouds = [0, 1, 2].map(() => scene.add.image(0, 0, 'cloudShadow').setDepth(13).setScale(rng.range(2.6, 3.6)).setAlpha(0.4));
+    this.clouds = [0, 1, 2].map(() => scene.add.image(0, 0, 'cloudShadow').setDepth(13).setScale(rng.range(3.4, 4.6)).setAlpha(0.13));
     this.cloudsPlaced = false;
-    this.carPuff = new Map();
     world.lights = this;
+  }
+
+  // Los pasos a nivel cuentan como un semáforo más para los autos.
+  addRailways(list) {
+    this.lights.push(...list);
   }
 
   update(dt, bus, traffic) {
@@ -36,7 +43,6 @@ export class StreetLife {
     this.updateClouds(dt, bus);
     this.updateBirds(dt, bus);
     this.updateWalkers(dt, bus);
-    this.swayTrees();
   }
 
   // Pedacitos de vidrio y plástico que saltan en un choque.
@@ -52,14 +58,28 @@ export class StreetLife {
 
   // ---------- semáforos ----------
 
+  showBar(bus) {
+    const front = bus.y - bus.halfL;
+    const next = this.lights.find((l) => !l.rail && l.state !== 'g' && l.lineY < front + 6 && front - l.lineY < 470);
+    this.bar.setVisible(!!next);
+    if (!next) return;
+    this.bar.setPosition(this.bar.x, next.lineY).setFillStyle(next.state === 'r' ? 0xff4a3a : 0xffc04d).setAlpha(0.6 + Math.sin(this.t * 7) * 0.25);
+  }
+
   updateLights(bus) {
+    this.showBar(bus);
     this.lights.forEach((l) => {
-      const lineY = l.y + 27;
-      const ahead = bus.y - lineY;
+      if (l.rail) return;
+      const ahead = bus.y - l.lineY;
+      // el que corta se pone en amarillo cuando todavía hay lugar para frenar
+      if (!l.wave && !l.primed && ahead < 560 && ahead > 300) {
+        l.primed = true;
+        if (this.rng.chance(0.78)) l.phase = cycle.green - (this.t % period);
+      }
       let state;
       if (l.wave && ahead > 0 && ahead < greenWave) state = 'g';
       else {
-        const k = (this.t + l.phase) % period;
+        const k = (((this.t + l.phase) % period) + period) % period;
         state = k < cycle.green ? 'g' : k < cycle.green + cycle.yellow ? 'y' : 'r';
       }
       if (state !== l.state) {
@@ -74,8 +94,7 @@ export class StreetLife {
     let best = null;
     for (const l of this.lights) {
       if (l.state === 'g') continue;
-      const lineY = l.y + 27;
-      if (lineY < frontY && frontY - lineY < 140 && (best === null || lineY > best)) best = lineY;
+      if (l.lineY < frontY && frontY - l.lineY < 190 && (best === null || l.lineY > best)) best = l.lineY;
     }
     return best;
   }
@@ -90,8 +109,10 @@ export class StreetLife {
       const big = push > 0.3 && bus.speed < 60;
       this.puff(bus.x - 8, bus.y + bus.halfL + 1, big ? 1.3 : 0.9, push > 0.2 ? 0x8a90a0 : 0xb6bcc8);
     }
+    // con el piso mojado las ruedas levantan agua
+    if (this.wet > 0.4 && bus.speed > 90 && this.rng.chance(9 * dt)) [-9, 9].forEach((o) => this.puff(bus.x + o, bus.y + bus.halfL - 6, 0.55, 0xdce8f5));
     traffic.cars.forEach((car) => {
-      if (Math.abs(car.y - bus.y) > 500) return;
+      if (Math.abs(car.y - bus.y) > 560) return;
       const slow = car.speed < 70;
       if (this.rng.chance((slow ? 2.4 : 0.7) * dt)) this.puff(car.x - 4, car.y + car.h / 2 + 1, slow ? 0.7 : 0.5, 0xc4c9d4);
     });
@@ -137,24 +158,25 @@ export class StreetLife {
 
   // ---------- palomas ----------
 
-  sidewalkX(right) {
+  sidewalkX(right, y) {
     const w = tuning.world;
-    return right ? this.rng.range(w.roadRight + 6, w.roadRight + 18) : this.rng.range(w.roadLeft - 18, w.roadLeft - 6);
+    const left = this.world.leftEdgeAt(y);
+    return right ? this.rng.range(w.roadRight + 7, w.roadRight + 21) : this.rng.range(left - 21, left - 7);
   }
 
-  // Una vereda de ciudad o barrio, lejos de cruces y paradas.
+  // Una vereda con gente, lejos de cruces y paradas.
   goodSpot(y) {
     const world = this.world;
-    return world.zoneAt(y).crossings && !world.isNearCrossing(y, 40) && !world.stopYs.some((sy) => Math.abs(sy - y) < 110);
+    return world.zoneAt(y).crossings && !world.segmentAt(y).metro && !world.isNearCrossing(y, 20) && !world.nearStop(y, 110);
   }
 
   updateBirds(dt, bus) {
     const flocksAhead = new Set(this.birds.filter((b) => b.y < bus.y - 150).map((b) => b.flock)).size;
     if (flocksAhead < 2 && this.rng.chance(dt * 0.8)) {
-      const y = bus.y - this.rng.range(600, 950);
+      const y = bus.y - this.rng.range(640, 980);
       if (this.goodSpot(y)) {
         const right = this.rng.chance(0.5);
-        const x = this.sidewalkX(right);
+        const x = this.sidewalkX(right, y);
         const flock = this.t;
         for (let k = 0; k < this.rng.int(3, 5); k++) {
           const img = this.scene.add.image(x + this.rng.range(-6, 6), y + this.rng.range(-10, 10), 'pigeon').setDepth(3)
@@ -208,13 +230,13 @@ export class StreetLife {
   // ---------- gente caminando por la vereda ----------
 
   updateWalkers(dt, bus) {
-    if (this.walkers.length < 7 && this.rng.chance(dt * 1.2)) {
-      const y = bus.y - this.rng.range(500, 1000);
+    if (this.walkers.length < 18 && this.rng.chance(dt * 3.2)) {
+      const y = bus.y - this.rng.range(this.walkers.length < 4 ? 120 : 560, 1000);
       if (this.goodSpot(y)) {
         const right = this.rng.chance(0.55);
         const dir = this.rng.chance(0.5) ? -1 : 1;
         const look = createLook(this.rng, 'walker', this.rng.weighted({ teen: 2, young: 4, adult: 4, old: 2 }));
-        const img = this.scene.add.image(this.sidewalkX(right), y, walkerKey(this.scene, look)).setDepth(3)
+        const img = this.scene.add.image(this.sidewalkX(right, y), y, walkerKey(this.scene, look)).setDepth(3)
           .setRotation(dir > 0 ? Math.PI : 0);
         this.walkers.push({ img, dir, speed: this.rng.range(12, 22), step: this.rng.range(0, 6) });
       }
@@ -224,20 +246,9 @@ export class StreetLife {
       p.step += dt * p.speed * 0.55;
       // vaivén de los pasos: los hombros se balancean
       p.img.setScale(1 + Math.sin(p.step) * 0.05, 1 - Math.abs(Math.sin(p.step)) * 0.06);
-      const gone = p.img.y > bus.y + 450 || p.img.y < bus.y - 1400;
+      const gone = p.img.y > bus.y + 450 || p.img.y < bus.y - 1400 || this.world.isNearCrossing(p.img.y, -14);
       if (gone) p.img.destroy();
       return !gone;
-    });
-  }
-
-  // ---------- árboles ----------
-
-  swayTrees() {
-    const t = this.t;
-    this.trees.forEach((tr) => {
-      if (!tr.obj.visible) return;
-      tr.obj.rotation = tr.base + Math.sin(t * 1.1 + tr.phase) * 0.05;
-      tr.obj.setScale(1 + Math.sin(t * 0.8 + tr.phase) * 0.025);
     });
   }
 

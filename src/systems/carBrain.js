@@ -82,7 +82,7 @@ export function taxiPickup(traffic, car, bus, dt) {
   if (!car.fare && car.wantsFare && dy > 140 && dy < 520 && Math.abs(car.x - lanes()[2]) < 4) {
     const y = car.y - 90;
     const world = traffic.world;
-    if (!world.zoneAt(y).crossings || world.isNearCrossing(y, 50) || world.stopYs.some((sy) => Math.abs(sy - y) < 120)) return null;
+    if (!world.zoneAt(y).crossings || world.isNearCrossing(y, 50) || world.nearStop(y, 130)) return null;
     if (traffic.parked.some((c) => Math.abs(c.y - y) < 60)) return null;
     const look = createLook(traffic.rng, 'walker');
     const hail = scene.add.image(w.roadRight + 7, y, walkerKey(scene, look)).setDepth(3).setRotation(-Math.PI / 2);
@@ -106,4 +106,15 @@ export function taxiPickup(traffic, car, bus, dt) {
     changeLane(traffic, car, bus, lanes()[2]) || (car.targetX = lanes()[2]);
   }
   return 0;
+}
+
+// Sirena atrás en el mismo carril: se corre al de al lado, o acelera hasta que pueda.
+export function giveWay(traffic, car, bus) {
+  const amb = traffic.cars.find((c) => c.key === 'ambulance');
+  if (!amb || Math.abs(car.targetX - car.x) > 2) return;
+  const gap = amb.y - car.y;
+  if (gap < 0 || gap > 260 || Math.abs(amb.x - car.x) > 16) return;
+  const free = lanes().filter((l) => Math.abs(l - car.x) > 20 && Math.abs(l - car.x) < 40).find((l) => traffic.laneFree(l, car, bus));
+  if (free !== undefined) changeLane(traffic, car, bus, free);
+  else car.honked = Math.max(car.honked, 0.4);
 }
