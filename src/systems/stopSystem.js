@@ -61,14 +61,22 @@ export class StopSystem {
     const still = inRange && Math.abs(bus.speed) < cfg.dockSpeed;
     const atCurb = bus.x >= cfg.dockMinX;
     this.stillTime = still ? (this.stillTime || 0) + dt : 0;
-    // desde otro carril solo abre si de verdad se quedó parado (y no es por un semáforo)
-    s.docked = still && (atCurb || (this.stillTime > 1.6 && !s.redAhead));
+    s.docked = still && this.mayOpen(dy, atCurb, bus);
     s.stopDistance = dy;
     s.nearStop = dy < 420 && dy > -cfg.dockWindow;
     s.stopHint = inRange && !s.docked ? (atCurb ? 'frena' : 'arrimate') : null;
     this.dockTimer = s.docked ? this.dockTimer + dt : 0;
     if (this.dockTimer >= tuning.boarding.doorOpenDelay) this.beginVisit(index, bus);
     else if (dy < -cfg.dockWindow - 10 && !this.served[index]) this.skip(index);
+  }
+
+  // Cuándo se abren las puertas. En automático, solo arrimado y en la parada. Manejando vos, también si frenaste a propósito
+  // un poco corrido o en otro carril (se cobra como mal estacionado); parado por el tránsito o por un rojo, no.
+  mayOpen(dy, atCurb, bus) {
+    const inPlace = atCurb && Math.abs(dy) < tuning.bus.dockRange;
+    if (inPlace) return true;
+    if (this.state.autoDrive || this.scene.autoPilot) return this.stillTime > 12;
+    return bus.footBrake && (atCurb || (this.stillTime > 1.6 && !this.state.redAhead));
   }
 
   // ¿Alguien espera o baja en la próxima? Si no, se puede seguir de largo sin castigo.

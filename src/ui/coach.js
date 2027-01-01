@@ -10,6 +10,7 @@ const steps = {
   fare: { icon: 'coin', at: 'high', text: 'Mirá los kilómetros y marcá la sección donde entran. Los primeros te los marco yo.', until: ['fareResolved'], seconds: 12 },
   go: { icon: 'doors', at: 'high', text: 'Ya subieron todos. Cerrá las puertas y salí.', until: ['stopLeft'], seconds: 12 },
   red: { icon: 'brake', at: 'high', text: 'Rojo adelante: frená antes de la senda. En verde arranca solo.', until: ['stopArrived'], seconds: 6 },
+  gas: { icon: 'gas', at: 'low', text: '¿Vas atrasado? Mantené apretado el botón verde y recuperás tiempo.', pc: '¿Vas atrasado? Mantené ↑ y recuperás tiempo.', until: ['boost'], seconds: 7 },
   alert: { icon: 'person', at: 'mid', text: 'Cuando alguien da trabajo aparece su cara a la izquierda. Tocala para hablarle.', until: ['action:passenger'], seconds: 9 },
   talk: { icon: 'heart', at: 'high', text: 'Te están hablando. Elegí una respuesta: una buena charla baja el estrés y deja propina.', until: ['talkEnd'], seconds: 9 }
 };

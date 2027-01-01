@@ -17,9 +17,12 @@ export const tuning = {
   bus: {
     width: 26,
     length: 66,
-    // el colectivo acelera solo hasta la velocidad de crucero; con el acelerador llega a la máxima
+    // por carriles acelera solo hasta la velocidad de crucero; con volante manda el pedal, hasta la máxima
     cruiseSpeed: 176,
     maxSpeed: 236,
+    // ACELERAR por carriles: cuántas veces el crucero, en la calle y en ruta o autopista
+    boost: 1.5,
+    boostFlow: 1.25,
     // marcha atrás: mantener el freno parado
     reverseSpeed: 45,
     reverseAccel: 60,

@@ -1,8 +1,8 @@
-# En La Que Viene · Documento de diseño (v2.0)
+# En La Que Viene · Documento de diseño (v2.1)
 
 Juego de manejo, gestión y algo de RPG. Sos chofer de colectivo en Buenos Aires: manejás por el mapa real de cada línea, frenás en sus paradas, cobrás el boleto justo, charlás con la gente y tratás de llegar en horario sin perder la paciencia.
 
-Estado: v2.0 (31/12/2026), lista para una prueba con un grupo chico de jugadores. Lo marcado con **[validar]** sigue abierto.
+Estado: v2.1 (31/12/2026), lista para una prueba con un grupo chico de jugadores. Lo marcado con **[validar]** sigue abierto.
 
 ---
 
@@ -66,14 +66,14 @@ Decisiones:
 
 - ◀ ▶, o deslizar el dedo por la calle: un toque, un carril.
 - FRENO, o apoyar el dedo en la calle: frena. Entra suave y se endurece si lo mantenés.
-- ACELERAR: más que el crucero, para recuperar tiempo o pasar.
+- ACELERAR: mientras lo mantenés va un 50 % más rápido que el crucero (25 % en ruta y autopista), para recuperar tiempo o pasar. Atrás de un auto no alcanza: titila la flecha del lado libre.
 - El colectivo dobla solo en las esquinas reales y levanta el pie antes de cada una.
 - Espera solo el verde y acompaña al auto de adelante (freno asistido, se puede apagar). Con los estacionados, los peatones y las paradas frenás vos.
 - La marcha atrás aparece solo cuando sirve: te pasaste un poco de la parada o quedaste contra algo.
 
 **Modo volante (opcional).** Volante analógico con asistencia de carril y acelerador manual.
 
-**Manejo automático.** Maneja solo y vos atendés a la gente. La experiencia, lo que calma y el puntaje rinden menos.
+**Manejo automático.** Maneja solo y vos atendés a la gente. La experiencia, lo que calma y el puntaje rinden menos. Tocar un pedal o una flecha devuelve el mando en el acto. Se arrima al cordón con tiempo y, si el carril derecho está ocupado, espera el hueco: nunca abre las puertas en el medio de la calle. Deja más distancia con el de adelante.
 
 **Ruta y autopista.** Se circula a unos 80 km/h, la cámara se aleja y el tránsito va ordenado: lentos a la derecha, apurados a la izquierda. Antes de una parada con gente el colectivo afloja solo.
 
@@ -86,6 +86,7 @@ Decisiones:
 - Se debería parar en todas, pero **el jugador elige** (decisión de Hector). El cartel de arriba muestra la próxima parada, la distancia, cuántos esperan y cuántos bajan.
 - Pasar de largo una parada vacía no se castiga. Con gente, cada uno que dejás cuenta; los que querían bajar quedan olvidados.
 - **Parada perfecta:** centrado en el cartel, pegado al cordón y sin frenazo. Hacen racha.
+- **Puertas:** se abren solas al quedar arrimado y a menos de 6 m del cartel. Más corrido o en otro carril, solo si el jugador frenó a propósito (se cobra como mal estacionado); parado por el tránsito o por un rojo, no.
 - A veces alguien viene corriendo cuando ya cerrabas: lo esperás o arrancás.
 - El horario sale de los metros reales de cada calle, su velocidad, las paradas y los semáforos. Llegar tarde pierde la estrella y descuenta plata.
 
@@ -127,6 +128,7 @@ Es la paciencia del chofer. Tiende a un nivel de base que depende de cuánta gen
 ## 9. Tránsito, peatones y eventos
 
 - Cada auto respeta al de adelante, los semáforos y su carril; pone el giro, deja salir al colectivo, esquiva estacionados. Los taxis levantan gente, las motos se filtran, algunos manejan mal: el que se te mete, el que clava los frenos, el que zigzaguea.
+- Si te chocan de atrás o se te tiran encima, no cuenta como choque tuyo.
 - El tránsito de las calles que cruzan y el de la mano contraria también se mueve y respeta los semáforos.
 - Pasos a nivel reales, con barrera, campana y tren.
 - Ambulancia que pide paso. Colega de la misma línea al que se saluda con la bocina.
@@ -200,7 +202,7 @@ tools/mapBake/   la herramienta que arma data/map
 - **Rendimiento:** solo se manda a la placa lo que está cerca. Se dibuja hasta 2x de resolución y baja sola si el celular no llega; en Ajustes se puede fijar. El tablero no pierde nitidez.
 - **Diseño:** todos los números que se ajustan probando están en `src/data/tuning.js`.
 
-Parámetros para probar: `?play` (salta el menú), `?line=60&leg=ida&tramo=3`, `?seed=7`, `?clima=sol|nublado|lluvia|atardecer|noche|noche-lluvia`, `?auto` (piloto automático), `?speed=4`, `?todo` (abre todo), `?dia=2027-01-05` (servicio de otra fecha), `?page=lines|workshop|album|settings`, `?dpr=1`, `?touch`, `?pc`.
+Parámetros para probar: `?play` (salta el menú), `?line=60&leg=ida&tramo=3`, `?seed=7`, `?clima=sol|nublado|lluvia|atardecer|noche|noche-lluvia`, `?auto` (piloto automático; `?auto=apurado` va acelerando), `?speed=4`, `?todo` (abre todo), `?dia=2027-01-05` (servicio de otra fecha), `?page=lines|workshop|album|settings`, `?dpr=1`, `?touch`, `?pc`.
 
 ## 14. Prueba con jugadores
 
@@ -239,4 +241,5 @@ De la v2.0, para revisar:
 - **v0.1 a v0.5** (29/12/2026): prototipo de la 60, horario y SUBE, volante táctil, guía de frenado, paradas perfectas.
 - **v0.6 a v0.9** (30/12/2026): menú, radio y música, armador de pasajeros, cinco líneas, escenario por zona.
 - **v1.0 a v1.2** (30/12/2026): arte flat, clima, nueve líneas, peatones y semáforos, misiones y cierre de la alpha.
+- **v2.1** (31/12/2026, consultas de Hector después de probarla): los pedales cortan el automático, ACELERAR rinde de verdad, el automático siempre para arrimado al cordón, choques ajenos que no cuentan y gente solo donde hay vereda.
 - **v2.0** (31/12/2026): mapa real, manejo por carriles, tablero nuevo para celular, diálogos con respuesta, favores y habitués, estrellas por tramo, taller, álbum, servicio del día, luces y eventos.

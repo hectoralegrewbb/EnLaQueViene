@@ -4,12 +4,13 @@ import { settingsPanel } from '../settingsPanel.js';
 const faq = [
   ['¿El mapa es el de verdad?', 'Sí. Calles, casas, locales, plazas, semáforos y paradas salen de mapas abiertos hechos con imágenes aéreas y con lo que carga la gente. Una cuadra del juego mide lo mismo que en la calle. La altura de los edificios es una estimación satelital, y donde el mapa no tiene cargada una parada, la puse en la esquina que le toca.'],
   ['¿Por qué dobla solo?', 'Las esquinas son las reales y el colectivo levanta el pie y dobla solo. Vos elegís carril, frenás, parás y atendés a la gente.'],
+  ['¿Para qué acelero si anda solo?', 'Va solo a unos 44 por hora. Con el botón verde apretado va más rápido y recuperás tiempo. Atrás de un auto no alcanza con acelerar: la flecha que titila te dice por dónde pasarlo.'],
   ['¿Cómo consigo las tres estrellas?', 'Una por no dejar gente tirada, otra por llegar en horario y otra por manejar limpio: sin choques, rojos, sustos ni peleas.'],
   ['¿Tengo que parar en todas?', 'No. Arriba se ve cuántos esperan y cuántos bajan en la próxima. Si no hay nadie, seguí de largo sin culpa.'],
   ['¿Cómo cobro?', 'El pasajero dice adónde va y se ven los kilómetros. Marcá la sección donde entran. Si cobrás de menos y sube el inspector, hay multa.'],
   ['¿Y si me quedo sin paciencia?', 'No perdés, pero te peleás con cualquiera. Un mate con el colectivo parado, una buena charla o un cumplido ayudan.'],
   ['¿Me pasé de la parada?', 'Con el colectivo parado, dejá apretado el freno: pone marcha atrás.'],
-  ['¿Qué hace el volante chico del costado?', 'Es el manejo automático: él maneja y vos atendés. La experiencia y el puntaje rinden menos.'],
+  ['¿Qué hace el volante chico del costado?', 'Es el manejo automático: él maneja y vos atendés. La experiencia y el puntaje rinden menos. Tocá un pedal o una flecha y volvés a manejar vos.'],
   ['¿Para qué sirve la plata?', 'Es tu sueldo más las propinas. En el taller mejorás motor, frenos, suspensión, termo y tapizado, o le ponés adornos.'],
   ['¿Quiénes son los habitués?', 'Gente que vuelve a subir y sigue contando su historia. Contestales y vas a ver cómo termina.']
 ];

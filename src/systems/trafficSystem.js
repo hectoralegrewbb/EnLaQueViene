@@ -48,9 +48,9 @@ export class TrafficSystem {
     const events = { crash: null, strength: 0 };
     for (const car of this.cars) this.drive(car, dt, bus);
     // choques con cuerpo: el colectivo y los autos nunca quedan encimados
-    resolveBus(bus, this.cars.concat(this.parked), (car, hit, side) => {
-      // si te chocan de atrás no es culpa tuya: se ve y se siente, pero casi no suma
-      const strength = side === 'rear' ? hit * 0.3 : hit;
+    resolveBus(bus, this.cars.concat(this.parked), (car, hit, theirs) => {
+      // si te chocan de atrás o se te tiran encima no es culpa tuya: se ve y se siente, pero casi no suma
+      const strength = theirs ? hit * 0.3 : hit;
       if ((car.hitCd || 0) > 0) return;
       if (strength < 12) return;
       car.hitCd = 1.2;
