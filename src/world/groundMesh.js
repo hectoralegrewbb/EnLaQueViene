@@ -1,12 +1,13 @@
 import { tuning } from '../data/tuning.js';
 import { MeshBuilder, kinds, decodePoints } from './meshBuilder.js';
 import { ground, landColors, zoneIds, shadeRgb } from './cityPalette.js';
+import { streetEnds } from './streetEnds.js';
 
 // Suelo del tramo: verde, agua, veredas, calles reales, vías, carriles, sendas y dársenas.
 // Devuelve capas en orden de dibujo.
 export function buildGround(data, track, stopS) {
   const w = tuning.world;
-  const names = ['land', 'water', 'walk', 'paths', 'ballast', 'curb', 'road', 'roadMarks', 'main', 'rails', 'marks'];
+  const names = ['land', 'water', 'walk', 'paths', 'ballast', 'curb', 'road', 'roadMarks', 'ends', 'main', 'rails', 'marks'];
   const L = Object.fromEntries(names.map((n) => [n, new MeshBuilder(8192)]));
   const place = (s, x) => {
     const p = track.pointAt(s);
@@ -16,6 +17,7 @@ export function buildGround(data, track, stopS) {
 
   drawLand(data, track, L);
   drawStreets(data, track, L);
+  streetEnds(data, track).forEach((end) => drawStreetEnd(end, L.ends));
   drawOwnStreet(track, L, place);
   drawRails(data, track, L);
   const blocked = (s) => data.cr.some((c) => c[6] && s > c[0] - 6 && s < c[1] + 6);
@@ -101,6 +103,30 @@ function drawStreets(data, track, L) {
     const lanes = half > 40 ? [-half / 3, half / 3] : [0];
     dashes(pts, lanes, track, L.roadMarks, cls === 3 ? 0.75 : 0.5);
   });
+}
+
+// Punta de una calle que se corta: el asfalto se va volviendo pasto y termina redondeada.
+function drawStreetEnd(end, mesh) {
+  const { x, y, ux, uy } = end;
+  const w = end.half + 38;
+  const at = (t, o) => [x + ux * t - uy * o, y + uy * t + ux * o];
+  const vert = (p, alpha) => { mesh.paint(ground.verge, alpha, kinds.grass); mesh.vert(p[0], p[1]); };
+  const band = (t0, a0, t1, a1) => {
+    const [p, q, r, s] = [at(t0, -w), at(t1, -w), at(t1, w), at(t0, w)];
+    [[p, a0], [q, a1], [r, a1], [p, a0], [r, a1], [s, a0]].forEach(([pt, a]) => vert(pt, a));
+  };
+  mesh.at(end.s);
+  band(-90, 0, -50, 0.55);
+  band(-50, 0.55, -14, 1);
+  band(-14, 1, 30, 1);
+  mesh.paint(ground.verge, 1, kinds.grass);
+  const c = at(30, 0);
+  const turn = Math.atan2(uy, ux);
+  for (let i = 0; i < 10; i++) {
+    const a = turn - Math.PI / 2 + (i / 10) * Math.PI;
+    const b = turn - Math.PI / 2 + ((i + 1) / 10) * Math.PI;
+    mesh.tri(c[0], c[1], c[0] + Math.cos(a) * w, c[1] + Math.sin(a) * w, c[0] + Math.cos(b) * w, c[1] + Math.sin(b) * w);
+  }
 }
 
 function dashes(pts, offsets, track, mesh, alpha) {
