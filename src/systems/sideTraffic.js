@@ -70,6 +70,20 @@ export class SideTraffic {
     this.cars.push({ x, y, vx: 0, lane, kind: seg.kind, dir, cruise, speed: cruise, h: frame.realHeight, w: frame.realWidth, sprite, shadow, exiting: false, exitT: 0 });
   }
 
+  // Auto que dobló desde una calle transversal y se suma a estos carriles.
+  adopt({ y, lane, tex, speed, cruise }) {
+    const seg = this.world.segmentAt(y);
+    if (!seg.lanes || lane >= seg.lanes) return null;
+    const frame = this.scene.textures.getFrame(tex);
+    const x = this.laneX(lane);
+    const dir = seg.kind === 1 ? 1 : -1;
+    const shadow = this.scene.add.image(x + 2, y + 3, 'carShadow').setDepth(4).setAlpha(0.28).setDisplaySize(frame.realWidth, frame.realHeight);
+    const sprite = this.scene.add.image(x, y, tex).setDepth(4.6).setFlipY(dir > 0);
+    const car = { x, y, vx: 0, lane, kind: seg.kind, dir, cruise: cruise * this.world.zoneAt(y).speed, speed, h: frame.realHeight, w: frame.realWidth, sprite, shadow, exiting: false, exitT: 0 };
+    this.cars.push(car);
+    return car;
+  }
+
   // Mira la calle un poco más adelante: si pierde su carril se corre adentro, si se termina dobla.
   planAhead(c) {
     if (c.exiting) return;
