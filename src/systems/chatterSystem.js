@@ -22,7 +22,7 @@ export class ChatterSystem {
       perfectStop: ({ streak }) => this.topic(streak > 1 ? 'smooth' : 'perfect', 0.45),
       stopSkipped: ({ empty }) => { if (empty) this.topic('skip', 0.4); },
       mate: () => this.topic('mate', 0.7),
-      radio: ({ station }) => { if (station) this.topic({ cumbia: 'radioCumbia', cuarteto: 'radioCuarteto', rock: 'radioRock' }[station.id], 0.55); },
+      radio: ({ station }) => { if (station) this.topic(station.talk || { cumbia: 'radioCumbia', cuarteto: 'radioCuarteto', rock: 'radioRock' }[station.id], 0.55); },
       passengerSays: () => { this.quiet = Math.max(this.quiet, minGap); }
     };
     Object.entries(this.on).forEach(([e, fn]) => gameBus.on(e, fn));

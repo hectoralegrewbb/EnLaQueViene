@@ -13,6 +13,7 @@ uniform vec2 uSun;
 uniform float uMode;
 uniform float uTime;
 uniform float uZoom;
+uniform float uXray;
 varying vec4 vCol;
 varying vec3 vTex;
 varying vec2 vWorld;
@@ -24,6 +25,8 @@ void main() {
   if (aTex.z > 7.5 && aTex.z < 8.5) d += vec2(sin(uTime * 1.3 + aPos.x * 0.07), cos(uTime * 1.1 + aPos.y * 0.06)) * h * 0.016;
   float depth = 0.9 - h * 0.0016;
   float k = leanOf(h);
+  // puente con rayos X: casi no se inclina, así no tapa ni deforma lo que pasa por abajo
+  if (aTex.z > 9.5 && aTex.z < 10.5) k *= 1.0 - 0.8 * uXray;
   if (uMode > 0.5 && uMode < 1.5) { d += uSun * h; k = 0.0; depth = 0.0; }
   vFade = smoothstep(0.7, 2.2, length(d) * 0.0265 * uZoom);
   vec2 q = d * (1.0 + k);
@@ -48,6 +51,8 @@ uniform float uLit;
 uniform float uGlow;
 uniform vec4 uVeil;
 uniform vec4 uShadow;
+uniform float uXray;
+uniform vec3 uLens;
 float hash(vec2 p) {
   vec3 q = fract(vec3(p.xyx) * 0.1031);
   q += dot(q, q.yzx + 33.33);
@@ -100,8 +105,20 @@ void main() {
     c *= (1.0 - 0.055 * step(0.455, max(t.x, t.y))) * (0.985 + 0.03 * hash(floor(vTex.xy / 11.0)));
     c *= 1.0 - 0.10 * uWet;
   }
+  float a = vCol.a;
+  if (k == 10.0 && uXray > 0.01) {
+    // rayos X: el puente se vuelve vidrio celeste y alrededor del colectivo queda un círculo casi transparente
+    float d = length(vWorld - uLens.xy);
+    float inside = 1.0 - smoothstep(uLens.z - 5.0, uLens.z, d);
+    float rim = smoothstep(uLens.z - 6.0, uLens.z - 2.5, d) * (1.0 - smoothstep(uLens.z - 0.5, uLens.z + 2.5, d));
+    float scan = step(0.5, fract(gl_FragCoord.y * 0.25 + uTime * 0.6));
+    c = mix(c, vec3(0.52, 0.86, 1.0), uXray * (0.3 + 0.3 * inside * scan));
+    a *= 1.0 - uXray * (0.42 + 0.46 * inside);
+    c = mix(c, vec3(0.72, 0.96, 1.0), rim * uXray);
+    a = max(a, rim * uXray * 0.9);
+  }
   c = mix(c, uVeil.rgb, uVeil.a) + emit;
-  gl_FragColor = vec4(c * vCol.a, vCol.a);
+  gl_FragColor = vec4(c * a, a);
 }`;
 
 // La misma inclinación por altura del shader, para carteles y objetos sueltos.

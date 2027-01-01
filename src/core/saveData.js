@@ -5,7 +5,7 @@ const blank = () => ({
   xp: 0, best: {}, sound: true, haptics: true,
   money: 0, tramos: {}, stars: 0,
   career: { lines: [], missions: 0, perfect: 0, carried: 0, done: [] },
-  upgrades: {}, decoOwned: [], decoOn: [],
+  upgrades: {}, decoOwned: [], decoOn: [], neonOwned: [], neon: '',
   album: [], regulars: {}, seen: {},
   daily: { last: '', streak: 0, bestStreak: 0, results: {} },
   // drive: manual | semi | auto (conducción). controls: lanes | wheel (dirección)

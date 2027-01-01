@@ -2,7 +2,7 @@ import { audioOut } from './sfx.js';
 import { compileSong } from './chip/chipSong.js';
 import { ChipPlayer } from './chip/chipPlayer.js';
 import { makeChipEngine } from './chip/chipEngine.js';
-import { stations } from './radioSongs.js';
+import { stations as baseStations } from './radioSongs.js';
 
 // Radio del colectivo: apagada o una de las tres estaciones. Toca su tema chiptune en loop
 // con el reproductor de Iluminary (agenda las notas un poco antes de que suenen).
@@ -16,6 +16,8 @@ let player = null;
 let timer = 0;
 let index = -1;
 const compiled = new Map();
+// dial actual: las tres radios de siempre más los casetes ganados
+let stations = baseStations;
 
 function ensureOut() {
   const audio = audioOut();
@@ -53,7 +55,17 @@ function tuneNoise(ctx) {
 }
 
 export const radio = {
-  stations,
+  get stations() {
+    return stations;
+  },
+
+  // Arma el dial con los casetes que ya se ganaron. Si lo que sonaba ya no está, se apaga.
+  setStations(extra = []) {
+    const current = this.station;
+    stations = [...baseStations, ...extra];
+    index = current ? stations.findIndex((st) => st.id === current.id) : -1;
+    if (current && index < 0) stopPlayer();
+  },
 
   get index() {
     return index;
@@ -79,7 +91,7 @@ export const radio = {
     player.schedule(audio.ctx.currentTime + lookAhead);
   },
 
-  // Apagada > cumbia > cuarteto > rock > apagada.
+  // Apagada > cumbia > cuarteto > rock > casetes ganados > apagada.
   next() {
     const i = index + 1 >= stations.length ? -1 : index + 1;
     if (i < 0) this.off();

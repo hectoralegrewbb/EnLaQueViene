@@ -227,7 +227,7 @@ export class WeatherSystem {
         this.carBeams.set(car, lights);
       }
       const half = car.h / 2;
-      place(lights.beam, car.sprite, 0, -half + 1, flip).setVisible(on).setAlpha(k * 0.8);
+      place(lights.beam, car.sprite, 0, -half + 1, flip).setVisible(on).setAlpha(k * 0.8 * car.sprite.alpha);
       lights.tails.forEach((t) => tail(t.img, car.sprite, t.side * (car.w / 2 - 3), half - 1, braking, 0.7, flip));
     });
     this.carBeams.forEach((lights, car) => {

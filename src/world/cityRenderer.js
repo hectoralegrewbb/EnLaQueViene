@@ -4,7 +4,7 @@ import { buildGround } from './groundMesh.js';
 import { buildStructures } from './buildingMesh.js';
 import { buildGlow } from './glowMesh.js';
 
-const uniforms = ['uEye', 'uRot', 'uShift', 'uRes', 'uSun', 'uMode', 'uTime', 'uZoom', 'uNight', 'uWet', 'uLit', 'uGlow', 'uVeil', 'uShadow'];
+const uniforms = ['uEye', 'uRot', 'uShift', 'uRes', 'uSun', 'uMode', 'uTime', 'uZoom', 'uNight', 'uWet', 'uLit', 'uGlow', 'uVeil', 'uShadow', 'uXray', 'uLens'];
 
 // Dibuja la ciudad con WebGL propio en dos pasadas: el suelo debajo de los autos y la gente,
 // y lo que tiene altura por encima. Solo manda a la placa lo que está cerca del colectivo.
@@ -13,9 +13,13 @@ export class CityRenderer {
     this.scene = scene;
     this.renderer = scene.sys.game.renderer;
     this.gl = this.renderer.gl;
+    this.maxAttribs = this.gl.getParameter(this.gl.MAX_VERTEX_ATTRIBS);
     this.time = 0;
     this.center = { x: 0, y: 0 };
     this.range = { from: 0, to: 1000 };
+    // rayos X al pasar por abajo de un puente: cuánto (0 a 1) y dónde está el colectivo
+    this.xray = 0;
+    this.lens = { x: 0, y: 0, r: 58 };
     // aspecto del momento: lo ajusta el clima
     this.look = { night: 0, wet: 0, lit: 0.55, glow: 0, veil: [0.04, 0.06, 0.19, 0], sun: [0.2, 0.36], shadow: 0.24 };
     this.groundLayers = buildGround(data, track, stopS);
@@ -78,9 +82,15 @@ export class CityRenderer {
     gl.uniform1f(u.uWet, k.wet);
     gl.uniform1f(u.uLit, k.lit);
     gl.uniform1f(u.uGlow, k.glow);
+    gl.uniform1f(u.uXray, this.xray);
+    gl.uniform3f(u.uLens, this.lens.x, this.lens.y, this.lens.r);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     for (let i = 0; i < 3; i++) gl.enableVertexAttribArray(i);
+    // Phaser deja prendidos otros atributos apuntando a su buffer chico (24576 vértices).
+    // En placas sin "robust access" (muchos celulares) eso anula el dibujo entero lejos del
+    // comienzo del recorrido: se veían solo los autos y la gente. Phaser los vuelve a prender al terminar.
+    for (let i = 3; i < this.maxAttribs; i++) gl.disableVertexAttribArray(i);
   }
 
   bind(mesh) {
@@ -155,12 +165,23 @@ export class CityRenderer {
   }
 
   // center: punto del mapa en el medio de la pantalla. s: por dónde va el colectivo.
-  update(dt, center, s, behind = 620, ahead = 1000) {
+  update(dt, center, s, bus = null, behind = 620, ahead = 1000) {
     this.time = (this.time + dt) % 1000;
+    this.updateXray(dt, s, bus);
     this.center.x = center.x;
     this.center.y = center.y;
     this.range.from = s - behind;
     this.range.to = s + ahead;
+  }
+
+  // Se prende al acercarse a un puente y se apaga al salir de abajo.
+  updateXray(dt, s, bus) {
+    const decks = this.structures.decks || [];
+    const i = lowerBound(decks, s - 70);
+    const under = !!bus && i < decks.length && decks[i] < s + 110;
+    this.xray += ((under ? 1 : 0) - this.xray) * Math.min(1, dt * 5);
+    if (this.xray < 0.005) this.xray = 0;
+    if (bus) { this.lens.x = bus.x; this.lens.y = bus.y; }
   }
 
   destroy() {

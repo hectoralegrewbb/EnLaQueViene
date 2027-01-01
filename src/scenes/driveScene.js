@@ -22,6 +22,8 @@ import { DriveInput, frozenInput } from '../systems/driveInput.js';
 import { TripClock } from '../systems/tripClock.js';
 import { TrafficSystem } from '../systems/trafficSystem.js';
 import { SideTraffic } from '../systems/sideTraffic.js';
+import { BusNeon } from '../systems/busNeon.js';
+import { unlockedSongs } from '../core/progress.js';
 import { CrossTraffic } from '../systems/crossTraffic.js';
 import { RailwaySystem } from '../systems/railwaySystem.js';
 import { StreetLife } from '../systems/streetLife.js';
@@ -71,7 +73,9 @@ export class DriveScene extends Phaser.Scene {
     this.registry.set('run', this.state);
     this.makeVehicles(route);
     this.world = new CityWorld(this, route, data);
-    this.bus = new BusController(this, tuning.world.laneCenters[2] + 1.5, -Math.max(80, this.world.stopS[0] - approachUnits), upgradeMods(this.save));
+    // ?desde=1200 arranca el colectivo en ese punto del tramo (solo para pruebas)
+    const from = Number(params.get('desde')) || Math.max(80, this.world.stopS[0] - approachUnits);
+    this.bus = new BusController(this, tuning.world.laneCenters[2] + 1.5, -from, upgradeMods(this.save));
     this.bus.speed = 90;
     this.state.busY = this.bus.y;
     this.view = new WorldView(this, this.world, this.bus);
@@ -88,6 +92,7 @@ export class DriveScene extends Phaser.Scene {
     sfx.engineStart();
     this.cameras.main.fadeIn(420, 29, 32, 48);
     this.events.once('shutdown', () => this.cleanup());
+    radio.setStations(unlockedSongs(this.save));
     this.startRadio();
   }
 
@@ -136,6 +141,7 @@ export class DriveScene extends Phaser.Scene {
     this.wallet = new TripWallet(state);
     this.brakeGuide = new BrakeGuide(this);
     this.emotes = new BusEmotes(this, state, bus);
+    this.neon = new BusNeon(this, state, bus, this.save.neon);
   }
 
   setupControls(params) {
@@ -394,6 +400,7 @@ export class DriveScene extends Phaser.Scene {
     if (this.crossTraffic.update(dt, bus)) this.incidents.crossHit();
     this.surprises.update(dt, bus);
     this.emotes.update(dt);
+    this.neon.update(dt);
     if (hit.crash) this.incidents.crash(hit.strength);
   }
 
@@ -507,7 +514,7 @@ export class DriveScene extends Phaser.Scene {
     Object.entries(this.busHandlers).forEach(([event, fn]) => gameBus.off(event, fn));
     document.removeEventListener('visibilitychange', this.onHidden);
     this.scale.off('resize', this.applyLayout, this);
-    [this.hud, this.view, this.world, this.weather, this.peds, this.temper, this.favors, this.talk, this.chatter, this.album, this.stops, this.wallet, this.emotes]
+    [this.hud, this.view, this.world, this.weather, this.peds, this.temper, this.favors, this.talk, this.chatter, this.album, this.stops, this.wallet, this.emotes, this.neon]
       .forEach((x) => x && x.destroy && x.destroy());
     this.scene.stop('fx');
     this.time.paused = false;

@@ -2,6 +2,7 @@ import { lineCatalog } from '../data/lines.js';
 import { careerGoals } from '../data/missions.js';
 import { regulars } from '../data/dialogues/regulars.js';
 import { tramoKey } from './saveData.js';
+import { bonusStations } from '../audio/bonusSongs.js';
 
 const forceOpen = new URLSearchParams(window.location.search).has('todo');
 
@@ -40,10 +41,23 @@ export function goalValues(save) {
   };
 }
 
+// Números que miran los casetes para desbloquearse.
+export function unlockValues(save) {
+  const c = save.career;
+  return { perfect: c.perfect, missions: c.missions, carried: c.carried, lines: c.lines.length, routes: (c.routes || []).length, stars: totalStars(save) };
+}
+
+// Casetes ganados: suenan en la radio del colectivo junto a las tres radios de siempre.
+export function unlockedSongs(save) {
+  const v = unlockValues(save);
+  return bonusStations.filter((st) => allOpen(save) || v[st.need.key] >= st.need.n);
+}
+
 // Anota el tramo terminado: estrellas, experiencia, plata y metas de carrera. Devuelve lo nuevo para mostrarlo.
 export function recordTrip(save, { route, stats, stars, score, pay, xp, missionsDone, service }) {
   const key = tramoKey(route.lineId, route.leg, route.tramo);
   const starsBefore = totalStars(save);
+  const songsBefore = unlockedSongs(save).map((st) => st.id);
   const closed = lineCatalog.filter((l) => !lineOpen(save, l));
   if (!service) {
     const old = save.tramos[key] || { stars: 0, score: 0, runs: 0 };
@@ -63,5 +77,6 @@ export function recordTrip(save, { route, stats, stars, score, pay, xp, missions
   const values = goalValues(save);
   const goals = careerGoals.filter((g) => !c.done.includes(g.id) && values[g.id] >= g.target);
   goals.forEach((g) => { c.done.push(g.id); save.xp += g.xp; save.money += g.money; });
-  return { newStars: totalStars(save) - starsBefore, lines: closed.filter((l) => lineOpen(save, l)), goals, whole: whole ? legKey : null };
+  const songs = unlockedSongs(save).filter((st) => !songsBefore.includes(st.id));
+  return { newStars: totalStars(save) - starsBefore, lines: closed.filter((l) => lineOpen(save, l)), goals, songs, whole: whole ? legKey : null };
 }

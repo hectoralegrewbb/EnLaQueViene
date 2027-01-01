@@ -1,8 +1,8 @@
-# En La Que Viene · Documento de diseño (v2.2)
+# En La Que Viene · Documento de diseño (v2.3)
 
 Juego de manejo, gestión y algo de RPG. Sos chofer de colectivo en Buenos Aires: manejás por el mapa real de cada línea, frenás en sus paradas, cobrás el boleto justo, charlás con la gente y tratás de llegar en horario sin perder la paciencia.
 
-Estado: v2.2 (31/12/2026), lista para una prueba con un grupo chico de jugadores. Lo marcado con **[validar]** sigue abierto.
+Estado: v2.3 (01/01/2027), lista para una prueba con un grupo chico de jugadores. Lo marcado con **[validar]** sigue abierto.
 
 ---
 
@@ -252,5 +252,6 @@ De la v2.0, para revisar:
 - **v0.6 a v0.9** (30/12/2026): menú, radio y música, armador de pasajeros, cinco líneas, escenario por zona.
 - **v1.0 a v1.2** (30/12/2026): arte flat, clima, nueve líneas, peatones y semáforos, misiones y cierre de la alpha.
 - **v2.2** (31/12/2026, pedido de Hector): conducción manual, semi y auto, botón de nueva partida y gestos que no se pierden en celulares lentos.
+- **v2.3** (01/01/2027, pedido de Hector): el mapa ya no se pierde lejos del comienzo del recorrido en celulares (la ciudad desactiva atributos de Phaser antes de dibujar); los autos de la mano contraria doblan o se acomodan de carril cuando la calle cambia, en vez de desaparecer; rayos X al pasar debajo de un puente (el puente se vuelve vidrio celeste, casi no se inclina y deja ver el colectivo); 6 luces de neón en el Taller (se ven de noche, al atardecer, nublado y con lluvia); 6 casetes chiptune originales (2 de cumbia, 2 de reggaetón, 2 de rock) que se ganan con metas y suman estaciones a la radio.
 - **v2.1** (31/12/2026, consultas de Hector después de probarla): los pedales cortan el automático, ACELERAR rinde de verdad, el automático siempre para arrimado al cordón, choques ajenos que no cuentan y gente solo donde hay vereda.
 - **v2.0** (31/12/2026): mapa real, manejo por carriles, tablero nuevo para celular, diálogos con respuesta, favores y habitués, estrellas por tramo, taller, álbum, servicio del día, luces y eventos.

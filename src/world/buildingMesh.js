@@ -16,10 +16,13 @@ export function buildStructures(data, track) {
   };
   data.bd.forEach((b) => addBuilding(mesh, b, track));
   for (let i = 0; i < data.tr.length; i += 4) addTree(mesh, data.tr[i], data.tr[i + 1], data.tr[i + 2], data.tr[i + 3], track);
-  data.dk.forEach((d) => addDeck(mesh, d, track));
+  const decks = [];
+  data.dk.forEach((d) => addDeck(mesh, d, track, decks));
   data.sh.forEach((sh) => addAwning(mesh, sh, place));
   lampSpots(data, track).forEach((l) => addLamp(mesh, l, place));
-  return mesh.finish();
+  const out = mesh.finish();
+  out.decks = decks.sort((a, b) => a - b);
+  return out;
 }
 
 // ---------- edificios ----------
@@ -250,7 +253,7 @@ function blob(mesh, x, y, rad, h, rgb, seed, sides) {
 
 export const deckHeight = { low: 38, top: 47 };
 
-function addDeck(mesh, d, track) {
+function addDeck(mesh, d, track, decks) {
   const half = d[0];
   const rail = d[1] === 1;
   const pts = decodePoints(d, 2);
@@ -266,14 +269,20 @@ function addDeck(mesh, d, track) {
       const near = track.nearestS(mid[0], mid[1]);
       if (near.dist > 520) continue;
       mesh.at(near.s);
+      // ¿Este pedazo pasa por arriba del recorrido? Se mira en varios puntos del pedazo.
+      for (let t = t0; t <= t1; t += Math.max(8, (t1 - t0) / 12)) {
+        const q = at(t, 0);
+        const hit = track.nearestS(q[0], q[1], near.s);
+        if (hit.dist < 30) decks.push(hit.s);
+      }
       const [a, b, c, e] = [at(t0, -half), at(t1, -half), at(t1, half), at(t0, half)];
-      addWalls(mesh, [...a, ...b, ...c, ...e], deckHeight.low, deckHeight.top + 4, 0xaeb3c0, 0, 0, kinds.plain);
-      mesh.paint(rail ? ground.ballast : 0x5b6070).quad(...a, ...b, ...c, ...e, deckHeight.top);
-      const strip = (o, hw, rgb, h) => { const [p, q, r2, s2] = [at(t0, o - hw), at(t1, o - hw), at(t1, o + hw), at(t0, o + hw)]; mesh.paint(rgb).quad(...p, ...q, ...r2, ...s2, h); };
+      addWalls(mesh, [...a, ...b, ...c, ...e], deckHeight.low, deckHeight.top + 4, 0xaeb3c0, 0, 0, kinds.deck);
+      mesh.paint(rail ? ground.ballast : 0x5b6070, 1, kinds.deck).quad(...a, ...b, ...c, ...e, deckHeight.top);
+      const strip = (o, hw, rgb, h) => { const [p, q, r2, s2] = [at(t0, o - hw), at(t1, o - hw), at(t1, o + hw), at(t0, o + hw)]; mesh.paint(rgb, 1, kinds.deck).quad(...p, ...q, ...r2, ...s2, h); };
       strip(-half + 1.4, 1.4, 0xd5d9e2, deckHeight.top + 4);
       strip(half - 1.4, 1.4, 0xd5d9e2, deckHeight.top + 4);
       if (rail) [-5.8, 5.8].forEach((o) => strip(o, 0.9, 0xd2d6de, deckHeight.top + 1));
-      else for (let t = t0 + 6; t + 14 < t1; t += 40) { const [p, q, r2, s2] = [at(t, -1), at(t + 16, -1), at(t + 16, 1), at(t, 1)]; mesh.paint(ground.white).quad(...p, ...q, ...r2, ...s2, deckHeight.top + 0.6); }
+      else for (let t = t0 + 6; t + 14 < t1; t += 40) { const [p, q, r2, s2] = [at(t, -1), at(t + 16, -1), at(t + 16, 1), at(t, 1)]; mesh.paint(ground.white, 1, kinds.deck).quad(...p, ...q, ...r2, ...s2, deckHeight.top + 0.6); }
       if (near.dist > 78 + half * 0.4 && k % 2 === 0) box(mesh, mid[0], mid[1], 6, 6, Math.atan2(uy, ux), 0, deckHeight.low, 0x9aa0b0);
     }
   }

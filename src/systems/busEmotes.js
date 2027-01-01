@@ -67,7 +67,9 @@ export class BusEmotes {
   }
 
   updateLights(bus) {
-    const dark = this.state.weather ? Math.max(this.state.weather.dark, this.state.weather.rain * 0.4) : 0;
+    const w = this.state.weather;
+    // de noche, con lluvia o nublado las luces de colores se ven desde afuera
+    const dark = w ? Math.max(w.dark, w.rain * 0.4, w.sky === 'cloud' ? 0.45 : 0) : 0;
     const lit = this.state.doorsOpen && dark > 0.25;
     this.door.setVisible(lit);
     if (lit) this.door.setPosition(bus.x + 21, bus.y - 20).setAlpha(dark * 0.8);
