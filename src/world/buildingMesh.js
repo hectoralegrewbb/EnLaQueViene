@@ -1,5 +1,6 @@
 import { tuning } from '../data/tuning.js';
 import { MeshBuilder, kinds, decodePoints } from './meshBuilder.js';
+import { streetEnds } from './streetEnds.js';
 import { zoneIds, wallColors, glassWalls, roofColors, tileRoofs, sheetRoofs, shopColors, treeTones, bloomTones, ground, shadeRgb, mixRgb, hash } from './cityPalette.js';
 
 const light = { x: -0.55, y: -0.83 };
@@ -16,6 +17,7 @@ export function buildStructures(data, track) {
   };
   data.bd.forEach((b) => addBuilding(mesh, b, track));
   for (let i = 0; i < data.tr.length; i += 4) addTree(mesh, data.tr[i], data.tr[i + 1], data.tr[i + 2], data.tr[i + 3], track);
+  streetEnds(data, track).forEach((end) => plantEnd(mesh, end, track));
   const decks = [];
   data.dk.forEach((d) => addDeck(mesh, d, track, decks));
   data.sh.forEach((sh) => addAwning(mesh, sh, place));
@@ -235,6 +237,19 @@ function addTree(mesh, x, y, rad, tall, track) {
   blob(mesh, x, y, rad, top * 0.55, tone[0], k, 10);
   blob(mesh, x - rad * 0.12, y - rad * 0.14, rad * 0.8, top * 0.8, tone[1], k + 0.3, 9);
   blob(mesh, x - rad * 0.22, y - rad * 0.26, rad * 0.46, top, tone[2], k + 0.6, 7);
+}
+
+// Arboleda que tapa la punta de una calle cortada: la calle parece perderse entre los árboles.
+function plantEnd(mesh, end, track) {
+  const count = 5 + Math.floor(hash(end.x, end.y, 3) * 3);
+  for (let i = 0; i < count; i++) {
+    const r = (k) => hash(end.x * 7 + i, end.y * 13 - i, k);
+    const t = -26 + r(1) * 70;
+    const o = (r(2) * 2 - 1) * (end.half + 24);
+    const x = end.x + end.ux * t - end.uy * o;
+    const y = end.y + end.uy * t + end.ux * o;
+    addTree(mesh, x, y, 17 + r(3) * 13, 8 + r(4) * 8, track);
+  }
 }
 
 function blob(mesh, x, y, rad, h, rgb, seed, sides) {
