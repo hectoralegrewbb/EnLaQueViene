@@ -44,6 +44,8 @@ export class TitleScene extends Phaser.Scene {
   }
 
   open(page) {
+    // el casete que se estaba escuchando en el taller se corta al cambiar de pantalla
+    if (this.page && this.page !== page && radio.station) radio.off();
     const keep = this.node && this.page === page ? this.node.scrollTop : 0;
     if (this.node) this.node.remove();
     this.page = page;
@@ -113,6 +115,7 @@ export class TitleScene extends Phaser.Scene {
   drive(plan) {
     if (this.leaving) return;
     this.leaving = true;
+    radio.off();
     if (loadSave().full) goFull(true);
     sfx.unlock();
     sfx.door();

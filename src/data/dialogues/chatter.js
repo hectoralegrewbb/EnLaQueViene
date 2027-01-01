@@ -35,7 +35,8 @@ export const chatter = {
   winter: ['Subí por el calorcito, le soy sincero.', 'Tengo tres pulóveres y sigo teniendo frío.'],
   radioCumbia: ['¡Subile! Esa la bailamos en el casamiento de mi prima.', 'Se me mueve el pie solo.', 'Con cumbia hasta el bache es fiesta.'],
   radioCuarteto: ['Cuarteto a la mañana, fernet a la noche.', '¡Eeeso! Me falta la pista nomás.'],
-  radioRock: ['Rock del bueno. Yo tenía el pelo hasta acá.', 'Me acuerdo de un recital... bueno, no me acuerdo.']
+  radioRock: ['Rock del bueno. Yo tenía el pelo hasta acá.', 'Me acuerdo de un recital... bueno, no me acuerdo.'],
+  radioReggaeton: ['¿Reggaetón a esta hora? Bueno, dale, subile.', 'Mi nieta baila esto todo el día.', 'Con este ritmo el bondi parece boliche.']
 };
 
 // Al pasar por un lugar verdadero (ids de data/places.js).

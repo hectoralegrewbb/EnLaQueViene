@@ -27,3 +27,16 @@ export function upgradeMods(save) {
 }
 
 export const upgradePrice = (u, save) => u.prices[save.upgrades[u.id] || 0] ?? null;
+
+// Luces de neón debajo del colectivo: una puesta a la vez. Se ven de noche, al atardecer,
+// con el cielo nublado y con lluvia (de día con sol apenas se notan).
+export const neonColors = [
+  { id: 'celeste', name: 'Neón celeste', text: 'Frío como la mañana de invierno', rgb: 0x4fd4ff, price: 6000 },
+  { id: 'rosa', name: 'Neón rosa', text: 'Para el bondi más fachero', rgb: 0xff5fc8, price: 6000 },
+  { id: 'verde', name: 'Neón verde', text: 'Verde de semáforo que te deja pasar', rgb: 0x5dff8a, price: 6000 },
+  { id: 'violeta', name: 'Neón violeta', text: 'Boliche sobre ruedas', rgb: 0xa46bff, price: 8000 },
+  { id: 'naranja', name: 'Neón naranja', text: 'Como los faroles de la avenida', rgb: 0xff9a3c, price: 8000 },
+  { id: 'arcoiris', name: 'Neón arcoíris', text: 'Va cambiando de color solo', rgb: null, price: 15000 }
+];
+
+export const neonById = (id) => neonColors.find((n) => n.id === id) || null;

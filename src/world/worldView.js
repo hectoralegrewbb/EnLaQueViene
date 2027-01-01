@@ -46,7 +46,7 @@ export class WorldView {
       obj.rotation += p.h;
     }
     this.updateCamera();
-    this.world.update(this.dt, this.center, -this.bus.y);
+    this.world.update(this.dt, this.center, -this.bus.y, this.path.toWorld(this.bus.x, this.bus.y));
   }
 
   restore() {

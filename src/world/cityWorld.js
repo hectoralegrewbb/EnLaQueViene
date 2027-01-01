@@ -86,8 +86,9 @@ export class CityWorld {
     r.arms.forEach((arm) => { arm.baseRotation = arm.rotation; });
   }
 
-  update(dt, center, sBus) {
-    this.city.update(dt, center, sBus);
+  // bus: punto del mapa donde está el colectivo (para los rayos X debajo de los puentes)
+  update(dt, center, sBus, bus = null) {
+    this.city.update(dt, center, sBus, bus);
     this.labels.update(center, sBus);
     const from = sBus - 560;
     const to = sBus + 940;

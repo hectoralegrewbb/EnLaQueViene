@@ -2,7 +2,7 @@
 // Cada pieza guarda a qué distancia del recorrido está, así después se dibuja solo lo que está cerca.
 export const vertexFloats = 7;
 
-export const kinds = { plain: 0, wall: 1, tile: 2, sheet: 3, asphalt: 4, water: 5, grass: 6, paving: 7, leaf: 8, shopWall: 9 };
+export const kinds = { plain: 0, wall: 1, tile: 2, sheet: 3, asphalt: 4, water: 5, grass: 6, paving: 7, leaf: 8, shopWall: 9, deck: 10 };
 
 export class MeshBuilder {
   constructor(initial = 4096) {

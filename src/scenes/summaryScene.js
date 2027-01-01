@@ -74,6 +74,7 @@ export class SummaryScene extends Phaser.Scene {
     const promoted = rankName(level.level) !== rankName(level.level - 1);
     if (levelUp) items.push(`<div class="gold">${icon('flame')}<span><b>¡Subiste a nivel ${level.level}!</b>${promoted ? ` Ahora sos ${esc(rankName(level.level))}` : ''}</span></div>`);
     news.lines.forEach((l) => items.push(`<div class="green">${icon('bus')}<span><b>¡Te dieron la línea ${l.id}!</b> ${esc(l.terminals.join(' ↔ '))}</span></div>`));
+    news.songs.forEach((st) => items.push(`<div class="violet">${icon('note')}<span><b>¡Casete nuevo: ${esc(st.name)}!</b> Ya suena en la radio del colectivo.</span></div>`));
     news.goals.forEach((g) => items.push(`<div class="gold">${icon('star')}<span><b>Meta de carrera:</b> ${esc(g.text)}. ${money(g.money)}</span></div>`));
     const figs = s.stickers.map((id) => places.find((p) => p.id === id).title);
     if (figs.length) items.push(`<div>${icon('album')}<span><b>${figs.length > 1 ? `${figs.length} figuritas nuevas` : 'Figurita nueva'}:</b> ${esc(figs.join(', '))}</span></div>`);
