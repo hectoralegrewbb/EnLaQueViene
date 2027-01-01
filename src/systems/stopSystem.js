@@ -75,7 +75,7 @@ export class StopSystem {
   mayOpen(dy, atCurb, bus) {
     const inPlace = atCurb && Math.abs(dy) < tuning.bus.dockRange;
     if (inPlace) return true;
-    if (this.state.autoDrive || this.scene.autoPilot) return this.stillTime > 12;
+    if (this.state.autoDrive || this.scene.autoPilot) return atCurb && this.stillTime > 12;
     return bus.footBrake && (atCurb || (this.stillTime > 1.6 && !this.state.redAhead));
   }
 
