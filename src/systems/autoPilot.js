@@ -8,10 +8,11 @@ const mergeRoom = 120;
 // Manejo automático: elige carril, frena en paradas, rojos y peatones. Con handlePeople también cobra
 // y contesta (piloto de pruebas, ?auto); sin eso, los pasajeros los atiende el jugador.
 export class AutoPilot {
-  constructor(scene, { handlePeople = true, hurry = false } = {}) {
+  // hurry: va con ACELERAR apretado siempre que puede. pedals: maneja en manual, sin crucero (?auto=apurado y ?auto=manual, para medir)
+  constructor(scene, { handlePeople = true, hurry = false, pedals = false } = {}) {
     this.scene = scene;
-    // hurry: va con ACELERAR apretado siempre que puede (?auto=apurado, para medir cuánto rinde)
-    this.hurry = hurry;
+    this.hurry = hurry || pedals;
+    this.pedals = pedals;
     this.people = handlePeople;
     this.think = 0;
     this.laneWait = 0;
@@ -23,7 +24,7 @@ export class AutoPilot {
     const sc = this.scene;
     const s = sc.state;
     const bus = sc.bus;
-    const out = { lanes: true, gas: false, brake: false, shift: 0, steer: 0, left: false, right: false };
+    const out = { lanes: true, cruise: !this.pedals, gas: false, brake: false, shift: 0, steer: 0, left: false, right: false };
     if (this.people) this.handlePeople(dt);
     if (sc.stops.visit) {
       this.leaveWait += dt;

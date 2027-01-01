@@ -20,6 +20,8 @@ Juego de manejo, gestión y algo de RPG para el celular: sos chofer de colectivo
 | Bocina, mate, radio, automático | Botones redondos | Espacio, M, R, T |
 | Pausa | Botón | Esc o P |
 
+Hay tres formas de conducir, en Ajustes o en la pausa: **manual** (acelerás y frenás vos), **semi** (anda solo; viene así) y **auto** (maneja él y vos atendés a la gente).
+
 ## Para los que prueban
 
 En **Ajustes**: "Modo tester" abre todas las líneas y "Copiar informe de prueba" arma un texto con el equipo, la fluidez y el último viaje para pegar en un chat.

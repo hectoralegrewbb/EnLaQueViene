@@ -32,7 +32,7 @@ export class GameHud {
     this.fare = new FareSheet(this.node, scene);
     this.seats = new SeatsSheet(this.node, scene);
     this.pause = new PauseSheet(this.node);
-    this.coach = new Coach(this.node, touch);
+    this.coach = new Coach(this.node, touch, () => !this.state.cruise && !this.state.autoDrive);
     this.tick = 0;
     this.beat = 0;
     this.handlers = this.makeHandlers();
@@ -122,9 +122,11 @@ export class GameHud {
   }
 
   guide(s) {
-    if (s.elapsed > 1.5 && s.speedKmh > 15) this.coach.tell('lane');
+    const manual = !s.cruise && !s.autoDrive;
+    if (manual && s.elapsed > 0.4 && !s.doorsOpen) this.coach.tell('pedals');
+    if (s.elapsed > 1.5 && s.speedKmh > 15 && this.controls.mode !== 'wheel') this.coach.tell('lane');
     if (s.nearStop && s.nextStopNeeded) this.coach.tell('stop');
-    if (s.scheduleDelay > 4 && s.speedKmh > 30) this.coach.tell('gas');
+    if (!manual && s.scheduleDelay > 4 && s.speedKmh > 30) this.coach.tell('gas');
     if (this.alerts.chips.size) this.coach.tell('alert');
   }
 

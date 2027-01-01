@@ -22,6 +22,8 @@ export function press(node, down, up = null) {
     e.preventDefault();
     e.stopPropagation();
     if (node.disabled) return;
+    // primer dedo en la pantalla: lo que haya quedado anotado de antes es un dedo que se levantó sin avisar
+    if (e.isPrimary) fingers.clear();
     fingers.add(e.pointerId);
     try { node.setPointerCapture(e.pointerId); } catch (err) { /* algunos navegadores no lo dejan */ }
     node.classList.add('on');

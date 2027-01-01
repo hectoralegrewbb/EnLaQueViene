@@ -2,7 +2,7 @@ import { viewport } from './viewport.js';
 import { loadSave } from './saveData.js';
 import { totalStars } from './progress.js';
 
-export const version = '2.1';
+export const version = '2.2';
 
 let lastTrip = null;
 
@@ -19,7 +19,7 @@ export function testReport() {
     `Pantalla ${viewport.width}x${viewport.height} a ${viewport.dpr}x (equipo ${window.devicePixelRatio || 1}x)`,
     `Fluidez: ${viewport.frameMs ? `${Math.round(1000 / viewport.frameMs)} cuadros por segundo` : 'sin medir'}`,
     `Navegador: ${navigator.userAgent}`,
-    `Manejo: ${save.controls === 'wheel' ? 'volante' : 'carriles'} · Estrellas: ${totalStars(save)} · Viajes: ${Object.values(save.tramos).reduce((a, t) => a + t.runs, 0)}`
+    `Conducción: ${save.drive}, con ${save.controls === 'wheel' ? 'volante' : 'flechas'} · Estrellas: ${totalStars(save)} · Viajes: ${Object.values(save.tramos).reduce((a, t) => a + t.runs, 0)}`
   ];
   if (lastTrip) lines.push(`Último viaje: ${lastTrip}`);
   lines.push('Lo que más me gustó: ', 'Lo que me trabó o me confundió: ');

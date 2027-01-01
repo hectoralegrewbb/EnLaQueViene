@@ -39,4 +39,4 @@ export class DriveInput {
   }
 }
 
-export const frozenInput = { lanes: true, gas: false, brake: true, left: false, right: false, steer: 0, shift: 0 };
+export const frozenInput = { lanes: true, cruise: true, gas: false, brake: true, left: false, right: false, steer: 0, shift: 0 };

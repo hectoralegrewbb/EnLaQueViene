@@ -54,6 +54,10 @@
 .news { margin-top: 11px; display: flex; flex-direction: column; gap: 7px; } .news div { background: var(--violet); border-radius: 13px; padding: 9px 12px; font-size: 14px; display: flex; gap: 9px; align-items: center; animation: pop .3s ease-out; } .news .ic { font-size: 22px; flex: none; } .news .gold { background: #d08d17; } .news .green { background: #2f9c61; }
 
 .acts.sticky { position: sticky; bottom: calc(-16px - var(--sab)); background: linear-gradient(rgba(44,49,72,0), var(--panel) 16px); margin: 0 -17px -17px; padding: 20px 17px calc(17px + var(--sab)); border-radius: 0 0 22px 22px; }
+/* un cartel encima de una página que se desplaza queda quieto en la pantalla */
+.screen > .cover { position: fixed; } .cover .card p { margin: 6px 0 0; }
+.btn.bad { background: var(--bad); box-shadow: 0 4px 0 #a33d2c; } .btn.wide { width: 100%; }
+.menu .btn.fresh { min-height: 46px; background: rgba(58,64,96,.95); font-size: 14.5px; }
 .btn.quiet { min-height: 42px; font-size: 13px; background: transparent; box-shadow: none; color: var(--muted); width: 100%; margin-top: 8px; }
 
 /* taller y álbum */

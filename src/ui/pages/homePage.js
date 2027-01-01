@@ -22,6 +22,7 @@ export function homePage({ save, scene }) {
       <div class="menu">
         <div class="rankline"><b>${esc(rankName(lv.level))}</b><div class="xp"><i style="width:${Math.round((lv.into / lv.need) * 100)}%"></i></div><b>${icon('star', 'y')} ${totalStars(save)}</b></div>
         <button class="btn main" data-go="continue">${icon('play')}<span>${last ? 'SEGUIR' : 'ARRANCAR'}<small data-next>${esc(sub)}</small></span></button>
+        ${last ? `<button class="btn fresh" data-go="fresh">${icon('retry')} Nueva partida</button>` : ''}
         <button class="btn gold daily" data-go="daily">${icon('sun')}<span>Servicio del día<small>Línea ${lineById(today.line).id} · ${esc(today.rule.name)}</small></span><em>${played ? `${played.score.toLocaleString('es-AR')}` : streak ? `${icon('flame')}${streak}` : 'NUEVO'}</em></button>
         <div class="tiles">
           <button data-go="page" data-v="lines">${icon('map')}Líneas</button>

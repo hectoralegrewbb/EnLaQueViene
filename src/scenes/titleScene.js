@@ -8,6 +8,7 @@ import { CityBackdrop, backdropPlan } from '../world/cityBackdrop.js';
 import { el, root } from '../ui/dom.js';
 import { onAction } from '../ui/screen.js';
 import { goFull } from '../ui/settingsPanel.js';
+import { askNewGame } from '../ui/newGameCard.js';
 import { nextTramo, tramoDone } from '../core/progress.js';
 import { homePage } from '../ui/pages/homePage.js';
 import { linesPage } from '../ui/pages/linesPage.js';
@@ -34,8 +35,8 @@ export class TitleScene extends Phaser.Scene {
     this.backdrop = new CityBackdrop(this, backdropPlan(loadSave()));
     this.open(this.first);
     this.scale.on('resize', this.layout, this);
-    this.input.keyboard.on('keydown-ESC', () => this.page !== 'home' && this.open('home'));
-    this.input.keyboard.on('keydown-ENTER', () => this.page === 'home' && this.continue());
+    this.input.keyboard.on('keydown-ESC', () => (this.asking() ? this.ask.remove() : this.page !== 'home' && this.open('home')));
+    this.input.keyboard.on('keydown-ENTER', () => this.page === 'home' && !this.asking() && this.continue());
     this.events.once('shutdown', () => {
       this.scale.off('resize', this.layout, this);
       if (this.node) this.node.remove();
@@ -55,6 +56,7 @@ export class TitleScene extends Phaser.Scene {
       page: (id) => { sfx.unlock(); sfx.click(); this.open(id); },
       continue: () => this.continue(),
       daily: () => this.daily(),
+      fresh: () => this.newGame(),
       ...own
     });
     this.node.scrollTop = keep;
@@ -88,6 +90,17 @@ export class TitleScene extends Phaser.Scene {
 
   async continue() {
     this.drive(await this.nextPlan());
+  }
+
+  asking() {
+    return !!this.ask && this.ask.isConnected;
+  }
+
+  newGame() {
+    if (this.asking() || this.leaving) return;
+    sfx.unlock();
+    sfx.click();
+    this.ask = askNewGame(this.node, loadSave(), () => this.drive({ line: '60', leg: 'ida', tramo: 0 }));
   }
 
   async daily() {

@@ -81,6 +81,8 @@ export class HudControls {
     this.seatCount = el('small');
     this.seats.append(this.seatCount);
     this.auto = act('auto', 'action:autoDrive');
+    this.driveTag = el('small', 'tag');
+    this.auto.append(this.driveTag);
     this.side.append(this.seats, this.horn, this.mate, this.radio, this.auto);
   }
 
@@ -103,6 +105,8 @@ export class HudControls {
     toggle(this.horn, 'call', !!s.canGreet);
     toggle(this.radio, 'lit', !!radio.station);
     toggle(this.auto, 'lit', !!s.autoDrive);
+    setText(this.driveTag, s.autoDrive ? 'AUTO' : s.cruise ? 'SEMI' : 'MANUAL');
+    toggle(this.node, 'manual', !s.cruise && !s.autoDrive);
     setText(this.seatCount, String(s.onboard.length));
     const p = s.mateCooldown > 0 ? Math.ceil((s.mateCooldown / (s.mateMax || 40)) * 100) : 0;
     if (p !== this.mateP) { this.mateP = p; this.mateWait.style.setProperty('--p', `${p}%`); }
@@ -117,7 +121,7 @@ export class HudControls {
   }
 }
 
-// Gestos sobre la calle. Devuelve la función que los suelta.
+// Gestos sobre la calle: deslizar cambia de carril, dejar el dedo frena. Devuelve la función que los suelta.
 function bindStreetGestures(target) {
   let touch = null;
   const end = () => {
@@ -127,23 +131,28 @@ function bindStreetGestures(target) {
     touch = null;
   };
   const start = (e) => {
-    if (touch) return;
+    // si el celular nunca avisó que se levantó el dedo anterior, manda el nuevo: el gesto no puede quedar trabado
+    end();
     sfx.unlock();
     const timer = setTimeout(() => { if (touch && !touch.moved) { inputState.holdBrake = true; haptics.pulse(8); } }, holdMs);
     touch = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, timer };
   };
-  const move = (e) => {
-    if (!touch || e.pointerId !== touch.id || inputState.holdBrake) return;
+  const slide = (e) => {
     const dx = e.clientX - touch.x;
-    if (Math.abs(dx) < swipe || Math.abs(dx) < Math.abs(e.clientY - touch.y)) return;
+    // frenando con el dedo apoyado hace falta correrlo más, para no cambiar de carril sin querer
+    if (Math.abs(dx) < swipe * (inputState.holdBrake ? 1.7 : 1) || Math.abs(dx) < Math.abs(e.clientY - touch.y)) return;
     touch.moved = true;
     touch.x = e.clientX;
     touch.y = e.clientY;
     inputState.shiftLane(Math.sign(dx));
     haptics.pulse(8);
   };
-  const up = (e) => { if (touch && e.pointerId === touch.id) end(); };
-  const list = [['pointerdown', start], ['pointermove', move], ['pointerup', up], ['pointercancel', up]];
+  const mine = (e) => touch && e.pointerId === touch.id;
+  const move = (e) => { if (mine(e)) slide(e); };
+  // en un celular lento el deslizamiento puede llegar entero recién al levantar el dedo
+  const up = (e) => { if (mine(e)) { slide(e); end(); } };
+  const cancel = (e) => { if (mine(e)) end(); };
+  const list = [['pointerdown', start], ['pointermove', move], ['pointerup', up], ['pointercancel', cancel]];
   list.forEach(([ev, fn]) => target.addEventListener(ev, fn));
   return () => { list.forEach(([ev, fn]) => target.removeEventListener(ev, fn)); end(); };
 }

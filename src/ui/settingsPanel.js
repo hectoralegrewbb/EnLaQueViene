@@ -3,6 +3,7 @@ import { loadSave, updateSave } from '../core/saveData.js';
 import { haptics } from '../core/haptics.js';
 import { sfx } from '../audio/sfx.js';
 import { radio } from '../audio/radio.js';
+import { gameBus } from '../core/gameBus.js';
 
 // Pantalla completa: el navegador solo la da en respuesta a un toque.
 export function goFull(on) {
@@ -13,11 +14,20 @@ export function goFull(on) {
 
 const onOff = [[true, 'Sí'], [false, 'No']];
 const options = [
+  {
+    key: 'drive', label: 'Conducción', values: [['manual', 'Manual'], ['semi', 'Semi'], ['auto', 'Auto']],
+    hints: {
+      manual: 'Vos acelerás, frenás y elegís carril.',
+      semi: 'Anda solo. Vos elegís carril, frenás y lo apurás con el botón verde.',
+      auto: 'Maneja solo y vos atendés a la gente. La experiencia y el puntaje rinden menos.'
+    },
+    apply: (v) => gameBus.emit('driveMode', v)
+  },
   { key: 'sound', label: 'Sonido', values: onOff, apply: (v) => { sfx.setMuted(!v); if (!v) radio.off(); } },
   { key: 'haptics', label: 'Vibración', values: onOff, apply: (v) => { haptics.enabled = v; haptics.pulse(20); } },
   { key: 'full', label: 'Pantalla completa', values: onOff, fallback: false, when: () => !!document.fullscreenEnabled, apply: (v) => goFull(v) },
-  { key: 'follow', label: 'Freno asistido', hint: 'Acompaña al auto de adelante. Con estacionados, rojos y peatones frenás vos.', values: onOff, fallback: true },
-  { key: 'controls', label: 'Manejo', hint: 'Carriles: un toque, un carril. Volante: lo llevás vos. Cambia en el próximo viaje.', values: [['lanes', 'Carriles'], ['wheel', 'Volante']], menuOnly: true },
+  { key: 'follow', label: 'Freno asistido', hint: 'En semi, acompaña al auto de adelante. Con estacionados, rojos y peatones frenás vos.', values: onOff, fallback: true },
+  { key: 'controls', label: 'Dirección', hint: 'Flechas: un toque, un carril. Volante: lo girás vos. Cambia en el próximo viaje.', values: [['lanes', 'Flechas'], ['wheel', 'Volante']], menuOnly: true },
   { key: 'quality', label: 'Calidad', hint: 'Si el celular se calienta o va lento, probá Liviana. Se aplica al volver a entrar.', values: [['auto', 'Automática'], ['low', 'Liviana'], ['high', 'Alta']], menuOnly: true },
   { key: 'allOpen', label: 'Modo tester', hint: 'Abre todas las líneas y todos los tramos para probar.', values: onOff, menuOnly: true }
 ];
@@ -26,10 +36,14 @@ const options = [
 export function settingsPanel({ compact = false } = {}) {
   const node = el('div', 'settings');
   options.filter((o) => (!compact || !o.menuOnly) && (!o.when || o.when())).forEach((o) => {
-    const row = el('div', 'setting', `<div><b>${o.label}</b>${o.hint && !compact ? `<span>${o.hint}</span>` : ''}</div>`);
-    const seg = el('div', 'seg');
     const value = () => loadSave()[o.key] ?? o.fallback;
-    const paint = () => [...seg.children].forEach((b, i) => b.classList.toggle('on', o.values[i][0] === value()));
+    const hint = () => (o.hints ? o.hints[value()] : compact ? '' : o.hint) || '';
+    const row = el('div', 'setting', `<div><b>${o.label}</b>${hint() ? `<span>${hint()}</span>` : ''}</div>`);
+    const seg = el('div', 'seg');
+    const paint = () => {
+      [...seg.children].forEach((b, i) => b.classList.toggle('on', o.values[i][0] === value()));
+      if (o.hints) row.querySelector('span').textContent = hint();
+    };
     o.values.forEach(([v, text]) => {
       const b = el('button', '', text);
       b.addEventListener('click', () => {

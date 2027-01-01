@@ -60,6 +60,7 @@
 .rb.lit { background: var(--amber); color: var(--ink); }
 .rb.call { animation: call .6s ease-in-out infinite alternate; }
 .rb small { position: absolute; right: -4px; bottom: -4px; min-width: 21px; height: 19px; border-radius: 10px; background: var(--ink); color: var(--white); font-size: 10.5px; font-weight: 700; display: grid; place-items: center; padding: 0 5px; }
+.rb small.tag { right: auto; left: 50%; bottom: -7px; transform: translateX(-50%); min-width: 0; height: 15px; font-size: 8.5px; letter-spacing: .3px; padding: 0 5px; }
 .rb .wait { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(rgba(16,18,28,.72) var(--p, 0%), transparent 0); }
 .alerts { position: absolute; left: calc(8px + var(--sal)); display: flex; flex-direction: column; gap: 9px; }
 .chip { display: flex; align-items: center; pointer-events: auto; animation: slideIn .22s ease-out; }
@@ -110,6 +111,8 @@
 .ctl.gas.on { background: #5fdc93; color: var(--ink); }
 .ctl.brake { flex: 0 0 112px; background: rgba(196,71,53,.96); font-size: 43px; }
 .ctl.brake.on { background: #ff8a73; }
+/* en manual el acelerador es el botón que más se usa: los pedales cambian de tamaño */
+.controls.manual .ctl.gas { flex-basis: 106px; font-size: 42px; } .controls.manual .ctl.brake { flex-basis: 82px; font-size: 36px; }
 .ctl.brake.call { animation: call .35s ease-in-out infinite alternate; } .ctl.lane.call { background: #c98a1c; animation: call .3s ease-in-out infinite alternate; }
 .ctl kbd { position: absolute; right: 8px; bottom: 5px; font: 700 10px Rubik; opacity: .65; }
 .ctl.wheel { width: 164px; overflow: hidden; }
@@ -193,6 +196,7 @@
 .coach { position: absolute; left: 50%; transform: translateX(-50%); width: min(88%, 400px); background: var(--amber); color: #33260c; border-radius: 17px; padding: 11px 14px; display: flex; gap: 11px; align-items: center; box-shadow: 0 5px 0 rgba(16,18,28,.35); animation: throbC .7s ease-in-out infinite alternate; z-index: 5; }
 .coach p { margin: 0; font-size: 14px; line-height: 1.27; font-weight: 700; } .coach .ic { font-size: 29px; }
 .coach.low { bottom: calc(126px + var(--sab)); } .coach.high { top: calc(180px + var(--sat)); } .coach.mid { top: calc(268px + var(--sat)); }
+@media (orientation: landscape) and (max-height: 460px) { .coach.low, .coach.mid, .coach.high { left: calc(10px + var(--sal)); top: calc(142px + var(--sat)); bottom: auto; width: min(43vw, 390px); transform: none; animation: none; } }
 @keyframes throbC { from { transform: translateX(-50%) scale(1); } to { transform: translateX(-50%) scale(1.02); } }
 
 /* ---------- pausa ---------- */
