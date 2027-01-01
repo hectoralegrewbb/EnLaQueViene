@@ -1,8 +1,8 @@
-# En La Que Viene · Documento de diseño (v2.1)
+# En La Que Viene · Documento de diseño (v2.2)
 
 Juego de manejo, gestión y algo de RPG. Sos chofer de colectivo en Buenos Aires: manejás por el mapa real de cada línea, frenás en sus paradas, cobrás el boleto justo, charlás con la gente y tratás de llegar en horario sin perder la paciencia.
 
-Estado: v2.1 (31/12/2026), lista para una prueba con un grupo chico de jugadores. Lo marcado con **[validar]** sigue abierto.
+Estado: v2.2 (31/12/2026), lista para una prueba con un grupo chico de jugadores. Lo marcado con **[validar]** sigue abierto.
 
 ---
 
@@ -62,18 +62,25 @@ Decisiones:
 
 ## 4. Manejo
 
-**Modo carriles (por defecto).** El colectivo acelera solo hasta la velocidad de crucero.
+**Conducción.** Tres opciones, en Ajustes y en la pausa (se aplican en el momento). El botón del volante chico muestra cuál está puesta.
 
-- ◀ ▶, o deslizar el dedo por la calle: un toque, un carril.
-- FRENO, o apoyar el dedo en la calle: frena. Entra suave y se endurece si lo mantenés.
-- ACELERAR: mientras lo mantenés va un 50 % más rápido que el crucero (25 % en ruta y autopista), para recuperar tiempo o pasar. Atrás de un auto no alcanza: titila la flecha del lado libre.
-- El colectivo dobla solo en las esquinas reales y levanta el pie antes de cada una.
-- Espera solo el verde y acompaña al auto de adelante (freno asistido, se puede apagar). Con los estacionados, los peatones y las paradas frenás vos.
+| | Acelera | Frena | Carril | Para qué |
+|---|---|---|---|---|
+| Manual | Vos, con el pedal verde. Al soltarlo se va frenando solo | Vos, sin asistencia | Vos | El que quiere manejar todo |
+| **Semi** (por defecto) | Solo, a 44 km/h. ACELERAR lo lleva a 66 | Vos; acompaña al auto de adelante y espera el verde | Vos | Jugar con una mano |
+| Auto | Solo | Solo | Solo | Atender a la gente. La experiencia, lo que calma y el puntaje rinden menos |
+
+- El botón del volante chico prende y apaga el automático en cualquier momento. Tocar un pedal, una flecha o la calle devuelve el mando en el acto, a manual o semi según lo elegido.
+- En automático se arrima al cordón con tiempo y, si el carril derecho está ocupado, espera el hueco: nunca abre las puertas en el medio de la calle. Deja más distancia con el de adelante.
+
+**Controles.**
+
+- ◀ ▶, o deslizar el dedo por la calle: un toque, un carril. Con volante (Ajustes → Dirección) se gira a mano, con asistencia de carril.
+- FRENO, o apoyar el dedo en la calle: entra suave y se endurece si lo mantenés.
+- ACELERAR: en semi va un 50 % más rápido que el crucero (25 % en ruta y autopista). Atrás de un auto no alcanza: titila la flecha del lado libre.
+- El colectivo dobla solo en las esquinas reales y levanta el pie antes de cada una, en los tres modos.
+- Con los estacionados, los peatones y las paradas frenás vos (salvo en auto).
 - La marcha atrás aparece solo cuando sirve: te pasaste un poco de la parada o quedaste contra algo.
-
-**Modo volante (opcional).** Volante analógico con asistencia de carril y acelerador manual.
-
-**Manejo automático.** Maneja solo y vos atendés a la gente. La experiencia, lo que calma y el puntaje rinden menos. Tocar un pedal o una flecha devuelve el mando en el acto. Se arrima al cordón con tiempo y, si el carril derecho está ocupado, espera el hueco: nunca abre las puertas en el medio de la calle. Deja más distancia con el de adelante.
 
 **Ruta y autopista.** Se circula a unos 80 km/h, la cámara se aleja y el tránsito va ordenado: lentos a la derecha, apurados a la izquierda. Antes de una parada con gente el colectivo afloja solo.
 
@@ -160,6 +167,8 @@ Qué hace volver al jugador, del más corto al más largo plazo:
 | Semanas | **Líneas nuevas** | Se abren con estrellas |
 | Semanas | **Carrera** | 8 metas largas y 7 rangos, de Suplente a Leyenda de la línea |
 
+**Nueva partida** (menú y Ajustes): borra lo ganado, avisando qué se pierde, y deja los ajustes. "Empezar de nuevo", en la pausa, repite solo el tramo.
+
 La mejor marca de cada tramo queda guardada. Repetir un tramo para sacar la tercera estrella siempre suma.
 
 ## 12. Interfaz y controles
@@ -202,7 +211,7 @@ tools/mapBake/   la herramienta que arma data/map
 - **Rendimiento:** solo se manda a la placa lo que está cerca. Se dibuja hasta 2x de resolución y baja sola si el celular no llega; en Ajustes se puede fijar. El tablero no pierde nitidez.
 - **Diseño:** todos los números que se ajustan probando están en `src/data/tuning.js`.
 
-Parámetros para probar: `?play` (salta el menú), `?line=60&leg=ida&tramo=3`, `?seed=7`, `?clima=sol|nublado|lluvia|atardecer|noche|noche-lluvia`, `?auto` (piloto automático; `?auto=apurado` va acelerando), `?speed=4`, `?todo` (abre todo), `?dia=2027-01-05` (servicio de otra fecha), `?page=lines|workshop|album|settings`, `?dpr=1`, `?touch`, `?pc`.
+Parámetros para probar: `?play` (salta el menú), `?line=60&leg=ida&tramo=3`, `?seed=7`, `?clima=sol|nublado|lluvia|atardecer|noche|noche-lluvia`, `?auto` (piloto de pruebas; `?auto=apurado` va acelerando y `?auto=manual` sin crucero), `?conduccion=manual|semi|auto`, `?speed=4`, `?todo` (abre todo), `?dia=2027-01-05` (servicio de otra fecha), `?page=lines|workshop|album|settings`, `?dpr=1`, `?touch`, `?pc`.
 
 ## 14. Prueba con jugadores
 
@@ -227,13 +236,14 @@ De Hector:
 3. Recorrido siempre real, también a la vuelta. En v2.0, además, el mapa entero.
 4. Sin paciencia no se pierde la partida.
 5. La 520 es la de Pilar.
-6. Colores de cada línea según sus fotos (30/12/2026); la 57 es la de Pilar Express.
+6. Conducción manual, semi o auto, con semi por defecto (31/12/2026).
+7. Colores de cada línea según sus fotos (30/12/2026); la 57 es la de Pilar Express.
 
 De la v2.0, para revisar:
 
 - **Vuelven las esquinas reales** que se habían sacado en la v0.5: sin ellas el mapa no podía ser el de verdad. Para que no compliquen, el colectivo dobla solo.
 - **Se sacó el playón** de salida: con el mapa real, el tramo arranca en la parada.
-- **Carriles en lugar de volante** por defecto, por comodidad en el celular. El volante quedó en Ajustes.
+- **Flechas en lugar de volante** por defecto, por comodidad en el celular. El volante quedó en Ajustes.
 - **La tabla de posiciones** del servicio del día queda para después: hoy se comparte el resultado a mano, no hay servidor.
 
 ## 16. Historia
@@ -241,5 +251,6 @@ De la v2.0, para revisar:
 - **v0.1 a v0.5** (29/12/2026): prototipo de la 60, horario y SUBE, volante táctil, guía de frenado, paradas perfectas.
 - **v0.6 a v0.9** (30/12/2026): menú, radio y música, armador de pasajeros, cinco líneas, escenario por zona.
 - **v1.0 a v1.2** (30/12/2026): arte flat, clima, nueve líneas, peatones y semáforos, misiones y cierre de la alpha.
+- **v2.2** (31/12/2026, pedido de Hector): conducción manual, semi y auto, botón de nueva partida y gestos que no se pierden en celulares lentos.
 - **v2.1** (31/12/2026, consultas de Hector después de probarla): los pedales cortan el automático, ACELERAR rinde de verdad, el automático siempre para arrimado al cordón, choques ajenos que no cuentan y gente solo donde hay vereda.
 - **v2.0** (31/12/2026): mapa real, manejo por carriles, tablero nuevo para celular, diálogos con respuesta, favores y habitués, estrellas por tramo, taller, álbum, servicio del día, luces y eventos.

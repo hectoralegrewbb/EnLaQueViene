@@ -17,10 +17,9 @@ export const tuning = {
   bus: {
     width: 26,
     length: 66,
-    // por carriles acelera solo hasta la velocidad de crucero; con volante manda el pedal, hasta la máxima
+    // en semi y auto anda solo hasta la velocidad de crucero; en manual manda el pedal
     cruiseSpeed: 176,
-    maxSpeed: 236,
-    // ACELERAR por carriles: cuántas veces el crucero, en la calle y en ruta o autopista
+    // con ACELERAR apretado: cuántas veces el crucero, en la calle y en ruta o autopista
     boost: 1.5,
     boostFlow: 1.25,
     // marcha atrás: mantener el freno parado
@@ -30,6 +29,8 @@ export const tuning = {
     accel: 88,
     brake: 230,
     drag: 16,
+    // en manual, lo que se va frenando al soltar el acelerador
+    coast: 44,
     steerRate: 100,
     kmhPerUnit: 0.25,
     capacity: 32,

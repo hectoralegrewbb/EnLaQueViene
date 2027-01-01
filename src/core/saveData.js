@@ -8,13 +8,17 @@ const blank = () => ({
   upgrades: {}, decoOwned: [], decoOn: [],
   album: [], regulars: {}, seen: {},
   daily: { last: '', streak: 0, bestStreak: 0, results: {} },
-  controls: 'lanes', quality: 'auto', allOpen: false, last: null
+  // drive: manual | semi | auto (conducción). controls: lanes | wheel (dirección)
+  drive: 'semi', controls: 'lanes', quality: 'auto', allOpen: false, last: null
 });
+
+// Lo que es del jugador y no de la partida: sobrevive a una partida nueva.
+const ownSettings = ['sound', 'haptics', 'full', 'follow', 'drive', 'controls', 'quality', 'allOpen'];
 
 export function loadSave() {
   try {
     const data = JSON.parse(localStorage.getItem(key));
-    if (data && typeof data.xp === 'number') return { ...blank(), ...data, career: { ...blank().career, ...data.career }, daily: { ...blank().daily, ...data.daily } };
+    if (data && typeof data.xp === 'number') return { ...blank(), drive: data.controls === 'wheel' ? 'manual' : 'semi', ...data, career: { ...blank().career, ...data.career }, daily: { ...blank().daily, ...data.daily } };
   } catch (e) { /* guardado roto: se empieza de cero */ }
   return blank();
 }
@@ -27,6 +31,15 @@ export function writeSave(data) {
 export function updateSave(change) {
   const save = loadSave();
   change(save);
+  writeSave(save);
+  return save;
+}
+
+// Partida nueva: se borra todo lo ganado y quedan los ajustes.
+export function resetProgress() {
+  const old = loadSave();
+  const save = blank();
+  ownSettings.forEach((k) => { if (old[k] !== undefined) save[k] = old[k]; });
   writeSave(save);
   return save;
 }

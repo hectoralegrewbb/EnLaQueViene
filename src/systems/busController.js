@@ -1,8 +1,8 @@
 import { tuning } from '../data/tuning.js';
 
-// Física del colectivo. Dos formas de manejar:
-// - carriles (por defecto): acelera solo hasta la velocidad de crucero, un toque cambia de carril.
-// - libre: pedales y volante, con asistencia para acomodarse en el carril.
+// Física del colectivo. Dos cosas independientes:
+// - velocidad: con crucero (semi y auto) anda solo y ACELERAR lo apura; sin crucero (manual) manda el pedal.
+// - dirección: por carriles, un toque cambia de carril; con volante, asistencia para acomodarse en el carril.
 // En las esquinas dobla solo: la calle ya viene doblada y el colectivo levanta el pie a tiempo.
 export class BusController {
   constructor(scene, x, y, mods = {}) {
@@ -41,7 +41,7 @@ export class BusController {
     this.blinkers = [blink(), blink(), blink(), blink()];
   }
 
-  // input: {gas, brake, left, right, steer, shift, lanes}
+  // input: {gas, brake, left, right, steer, shift, lanes, cruise}
   // road: {cap, speed, flow, hold, wait, stress} tope de velocidad, factor de la zona, ruta o autopista, puertas abiertas, espera el verde, estrés 0..1
   update(dt, input, road) {
     const events = { hardBrake: false, curbScrape: false, laneBlocked: false };
@@ -60,17 +60,18 @@ export class BusController {
   updateSpeed(dt, input, road, events) {
     const cfg = tuning.bus;
     const before = this.speed;
-    const held = road.hold || (road.wait && input.lanes && !input.gas);
-    const gas = held ? false : input.lanes ? !input.brake : input.gas && !input.brake;
+    const held = road.hold || (road.wait && input.cruise && !input.gas);
     const push = input.gas && !input.brake && !held;
+    const gas = input.cruise ? !input.brake && !held : push;
     this.braking = input.brake || held;
     this.footBrake = !!input.brake;
     this.throttleLevel = approach(this.throttleLevel, gas ? 1 : 0, dt * (gas ? 2 : 4));
     this.brakeHeld = this.braking ? (this.brakeHeld || 0) + dt : 0;
     const brakePower = Math.min(1, 0.42 + this.brakeHeld * 1.15);
     const brake = cfg.brake * this.mods.brake * this.brakeGrip;
-    const lift = push ? (road.flow ? cfg.boostFlow : cfg.boost) : 1;
-    const wanted = (input.lanes ? cfg.cruiseSpeed * lift : cfg.maxSpeed) * road.speed * this.mods.top;
+    const lift = push || !input.cruise ? (road.flow ? cfg.boostFlow : cfg.boost) : 1;
+    const wanted = cfg.cruiseSpeed * lift * road.speed * this.mods.top;
+    const drag = input.cruise ? cfg.drag : cfg.coast;
     const top = Math.min(wanted, road.cap);
     this.stillTime = this.speed <= 0.5 && input.brake && !road.hold ? (this.stillTime || 0) + dt : 0;
     this.reversing = this.speed < -0.5 || (input.brake && this.canReverse !== false && this.stillTime > cfg.reverseDelay);
@@ -82,7 +83,7 @@ export class BusController {
       this.speed = Math.max(0, this.speed - brake * (held ? 1.4 : brakePower) * dt);
     } else {
       const force = cfg.accel * this.mods.accel * this.throttleLevel * Math.max(0, 1 - this.speed / (Math.max(60, wanted) * 1.22)) * 1.7;
-      this.speed = Math.max(0, this.speed + (force - cfg.drag * (1 - this.throttleLevel)) * dt);
+      this.speed = Math.max(0, this.speed + (force - drag * (1 - this.throttleLevel)) * dt);
       if (this.speed > top) this.speed = Math.max(top, this.speed - cfg.brake * 0.55 * dt);
     }
     // frenazo: freno a fondo viniendo rápido

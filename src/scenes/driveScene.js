@@ -140,9 +140,10 @@ export class DriveScene extends Phaser.Scene {
 
   setupControls(params) {
     this.driveInput = new DriveInput(this, { lanes: this.save.controls !== 'wheel' });
-    this.autoPilot = params.has('auto') ? new AutoPilot(this, { hurry: params.get('auto') === 'apurado' }) : null;
+    this.autoPilot = params.has('auto') ? new AutoPilot(this, { hurry: params.get('auto') === 'apurado', pedals: params.get('auto') === 'manual' }) : null;
     // manejo automático elegido por el jugador: maneja solo, los pasajeros siguen siendo tuyos
     this.driveAssist = new AutoPilot(this, { handlePeople: false });
+    this.setDriveMode(params.get('conduccion') || this.save.drive);
     // ?speed=4 acelera la simulación (solo para pruebas)
     this.timeScale = Math.max(1, Math.min(8, Number(params.get('speed')) || 1));
     this.tweens.timeScale = this.timeScale;
@@ -155,6 +156,7 @@ export class DriveScene extends Phaser.Scene {
       'action:honk': () => this.honk(),
       'action:mate': () => this.mate(),
       'action:autoDrive': () => this.toggleAutoDrive(),
+      driveMode: (mode) => this.setDriveMode(mode),
       'action:radio': () => this.setStation(() => radio.next()),
       'action:station': (id) => this.setStation(() => radio.tune(id)),
       'action:answer': (value) => this.stops.answer(value),
@@ -232,7 +234,14 @@ export class DriveScene extends Phaser.Scene {
     if (this.traffic.honk(this.bus)) this.stress.relieve(tuning.stress.honkRelief, 'Bocinazo');
   }
 
-  // Manejo automático: se prende y se apaga cuando quieras. Calma y experiencia rinden menos.
+  // Conducción. manual: mandan los pedales. semi: anda solo; vos elegís carril, frenás y lo apurás. auto: maneja él y vos atendés.
+  setDriveMode(mode) {
+    this.state.cruise = mode !== 'manual';
+    this.state.autoDrive = mode === 'auto';
+    inputState.reset();
+  }
+
+  // El botón del costado prende y apaga el automático en el momento; al apagarlo vuelve a manual o semi, lo que tengas elegido.
   toggleAutoDrive() {
     const s = this.state;
     if (s.finished) return;
@@ -241,7 +250,7 @@ export class DriveScene extends Phaser.Scene {
     haptics.pulse(12);
     sfx.click();
     gameBus.emit('autoDrive', { on: s.autoDrive });
-    gameBus.emit('toast', { text: s.autoDrive ? 'Maneja solo. Vos atendé a los pasajeros: la experiencia rinde menos' : 'Volvés a manejar vos', tone: 'info' });
+    gameBus.emit('toast', { text: s.autoDrive ? 'Automático: vos atendé a los pasajeros. La experiencia rinde menos' : s.cruise ? 'Semi: anda solo y vos elegís carril y frenás' : 'Manual: vos acelerás y frenás', tone: 'info' });
   }
 
   setStation(change) {
@@ -274,6 +283,7 @@ export class DriveScene extends Phaser.Scene {
     this.time.paused = s.paused;
     if (s.paused) sfx.engineStop(); else sfx.engineStart();
     inputState.reset();
+    if (!s.paused) this.save = loadSave();
     gameBus.emit('paused', { on: s.paused });
   }
 
@@ -281,6 +291,7 @@ export class DriveScene extends Phaser.Scene {
     const s = this.state;
     if (s.finished) return frozenInput;
     const input = this.driveInput.read();
+    input.cruise = s.cruise;
     if (this.autoPilot) return this.autoPilot.input(dt);
     if (s.autoDrive) {
       // como el control de crucero de un auto: tocar un pedal o un carril te devuelve el mando en el acto
@@ -295,7 +306,7 @@ export class DriveScene extends Phaser.Scene {
     const dt = Math.min(0.05, deltaMs / 1000);
     if (!s.paused) {
       for (let i = 0; i < this.timeScale; i++) this.step(dt);
-      sfx.engineSet(Math.abs(this.bus.speed) / tuning.bus.maxSpeed, this.bus.throttleLevel > 0.5);
+      sfx.engineSet(Math.abs(this.bus.speed) / (tuning.bus.cruiseSpeed * tuning.bus.boost), this.bus.throttleLevel > 0.5);
       this.reverseBeep(dt);
       this.updateCamera(dt);
       this.guard.update(deltaMs);
@@ -331,13 +342,14 @@ export class DriveScene extends Phaser.Scene {
     if (sNow > world.length - 40 && !this.stops.visit) this.arrive();
   }
 
-  // Freno asistido: acompaña al auto que va adelante en el mismo carril. Con los estacionados no ayuda.
+  // Freno asistido: en semi y auto acompaña al auto que va adelante en el mismo carril. Con los estacionados no ayuda.
   followSpeed() {
-    if (this.save.follow === false) return 999;
+    const alone = this.state.autoDrive || !!this.autoPilot;
+    if (!alone && (!this.state.cruise || this.save.follow === false)) return 999;
     const { bus } = this;
     const reach = 150 + Math.max(0, bus.speed - 180) * 0.9;
     // en automático deja más distancia: alguno siempre clava los frenos
-    const room = this.state.autoDrive || this.autoPilot ? 12 + Math.max(0, bus.speed) * 0.4 : 12;
+    const room = alone ? 12 + Math.max(0, bus.speed) * 0.4 : 12;
     let cap = 999;
     this.traffic.cars.forEach((c) => {
       const gap = bus.y - bus.halfL - (c.y + c.h / 2);
@@ -352,7 +364,7 @@ export class DriveScene extends Phaser.Scene {
   easeToStop(input) {
     const s = this.state;
     const slow = tuning.bus.cruiseSpeed;
-    if (input.gas || s.nextStopNeeded === false || !(s.stopDistance > 0 && s.stopDistance < 1100)) return 999;
+    if (input.gas || !input.cruise || s.nextStopNeeded === false || !(s.stopDistance > 0 && s.stopDistance < 1100)) return 999;
     return Math.sqrt(slow * slow + 160 * Math.max(0, s.stopDistance - 420));
   }
 
