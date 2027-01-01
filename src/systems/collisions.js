@@ -11,7 +11,8 @@ function penetration(a, b) {
   return px > 0 && py > 0 ? { px, py } : null;
 }
 
-// Colectivo contra autos andando y estacionados. onImpact(car, strength, side) por cada golpe.
+// Colectivo contra autos andando y estacionados. onImpact(car, strength, theirs) por cada golpe;
+// theirs: el golpe lo dio el otro (de atrás, o tirándose encima de costado).
 export function resolveBus(bus, obstacles, onImpact) {
   const bw = bus.halfW - 1.5;
   const bl = bus.halfL - 1.5;
@@ -21,10 +22,10 @@ export function resolveBus(bus, obstacles, onImpact) {
     if (!pen) continue;
     const heavy = c.parked;
     let strength;
-    let side;
+    let theirs;
     if (pen.py <= pen.px) {
       const ahead = c.y < bus.y;
-      side = ahead ? 'front' : 'rear';
+      theirs = !ahead;
       const sign = ahead ? 1 : -1;
       const busShare = heavy ? 1 : 0.65;
       bus.y += sign * pen.py * busShare;
@@ -44,7 +45,7 @@ export function resolveBus(bus, obstacles, onImpact) {
       }
     } else {
       const dir = Math.sign(c.x - bus.x) || 1;
-      side = dir > 0 ? 'right' : 'left';
+      theirs = !heavy && Math.abs(c.vx || 0) > Math.abs(bus.lateral || 0) + 4;
       strength = Math.abs((bus.lateral || 0) - (c.vx || 0)) + Math.abs(bus.speed - (c.speed || 0)) * 0.25;
       if (heavy) bus.x -= dir * pen.px;
       else {
@@ -56,7 +57,7 @@ export function resolveBus(bus, obstacles, onImpact) {
       bus.lateral = -dir * Math.min(40, Math.abs(bus.lateral || 0) * 0.5 + 10);
       bus.speed *= 0.96;
     }
-    onImpact(c, strength, side);
+    onImpact(c, strength, theirs);
   }
 }
 

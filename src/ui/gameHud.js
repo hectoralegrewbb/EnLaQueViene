@@ -124,6 +124,7 @@ export class GameHud {
   guide(s) {
     if (s.elapsed > 1.5 && s.speedKmh > 15) this.coach.tell('lane');
     if (s.nearStop && s.nextStopNeeded) this.coach.tell('stop');
+    if (s.scheduleDelay > 4 && s.speedKmh > 30) this.coach.tell('gas');
     if (this.alerts.chips.size) this.coach.tell('alert');
   }
 

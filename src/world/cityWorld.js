@@ -6,6 +6,17 @@ import { CityLabels } from './cityLabels.js';
 import { decodePoints } from './meshBuilder.js';
 import { leanOf } from './cityShaders.js';
 
+// ¿El punto está a menos de reach de la línea quebrada?
+function touchesLine(pts, reach, p) {
+  for (let i = 0; i + 3 < pts.length; i += 2) {
+    const dx = pts[i + 2] - pts[i];
+    const dy = pts[i + 3] - pts[i + 1];
+    const t = Math.max(0, Math.min(1, ((p.x - pts[i]) * dx + (p.y - pts[i + 1]) * dy) / (dx * dx + dy * dy || 1)));
+    if (Math.hypot(p.x - pts[i] - dx * t, p.y - pts[i + 1] - dy * t) < reach) return true;
+  }
+  return false;
+}
+
 // El tramo listo para jugar: camino, ciudad dibujada, paradas, cruces con sus semáforos y vías.
 export class CityWorld {
   constructor(scene, route, data) {
@@ -104,6 +115,13 @@ export class CityWorld {
 
   streetAt(y) {
     return this.path.streetAt(-y);
+  }
+
+  // ¿De ese lado hay vereda, o el mapa tiene ahí otra calle (una colectora, la mano de al lado)?
+  hasSidewalk(right, y) {
+    if (!this.sideRoads) this.sideRoads = this.data.rd.filter((r) => r[1] >= 1 && r[1] <= 3).map((r) => ({ half: r[0] + 3, pts: decodePoints(r, 2) }));
+    const p = this.path.toWorld(right ? tuning.world.roadRight + 14 : this.leftEdgeAt(y) - 14, y);
+    return !this.sideRoads.some((road) => touchesLine(road.pts, road.half, p));
   }
 
   isNearCrossing(y, margin = 0) {

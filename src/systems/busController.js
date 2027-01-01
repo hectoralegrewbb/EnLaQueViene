@@ -42,7 +42,7 @@ export class BusController {
   }
 
   // input: {gas, brake, left, right, steer, shift, lanes}
-  // road: {cap, speed, hold, wait, stress} tope de velocidad, factor de la zona, puertas abiertas, espera el verde, estrés 0..1
+  // road: {cap, speed, flow, hold, wait, stress} tope de velocidad, factor de la zona, ruta o autopista, puertas abiertas, espera el verde, estrés 0..1
   update(dt, input, road) {
     const events = { hardBrake: false, curbScrape: false, laneBlocked: false };
     this.updateSpeed(dt, input, road, events);
@@ -64,11 +64,13 @@ export class BusController {
     const gas = held ? false : input.lanes ? !input.brake : input.gas && !input.brake;
     const push = input.gas && !input.brake && !held;
     this.braking = input.brake || held;
+    this.footBrake = !!input.brake;
     this.throttleLevel = approach(this.throttleLevel, gas ? 1 : 0, dt * (gas ? 2 : 4));
     this.brakeHeld = this.braking ? (this.brakeHeld || 0) + dt : 0;
     const brakePower = Math.min(1, 0.42 + this.brakeHeld * 1.15);
     const brake = cfg.brake * this.mods.brake * this.brakeGrip;
-    const wanted = (push || !input.lanes ? cfg.maxSpeed : cfg.cruiseSpeed) * road.speed * this.mods.top;
+    const lift = push ? (road.flow ? cfg.boostFlow : cfg.boost) : 1;
+    const wanted = (input.lanes ? cfg.cruiseSpeed * lift : cfg.maxSpeed) * road.speed * this.mods.top;
     const top = Math.min(wanted, road.cap);
     this.stillTime = this.speed <= 0.5 && input.brake && !road.hold ? (this.stillTime || 0) + dt : 0;
     this.reversing = this.speed < -0.5 || (input.brake && this.canReverse !== false && this.stillTime > cfg.reverseDelay);

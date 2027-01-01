@@ -2,15 +2,21 @@ import { tuning } from '../data/tuning.js';
 import { gameBus } from '../core/gameBus.js';
 import { correctSectionIndex } from './fareSystem.js';
 
+// a cuánto de la parada espera si todavía no pudo pasarse al carril derecho
+const mergeRoom = 120;
+
 // Manejo automático: elige carril, frena en paradas, rojos y peatones. Con handlePeople también cobra
 // y contesta (piloto de pruebas, ?auto); sin eso, los pasajeros los atiende el jugador.
 export class AutoPilot {
-  constructor(scene, { handlePeople = true } = {}) {
+  constructor(scene, { handlePeople = true, hurry = false } = {}) {
     this.scene = scene;
+    // hurry: va con ACELERAR apretado siempre que puede (?auto=apurado, para medir cuánto rinde)
+    this.hurry = hurry;
     this.people = handlePeople;
     this.think = 0;
     this.laneWait = 0;
     this.leaveWait = 0;
+    this.mergeWait = 0;
   }
 
   input(dt) {
@@ -31,6 +37,10 @@ export class AutoPilot {
     const needed = this.people || s.nextStopNeeded !== false;
     out.shift = this.chooseLane(dt, bus, needed ? dist : Infinity);
     const reach = bus.stoppingDistance();
+    // ya está la parada y el carril derecho viene ocupado: afloja y espera el hueco. Nunca abre en el medio de la calle
+    const merging = needed && dist > 0 && dist < 420 && bus.goalLane < tuning.world.laneCenters.length - 1;
+    const waitGap = merging && reach >= dist - mergeRoom;
+    this.mergeWait = waitGap ? this.mergeWait + dt : 0;
     const wantStop = needed && dist > -20 && (bus.braking || dist < 420 + Math.max(0, bus.speed - 180) * 1.6) && reach >= dist - 3;
     // al que va andando alcanza con acercarse de a poco; al que está parado hay que frenarle con todo el trecho
     const near = this.carAhead(bus.x, 20 + reach);
@@ -39,22 +49,25 @@ export class AutoPilot {
     // peatones cruzando y semáforos en rojo: frena antes
     const hold = sc.peds.holdLine(bus);
     const holdDist = hold === null ? Infinity : bus.y - bus.halfL - hold;
-    out.brake = wantStop || (holdDist > -6 && reach >= holdDist - 8) || !!closing;
+    out.brake = wantStop || waitGap || (holdDist > -6 && reach >= holdDist - 8) || !!closing;
+    out.gas = this.hurry && !out.brake;
     return out;
   }
 
-  // Va por la derecha cerca de una parada y por el medio el resto; esquiva estacionados y lentos.
+  // Se va a la derecha con tiempo para la parada y el resto anda por el medio; esquiva estacionados y pasa a los lentos.
   chooseLane(dt, bus, stopDist) {
     this.laneWait -= dt;
     const lanes = tuning.world.laneCenters;
     const here = bus.goalLane;
     if (this.laneWait > 0 || Math.abs(bus.x - lanes[here]) > 6) return 0;
-    let want = stopDist < 560 + Math.max(0, bus.speed - 180) * 3 ? 2 : 1;
-    const parked = this.scene.traffic.parked.some((c) => c.y < bus.y + bus.halfL + 20 && bus.y - c.y < 250 + Math.max(0, bus.speed));
+    const docking = stopDist < 800 + Math.max(0, bus.speed - 180) * 3;
+    let want = docking ? 2 : 1;
+    // solo cuentan los estacionados que están antes de la parada
+    const parked = this.scene.traffic.parked.some((c) => c.y < bus.y + bus.halfL + 20 && bus.y - c.y < Math.min(250 + Math.max(0, bus.speed), stopDist));
     if (parked && stopDist > 200) want = 1;
     const slow = this.carAhead(lanes[here], 90 + Math.max(0, bus.speed) * 0.5, true);
-    const wish = tuning.bus.cruiseSpeed * this.scene.world.zoneAt(bus.y).speed * 0.86;
-    if (slow && slow.speed < wish && stopDist > 420) want = here === 1 ? (this.laneBusy(lanes[0]) ? 2 : 0) : 1;
+    const wish = tuning.bus.cruiseSpeed * (this.hurry ? 1.3 : 1) * this.scene.world.zoneAt(bus.y).speed * 0.86;
+    if (slow && slow.speed < wish && !docking) want = here === 1 ? (this.laneBusy(lanes[0]) ? 2 : 0) : 1;
     if (want === here) return 0;
     const dir = Math.sign(want - here);
     if (this.laneBusy(lanes[here + dir]) || (parked && here + dir === 2)) return 0;
@@ -64,7 +77,9 @@ export class AutoPilot {
 
   laneBusy(laneX) {
     const bus = this.scene.bus;
-    return this.scene.traffic.obstacles().some((c) => Math.min(Math.abs(c.x - laneX), Math.abs((c.targetX ?? c.x) - laneX)) < 18 && c.y - bus.y < bus.halfL * 2 + 60 && bus.y - c.y < bus.halfL * 2 + 34);
+    // mientras espera para arrimarse se va conformando con un hueco más chico, como cualquier colectivero
+    const fit = 1 - Math.min(0.85, this.mergeWait / 4);
+    return this.scene.traffic.obstacles().some((c) => Math.min(Math.abs(c.x - laneX), Math.abs((c.targetX ?? c.x) - laneX)) < 18 && c.y - bus.y < bus.halfL * 2 + 60 * fit && bus.y - c.y < bus.halfL * 2 + 34 * fit);
   }
 
   // El más cercano adelante en ese carril a menos de range, de paragolpe a paragolpe.

@@ -165,17 +165,17 @@ export class StreetLife {
   }
 
   // Una vereda con gente, lejos de cruces y paradas.
-  goodSpot(y) {
+  goodSpot(y, right) {
     const world = this.world;
-    return world.zoneAt(y).crossings && !world.segmentAt(y).metro && !world.isNearCrossing(y, 20) && !world.nearStop(y, 110);
+    return world.zoneAt(y).crossings && !world.segmentAt(y).metro && !world.isNearCrossing(y, 20) && !world.nearStop(y, 110) && world.hasSidewalk(right, y);
   }
 
   updateBirds(dt, bus) {
     const flocksAhead = new Set(this.birds.filter((b) => b.y < bus.y - 150).map((b) => b.flock)).size;
     if (flocksAhead < 2 && this.rng.chance(dt * 0.8)) {
       const y = bus.y - this.rng.range(640, 980);
-      if (this.goodSpot(y)) {
-        const right = this.rng.chance(0.5);
+      const right = this.rng.chance(0.5);
+      if (this.goodSpot(y, right)) {
         const x = this.sidewalkX(right, y);
         const flock = this.t;
         for (let k = 0; k < this.rng.int(3, 5); k++) {
@@ -232,17 +232,23 @@ export class StreetLife {
   updateWalkers(dt, bus) {
     if (this.walkers.length < 18 && this.rng.chance(dt * 3.2)) {
       const y = bus.y - this.rng.range(this.walkers.length < 4 ? 120 : 560, 1000);
-      if (this.goodSpot(y)) {
-        const right = this.rng.chance(0.55);
+      const right = this.rng.chance(0.55);
+      if (this.goodSpot(y, right)) {
         const dir = this.rng.chance(0.5) ? -1 : 1;
         const look = createLook(this.rng, 'walker', this.rng.weighted({ teen: 2, young: 4, adult: 4, old: 2 }));
         const img = this.scene.add.image(this.sidewalkX(right, y), y, walkerKey(this.scene, look)).setDepth(3)
           .setRotation(dir > 0 ? Math.PI : 0);
-        this.walkers.push({ img, dir, speed: this.rng.range(12, 22), step: this.rng.range(0, 6) });
+        this.walkers.push({ img, dir, right, look: 0.5, speed: this.rng.range(12, 22), step: this.rng.range(0, 6) });
       }
     }
     this.walkers = this.walkers.filter((p) => {
       p.img.y += p.dir * p.speed * dt;
+      // donde se termina la vereda pega la vuelta
+      p.look -= dt;
+      if (p.look <= 0) {
+        p.look = 0.5;
+        if (!this.world.hasSidewalk(p.right, p.img.y + p.dir * 14)) { p.dir = -p.dir; p.img.setRotation(p.dir > 0 ? Math.PI : 0); }
+      }
       p.step += dt * p.speed * 0.55;
       // vaivén de los pasos: los hombros se balancean
       p.img.setScale(1 + Math.sin(p.step) * 0.05, 1 - Math.abs(Math.sin(p.step)) * 0.06);

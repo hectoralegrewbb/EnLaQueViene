@@ -140,7 +140,7 @@ export class DriveScene extends Phaser.Scene {
 
   setupControls(params) {
     this.driveInput = new DriveInput(this, { lanes: this.save.controls !== 'wheel' });
-    this.autoPilot = params.has('auto') ? new AutoPilot(this) : null;
+    this.autoPilot = params.has('auto') ? new AutoPilot(this, { hurry: params.get('auto') === 'apurado' }) : null;
     // manejo automático elegido por el jugador: maneja solo, los pasajeros siguen siendo tuyos
     this.driveAssist = new AutoPilot(this, { handlePeople: false });
     // ?speed=4 acelera la simulación (solo para pruebas)
@@ -237,7 +237,7 @@ export class DriveScene extends Phaser.Scene {
     const s = this.state;
     if (s.finished) return;
     s.autoDrive = !s.autoDrive;
-    inputState.reset();
+    if (s.autoDrive) inputState.reset();
     haptics.pulse(12);
     sfx.click();
     gameBus.emit('autoDrive', { on: s.autoDrive });
@@ -282,7 +282,11 @@ export class DriveScene extends Phaser.Scene {
     if (s.finished) return frozenInput;
     const input = this.driveInput.read();
     if (this.autoPilot) return this.autoPilot.input(dt);
-    if (s.autoDrive) return this.driveAssist.input(dt);
+    if (s.autoDrive) {
+      // como el control de crucero de un auto: tocar un pedal o un carril te devuelve el mando en el acto
+      if (!input.gas && !input.brake && !input.shift && !input.left && !input.right && !input.steer) return this.driveAssist.input(dt);
+      this.toggleAutoDrive();
+    }
     return input;
   }
 
@@ -314,7 +318,7 @@ export class DriveScene extends Phaser.Scene {
     if (!input.lanes) bus.assistX = this.assistLane();
     const laneBefore = bus.goalLane;
     const zone = world.zoneAt(bus.y);
-    const events = bus.update(dt, input, { cap: Math.min(path.speedCapAt(sNow), this.followSpeed(), this.easeToStop(input)), speed: zone.speed, hold: !!this.stops.visit, wait: this.waitsAtLight(), stress: this.stress.ratio });
+    const events = bus.update(dt, input, { cap: Math.min(path.speedCapAt(sNow), this.followSpeed(), this.easeToStop(input)), speed: zone.speed, flow: !!zone.flow, hold: !!this.stops.visit, wait: this.waitsAtLight(), stress: this.stress.ratio });
     if (bus.goalLane !== laneBefore) { sfx.lane(); gameBus.emit('laneChange'); }
     this.updateTurns(sNow);
     this.incidents.update(dt);
@@ -323,7 +327,7 @@ export class DriveScene extends Phaser.Scene {
     this.updateStreet(dt);
     this.stops.update(dt, bus);
     this.updatePeople(dt);
-    this.readouts(zone);
+    this.readouts(zone, input);
     if (sNow > world.length - 40 && !this.stops.visit) this.arrive();
   }
 
@@ -332,12 +336,14 @@ export class DriveScene extends Phaser.Scene {
     if (this.save.follow === false) return 999;
     const { bus } = this;
     const reach = 150 + Math.max(0, bus.speed - 180) * 0.9;
+    // en automático deja más distancia: alguno siempre clava los frenos
+    const room = this.state.autoDrive || this.autoPilot ? 12 + Math.max(0, bus.speed) * 0.4 : 12;
     let cap = 999;
     this.traffic.cars.forEach((c) => {
       const gap = bus.y - bus.halfL - (c.y + c.h / 2);
       const side = Math.min(Math.abs(c.x - bus.x), Math.abs(c.targetX - bus.x));
       if (gap < -6 || gap > reach || side > (c.w + bus.halfW * 2) / 2 - 2) return;
-      cap = Math.min(cap, Math.max(0, c.speed) + Math.max(0, gap - 12) * 1.5);
+      cap = Math.min(cap, Math.max(0, c.speed + (gap - room) * 1.5));
     });
     return cap;
   }
@@ -401,7 +407,7 @@ export class DriveScene extends Phaser.Scene {
   }
 
   // Lo que lee la interfaz.
-  readouts(zone) {
+  readouts(zone, input) {
     const { state: s, bus, world } = this;
     const stopY = world.stopYs[s.nextStopIndex];
     s.brakeGuide = this.brakeGuide.update(this.stepDt || 1 / 60, bus, s, stopY === undefined ? null : stopY, !!this.stops.visit);
@@ -417,6 +423,16 @@ export class DriveScene extends Phaser.Scene {
     // estacionado adelante en el carril: se marca la flecha para esquivarlo
     const reach = 90 + Math.max(0, bus.speed) * 1.25;
     s.dodge = bus.goalLane === 2 && this.traffic.parked.some((c) => c.y < bus.y && bus.y - bus.halfL - (c.y + c.h / 2) < reach);
+    s.pass = input.gas && input.lanes ? this.passSide() : 0;
+  }
+
+  // Acelerás y no avanza porque tenés un auto adelante: por qué lado hay lugar para pasarlo (-1, 1 o 0).
+  passSide() {
+    const { bus } = this;
+    if (this.stops.visit || this.followSpeed() > bus.speed + 30) return 0;
+    const lanes = tuning.world.laneCenters;
+    const free = (lane) => lanes[lane] !== undefined && !this.driveAssist.laneBusy(lanes[lane]);
+    return free(bus.goalLane - 1) ? -1 : free(bus.goalLane + 1) ? 1 : 0;
   }
 
   // El colectivo dobla solo: aviso con la flecha, el giro puesto y el nombre de la calle nueva.

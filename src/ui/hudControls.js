@@ -57,7 +57,7 @@ export class HudControls {
   }
 
   buildPedals(touch) {
-    this.gas = this.button('ctl gas', 'gas', () => { inputState.touchGas = true; haptics.pulse(5); }, () => { inputState.touchGas = false; }, touch ? '' : '↑');
+    this.gas = this.button('ctl gas', 'gas', () => { inputState.touchGas = true; haptics.pulse(5); gameBus.emit('boost'); }, () => { inputState.touchGas = false; }, touch ? '' : '↑');
     this.brake = this.button('ctl brake', 'brake', () => { inputState.touchBrake = true; haptics.pulse(9); }, () => { inputState.touchBrake = false; }, touch ? '' : '↓');
     this.node.append(this.gas, this.brake);
   }
@@ -96,7 +96,10 @@ export class HudControls {
       setText(this.goText, s.runner ? '¿LO ESPERÁS?' : ready ? 'CERRAR Y ARRANCAR' : 'ESTÁN SUBIENDO...');
     }
     toggle(this.brake, 'call', (s.redAhead || s.brakeGuide === 'perfect') && s.speedKmh > 8);
-    if (this.laneL) toggle(this.laneL, 'call', !!s.dodge);
+    if (this.laneL) {
+      toggle(this.laneL, 'call', !!s.dodge || s.pass < 0);
+      toggle(this.laneR, 'call', s.pass > 0);
+    }
     toggle(this.horn, 'call', !!s.canGreet);
     toggle(this.radio, 'lit', !!radio.station);
     toggle(this.auto, 'lit', !!s.autoDrive);

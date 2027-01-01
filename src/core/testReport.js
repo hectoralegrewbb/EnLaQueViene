@@ -2,7 +2,7 @@ import { viewport } from './viewport.js';
 import { loadSave } from './saveData.js';
 import { totalStars } from './progress.js';
 
-export const version = '2.0';
+export const version = '2.1';
 
 let lastTrip = null;
 
